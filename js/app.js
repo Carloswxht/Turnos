@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.20.2';
+  var VERSION = '0.20.3';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -666,4 +666,28 @@
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(function () { /* sin conexión no pasa nada */ });
   }
+
+  // v0.20.3 (Carlos: «a veces cuando selecciono novedad me aparece como estaba antes… ya han habido varias versiones»):
+  // una pestaña o la app abierta desde hace horas seguía con el código viejo en memoria, porque nada la recargaba.
+  // Ahora, al volver a la app y cada 10 minutos, mira la versión publicada (sin copia guardada) y, si hay otra, se
+  // recarga sola, pero nunca con un formulario o un panel abierto (lo intenta en la siguiente vuelta).
+  var AUTO_ACTUALIZAR = true;
+  function hayAlgoAbierto() {
+    var velo = document.getElementById('velo');
+    return (velo && !velo.hidden) || !!document.getElementById('desplegable') || !!document.querySelector('.ct-pantalla, .cal-enc:not([hidden])');
+  }
+  function mirarVersion() {
+    if (!AUTO_ACTUALIZAR || document.hidden || !navigator.onLine || (location.protocol !== 'https:' && !window.TURNOS_AUTO_PRUEBA)) return;
+    fetch('index.html?nv=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
+      var m = /autonomIA Lab · v([0-9.]+)</.exec(t || '');
+      if (!m || m[1] === VERSION) return;
+      if (hayAlgoAbierto()) return;
+      try { if (sessionStorage.getItem('turnos-recargada') === m[1]) return; sessionStorage.setItem('turnos-recargada', m[1]); } catch (e) { return; }   // una sola vez por versión
+      try { if (navigator.serviceWorker && navigator.serviceWorker.getRegistration) navigator.serviceWorker.getRegistration().then(function (g) { if (g) g.update(); }); } catch (e) { /* nada */ }
+      location.reload();
+    }).catch(function () { /* sin conexión: ya lo mirará */ });
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) mirarVersion(); });
+  setInterval(mirarVersion, 10 * 60 * 1000);
+  setTimeout(mirarVersion, 3000);
 })();

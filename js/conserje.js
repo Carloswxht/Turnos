@@ -135,6 +135,7 @@
       });
       var inicio = hoyAcabado ? manana : hoy;
       var tabla = h('div', { clase: 'ctab', id: 'cons-tabla' });
+      var yaGracias = false;
       for (var n = 0; n < 3; n++) {
         var k = CU.sumar(inicio, n), ts = k === hoy ? hoyTs : delDia(datos, k);
         var nombre = k === hoy ? 'Hoy' : k === manana ? 'Mañana' : k === CU.sumar(hoy, 2) ? 'Pasado mañana' : U.mayus(U.diaNombre(k));
@@ -147,7 +148,10 @@
         });
         else {
           var aus = ausenciaDe(datos, k);
-          der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'est ' + (aus ? 'av' : 'ok'), texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : 'Día libre' })));
+          // v0.20.3: el día libre, igual de alto que un día con turno; en el primero, una frase de agradecimiento.
+          var frase = LIBRE_GRACIAS && !aus && !yaGracias ? LIBRE_FRASE : null; if (frase) yaGracias = true;
+          der.appendChild(h('div', { clase: 'ctab-u' + (LIBRE_ALTO ? ' alto' : '') }, h('div', { clase: 'est ' + (aus ? 'av' : 'ok'), texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : 'Día libre' }),
+            frase ? h('div', { clase: 'gracias', texto: frase }) : null));
         }
         if (CONSERJE_BANDAS) {
           var semana = nombre === U.mayus(U.diaNombre(k));
@@ -217,6 +221,9 @@
     cuerpo.appendChild(h('p', { clase: 'version', texto: window.TURNOS_FIRMA || '' }));   // v0.10.16: la versión, al final
   }
   var PIE_SOLO_LINEA = true;
+  // v0.20.3 (Carlos: «el día libre dejarlo del mismo grosor de todos los días… y abajo una frase… que le agradezca al
+  // empleado»; «con la frase solo en el primer día libre»). En false, como antes.
+  var LIBRE_ALTO = true, LIBRE_GRACIAS = true, LIBRE_FRASE = 'Gracias por su trabajo. Disfrute de su descanso.';
 
   // Demostración: los turnos de Luis Moreno en el cuadrante de ejemplo.
   function ejemplo(ahora) {

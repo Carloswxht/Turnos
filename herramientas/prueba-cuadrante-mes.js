@@ -183,6 +183,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.pestanaNovedades = await d.$eval('#vista .tit h1', (x) => x.innerText.trim());
   await d.click('#nueva-novedad'); await d.waitForTimeout(200);
   await d.selectOption('#hoja select[name=persona]', { label: 'Ciro Tres' });
+  if (await d.locator('#hoja select[name=motivo]').count()) await d.selectOption('#hoja select[name=motivo]', 'vacaciones');
   await d.fill('#hoja input[name=desde]', '2026-12-18');
   await d.screenshot({ path: CAP + '/m23-nueva-novedad.png' });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(900);
@@ -192,7 +193,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // Baja de Dani sin fecha de vuelta, desde el 2 de enero.
   await d.click('#nueva-novedad'); await d.waitForTimeout(200);
   await d.selectOption('#hoja select[name=persona]', { label: 'Dani Cuatro' });
-  await d.click('#hoja [data-t="baja"]'); await d.fill('#hoja input[name=desde]', '2027-01-02'); await d.check('#hoja input[name=sin_fin]');
+  if (await d.locator('#hoja select[name=motivo]').count()) await d.selectOption('#hoja select[name=motivo]', 'baja'); else await d.click('#hoja [data-t="baja"]'); await d.fill('#hoja input[name=desde]', '2027-01-02'); await d.check('#hoja input[name=sin_fin]');
   await d.screenshot({ path: CAP + '/m25-baja.png' });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(900);
   res.avisoBaja = await d.locator('#aviso').innerText();

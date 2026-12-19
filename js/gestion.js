@@ -1356,7 +1356,48 @@
       } }) : null,
       h('button', { type: 'button', clase: 'btn sec', texto: 'Cerrar', onclick: U.cerrarHoja })));
   }
+  // v0.20.3 (Carlos: «arriba novedad solamente… abajo motivo, y despliegas… luego quién… y despliegas todos los
+  // funcionarios… desde en un cuadro, hasta en la misma línea en otro cuadrito… y abajo el check largo de no se sabe
+  // cuándo vuelve»). En false, el formulario de la v0.12.
+  var NOVEDAD_FORM_CORTO = true;
+  function formNovedadCorto(x) {
+    var tras = datos.trabajadores.filter(function (t) { return t.activo || (x && String(t.id) === String(x.trabajador_id)); }).map(function (t) { return [t.id, t.nombre]; });
+    var motivos = NOV_ORDEN.map(function (k) { return [k, NOV[k][0]]; });
+    var selMotivo = selector('motivo', (x ? [] : [['', 'Elija el motivo']]).concat(motivos), x ? novDe(x) : '');
+    var notaBaja = h('p', { clase: 'nota', texto: 'No apunte la enfermedad ni el diagnóstico: basta con «Baja».' });
+    function verBaja() { notaBaja.hidden = selMotivo.value !== 'baja'; }
+    selMotivo.addEventListener('change', verBaja); verBaja();
+    var desde = entrada('desde', x ? x.desde : U.hoy(), 'date');
+    var hasta = entrada('hasta', x && !x.sin_fin && x.hasta !== x.desde ? x.hasta : '', 'date');
+    var ck = h('input', { type: 'checkbox', name: 'sin_fin' }); ck.checked = !!(x && x.sin_fin);
+    var sinFinOp = h('label', { clase: 'opcion' }, h('div', {}, h('b', { texto: 'Aún no sabe cuándo vuelve' }), h('span', { texto: 'Cuando vuelva, cambie la fecha.' })), ck);
+    var cajaHasta = campo('Hasta', hasta);
+    function verHasta() { hasta.disabled = ck.checked; cajaHasta.classList.toggle('apagado', ck.checked); if (ck.checked) hasta.value = ''; }
+    ck.addEventListener('change', verHasta); verHasta();
+    U.abrirHoja(x ? 'Cambiar la novedad' : 'Novedad', formulario([
+      campo('Motivo', selMotivo), notaBaja,
+      campo('Quién', selector('persona', (x ? [] : [['', 'Elija una persona']]).concat(tras), x ? x.trabajador_id : '')),
+      h('div', { clase: 'fila-fechas' }, campo('Desde', desde), cajaHasta),
+      sinFinOp
+    ], x ? 'Guardar' : 'Apuntar', async function (fm) {
+      var quien = valor(fm, 'persona'), tipo = valor(fm, 'motivo');
+      if (!quien || !tipo) throw new Error('FALTAN_DATOS');
+      var r = await B.llamar('guardar_novedad_turnos', { p: { id: x ? x.id : null, trabajador_id: Number(quien), novedad: tipo,
+        desde: valor(fm, 'desde') || null, hasta: ck.checked ? null : (valor(fm, 'hasta') || null), sin_fin: ck.checked } });
+      await trasNovedad(r, quien);
+    }));
+  }
+  async function trasNovedad(r, quien) {
+    var nom = nombreTra(quien), n = r.sin_cubrir || 0;
+    await hecho(n ? 'Apuntado.' : 'Apuntado. ' + nom + ' no tenía turnos esos días.');
+    if (n) {
+      var nx = novedades().filter(function (c) { return String(c.id) === String(r.id); })[0];
+      var txt = 'Atención: ' + nom + (n === 1 ? ' tenía 1 turno esos días. Queda sin cubrir.' : ' tenía ' + n + ' turnos esos días. Quedan sin cubrir.');
+      if (nx) detalleNovedad(nx, txt); else alert(txt);
+    }
+  }
   function formNovedad(x) {
+    if (NOVEDAD_FORM_CORTO) { formNovedadCorto(x); return; }
     var tipo = x ? novDe(x) : 'vacaciones', sinFin = !!(x && x.sin_fin);
     var tras = datos.trabajadores.filter(function (t) { return t.activo || (x && String(t.id) === String(x.trabajador_id)); }).map(function (t) { return [t.id, t.nombre]; });
     var cajaTipos = h('div', { clase: 'opciones nov-tipos' });
