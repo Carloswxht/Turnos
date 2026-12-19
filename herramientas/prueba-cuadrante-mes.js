@@ -154,7 +154,13 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.screenshot({ path: CAP + '/m5-mes.png' });
   res.kpis = await d.locator('.kpis').count();
   res.dia8 = (await d.locator('#dia-2026-12-08').innerText()).replace(/\n+/g, ' | ');
-  // Cambiar quién hace un turno: el jueves 17 de 19 a 23, y todos los jueves, a Eloy.
+  // v0.20.7: por defecto, un solo día (sin «Todos los jueves» ni «Hasta…»).
+  await d.click('#dia-2026-12-17 .cm-p >> nth=0'); await d.waitForTimeout(200);
+  res.soloUnDia = { segVisible: await d.locator('#hoja .seg:visible').count(), queDias: await d.locator('#hoja .etq:has-text("¿Qué días?")').count() };
+  await d.screenshot({ path: CAP + '/m44-un-dia.png' });
+  await d.evaluate(() => TurnosUI.cerrarHoja()); await d.waitForTimeout(300);
+  await d.evaluate(() => { window.TURNOS_VARIOS_DIAS = true; });
+  // Cambiar quién hace un turno: el jueves 17 de 19 a 23, y todos los jueves, a Eloy (con la opción vieja encendida).
   await d.click('#dia-2026-12-17 .cm-p >> nth=0'); await d.waitForTimeout(200);
   if (await d.locator('#hoja .op:has-text("Otra persona")').count()) await d.click('#hoja .op:has-text("Otra persona")'); await d.waitForTimeout(100);
   await d.click('#hoja .op:has-text("Eloy Cinco")');
