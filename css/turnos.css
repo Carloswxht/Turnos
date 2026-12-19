@@ -943,3 +943,14 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .hoyl-t, .mesl-t, .mesl.limpia .mesl-t { border-top-color: #CDD1D7; }
 .enc .hoyl-t { border-top-color: #BEC3CA; }
 .ctab-u + .ctab-u { border-top-color: #CDD1D7; }
+
+/* v0.20.10 · «¿Quién hace este turno?»: comunidad de título, «Turno a cambiar» y «Cambiar por». */
+.tc-caja { border: 1.5px solid var(--linea); border-radius: 16px; background: #fff; overflow: hidden; }
+.tc-hora { margin: 0; padding: 12px 16px; background: var(--marca-m); color: var(--marca-o); font-size: 17px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
+.tc-hora b { font-weight: 700; }
+.tc-hora span { font-weight: 600; }
+.tc-quien { margin: 0; padding: 14px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.tc-quien b { font-size: 21px; font-weight: 700; color: var(--texto, #15171A); }
+.tc-quien.rojo b { color: #B42318; }
+.tc-estado { font-size: 14.5px; font-weight: 700; color: #B42318; background: #FEF3F2; border: 1px solid #FBD5D0; border-radius: 999px; padding: 4px 12px; }
+.cm-hoja .etq.tc-por { margin-top: 22px; font-size: 14px; color: var(--marca-o); }

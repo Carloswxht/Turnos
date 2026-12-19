@@ -232,6 +232,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.11: al tocar el turno sin cubrir, primero los libres a esa hora; los ocupados, plegados y con el motivo.
   await d.click('#dia-2026-12-18 .cm-p.x'); await d.waitForTimeout(300);
   res.libres = await d.$$eval('#hoja .opciones .op', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')).join(' | '));
+  // v0.20.10: comunidad de título, «Turno a cambiar» con quién lo tenía y cómo está, y «Cambiar por».
+  res.cabeceraTurno = (await d.locator('#hoja').innerText()).split('\n').filter(Boolean).slice(0, 8).join(' | ');
+  if (!/Turno a cambiar/i.test(res.cabeceraTurno) || !/Cambiar por/i.test(res.cabeceraTurno) || !/Está de vacaciones/.test(res.cabeceraTurno)) errores.push('cabecera: ' + res.cabeceraTurno);
   // v0.20.9: grupos «Suelen trabajar aquí» / «Otros libres», del más descansado al menos, con la línea del descanso.
   res.descanso = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
   res.descansoOk = res.descanso.some((x) => /^Suelen trabajar aquí$|^Libres a esa hora$/i.test(x)) && res.descanso.filter((x) => /Descansa .* h antes|Libre antes|Sin descanso antes/.test(x)).length > 0;
