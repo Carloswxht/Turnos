@@ -440,12 +440,7 @@
       c.appendChild(bloque);
       pintarPanel();
       // v0.10.10: el bloque llena la pantalla hasta las pestañas de abajo, así la barra queda abajo a la derecha (el pulgar).
-      function ajustarAlto() {
-        if (!bloque.isConnected) { window.removeEventListener('resize', ajustarAlto); return; }
-        var tabs = document.querySelector('.tabs:not([hidden])'), abajo = tabs ? tabs.getBoundingClientRect().top : window.innerHeight;
-        bloque.style.height = Math.max(300, Math.floor(abajo - bloque.getBoundingClientRect().top - 12)) + 'px';
-      }
-      ajustarAlto(); window.addEventListener('resize', ajustarAlto);
+      llenarHastaBarra(bloque, 300);
       var elegido = barra.querySelector('.on'); if (elegido) barra.scrollTop = Math.max(0, elegido.offsetTop - barra.clientHeight + elegido.offsetHeight);
       return;
     }
@@ -742,13 +737,42 @@
     c.appendChild(arriba);
     c.appendChild(bloque);
     pintarPanel();
-    function ajustarAlto() {
-      if (!bloque.isConnected) { window.removeEventListener('resize', ajustarAlto); return; }
-      var tabs = document.querySelector('.tabs:not([hidden])'), abajo = tabs ? tabs.getBoundingClientRect().top : window.innerHeight;
-      bloque.style.height = Math.max(340, Math.floor(abajo - bloque.getBoundingClientRect().top - 12)) + 'px';
-    }
-    ajustarAlto(); window.addEventListener('resize', ajustarAlto);
+    llenarHastaBarra(bloque, 340);
     var elegido = barra.querySelector('.on'); if (elegido) barra.scrollTop = Math.max(0, elegido.offsetTop - barra.clientHeight + elegido.offsetHeight);
+  }
+
+  // v0.20.7 · Cada turno se cambia de uno en uno (Carlos: «mejor 1 a 1… no dejar la opción de todos los jueves o
+  // selecciona fechas, para evitar errores»): sin «Todos los jueves» ni «Hasta…». En false vuelven las dos opciones.
+  var SOLO_UN_DIA = true;
+  function soloUnDia() { return SOLO_UN_DIA && !window.TURNOS_VARIOS_DIAS; }
+
+  // v0.20.6 · El bloque (Hoy, el mes) llena la pantalla hasta la barra de abajo, sin meterse debajo.
+  // Antes se medía con la página ya deslizada: en Android, al deslizar se esconde la barra de Chrome, salta «resize»
+  // y el bloque crecía lo deslizado, con lo último tapado por la barra. Ahora se mide desde arriba de la página,
+  // y se vuelve a medir cuando cambia algo de encima (avisos, letra) o el alto de la pantalla.
+  var AJUSTE_ALTO_FIJO = true;
+  function llenarHastaBarra(bloque, minimo) {
+    function medir() {
+      if (!bloque.isConnected) { quitar(); return; }
+      var tabs = document.querySelector('.tabs:not([hidden])');
+      var alto = window.visualViewport && AJUSTE_ALTO_FIJO ? window.visualViewport.height : window.innerHeight;
+      var abajo = tabs ? tabs.getBoundingClientRect().top : alto;
+      var arriba = bloque.getBoundingClientRect().top + (AJUSTE_ALTO_FIJO ? (window.scrollY || 0) : 0);
+      bloque.style.height = Math.max(minimo, Math.floor(abajo - arriba - 12)) + 'px';
+    }
+    var ro = AJUSTE_ALTO_FIJO && window.ResizeObserver ? new ResizeObserver(function () { medir(); }) : null;
+    function quitar() {
+      window.removeEventListener('resize', medir);
+      if (window.visualViewport) window.visualViewport.removeEventListener('resize', medir);
+      if (ro) ro.disconnect();
+    }
+    medir(); window.addEventListener('resize', medir);
+    if (AJUSTE_ALTO_FIJO) {
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', medir);
+      if (ro && bloque.parentNode) Array.prototype.forEach.call(bloque.parentNode.children, function (x) { if (x !== bloque) ro.observe(x); });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(medir);
+      setTimeout(medir, 300);
+    }
   }
 
   // v0.11 · El estado del mes (todas las comunidades): borrador o enviado, y cuántos turnos faltan por cubrir.
@@ -951,7 +975,7 @@
       b.addEventListener('click', function () { modo = o[0]; Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x.dataset.m === modo); }); hasta.hidden = modo !== 'hasta'; });
       seg.appendChild(b);
     });
-    if (!t.puesto) seg.hidden = true;
+    if (!t.puesto || soloUnDia()) seg.hidden = true;
     var err = h('p', { clase: 'error', hidden: true, role: 'alert' });
     function ids() {
       if (!t.puesto || modo === 'dia') return [t.id];
@@ -984,7 +1008,7 @@
       h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: com.nombre + ' · ' + U.fechaLarga(t.fecha) + ' · ' + t.desde + ' – ' + t.hasta + (t.nombre ? ' · ' + t.nombre : '') }),
       t.sustituye_a ? h('p', { clase: 'nota', style: 'padding:6px 0 0', texto: 'Le tocaba a ' + nombreTra(t.sustituye_a.slice(1)) + (motivoFalta(t) ? ', que ese día no está' + motivoFalta(t).replace(' · ', ' (') + ').' : ', que ese día no trabaja (vacaciones o permiso).') }) : null,
       err, libres ? h('p', { clase: 'etq', texto: 'Libres a esa hora' }) : primeros.length ? h('p', { clase: 'etq', texto: 'De ' + com.nombre }) : null, lista, verMas, mas, nadie,
-      h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta, guardar, quitar);
+      soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta, guardar, quitar);
     U.abrirHoja('¿Quién hace este turno?', hoja);
   }
 
