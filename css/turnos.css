@@ -866,3 +866,7 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .estado-mes.preparar .em-t b { color: var(--marca-o); }
 .estado-mes.preparar .btn { margin-top: 12px; }
 .mesl.limpia .mes-vacio { padding: 22px 0; text-align: center; color: var(--gris); }
+
+/* v0.19.3 · «Turnos de siempre» arriba del mes */
+.estado-mes.preparar .btn + .btn { margin-top: 10px; }
+#mes-arriba .siempre-arriba { margin: 0 0 14px; }

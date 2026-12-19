@@ -226,6 +226,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.barraInicio = await barra();
   await d.click('#menu-cuadros [data-m="cuadrante"]'); await d.waitForTimeout(500); res.barraTurnos = await barra();
   // v0.15.2 · en Turnos: «Inicio · Comunidad · Mes · Novedades», sin la barra gris de la derecha ni flechas.
+  res.siempreArriba = await d.locator('#mes-arriba #turnos-siempre:visible').count();
   res.turnosSinBarraGris = !(await d.locator('#vista .hoyl-barra').count()) && !(await d.locator('#vista button[aria-label="Mes siguiente"]').count());
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m32-barra-turnos.png' });
   await d.evaluate(() => { window.TURNOS_ACCIONES_COMUNIDAD = false; });
@@ -276,7 +277,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (await d.locator('#vista button[aria-label="Mes siguiente"]').count()) await d.click('#vista button[aria-label="Mes siguiente"]');
   else { await d.click('#tabs [data-p="elegir-mes"]'); await d.waitForTimeout(250); await d.locator('#elegir-lista .f.on + .f').click(); }
   await d.waitForTimeout(900);
-  res.prepararArriba = { tarjeta: await d.locator('#mes-arriba #estado-preparar').count(), texto: await d.locator('#estado-preparar').innerText().catch(() => '') };
+  res.prepararArriba = { tarjeta: await d.locator('#mes-arriba #estado-preparar').count(), texto: await d.locator('#estado-preparar').innerText().catch(() => ''), botones: await d.$$eval('#estado-preparar button', (b) => b.map((x) => x.innerText.trim()).join(' | ')) };
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m27b-sin-preparar.png' });
   await accion('usar-habitual'); await d.waitForTimeout(200);
   await d.click('#preparar-mes'); await d.waitForTimeout(1200);

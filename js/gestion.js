@@ -597,6 +597,10 @@
   var PREPARAR_ARRIBA = true;
   // v0.19.2 (Carlos: «quita turnos de siempre y ver el cuadrante completo»): fuera del panel «Comunidad». En false, vuelven.
   var COMUNIDAD_SIN_ACCIONES = true;
+  // v0.19.3 (Carlos: «turnos de siempre y abajo usar turnos de siempre en el mes que voy a preparar»; «ya preparado, solamente
+  // turnos de siempre, por si quieres modificar alguno»): arriba, en el mes vacío, «Turnos de siempre» y «Usar los turnos de
+  // siempre en <mes>»; en el mes preparado, solo «Turnos de siempre». En false, como la v0.19.2.
+  var SIEMPRE_ARRIBA = true;
   function sinAcciones() { return COMUNIDAD_SIN_ACCIONES && !window.TURNOS_ACCIONES_COMUNIDAD; }
   function tarjetaLimpia() { return MES_TARJETA_LIMPIA && mesAbajo(); }
   function accionesComunidad(com, editar) {
@@ -636,9 +640,14 @@
       if (arribaPreparar) {
         arriba.appendChild(h('div', { clase: 'card estado-mes preparar', id: 'estado-preparar' },
           h('p', { clase: 'em-t' }, h('b', { texto: 'Sin preparar' }), h('span', { clase: 'em-s', texto: editar
-            ? nombreMes(mesSel) + ' aún está vacío en ' + com.nombre + '. Rellénelo con los turnos de siempre.'
+            ? nombreMes(mesSel) + ' aún está vacío en ' + com.nombre + (SIEMPRE_ARRIBA ? '. Revise los turnos de siempre y cópielos en el mes.' : '. Rellénelo con los turnos de siempre.')
             : 'Todavía no se ha preparado ' + nombreMes(mesSel).toLowerCase() + ' en ' + com.nombre + '.' })),
-          editar ? h('button', { type: 'button', clase: 'btn', id: 'usar-habitual', onclick: function () { formPreparar(com); } }, ic('cal', 19), 'Usar el horario habitual') : null));
+          SIEMPRE_ARRIBA ? h('button', { type: 'button', clase: 'btn sec', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre') : null,
+          editar ? h('button', { type: 'button', clase: 'btn', id: 'usar-habitual', onclick: function () { formPreparar(com); } }, ic('cal', 19),
+            SIEMPRE_ARRIBA ? 'Usar los turnos de siempre en ' + nombreMes(mesSel).toLowerCase() : 'Usar el horario habitual') : null));
+      } else if (limpia && SIEMPRE_ARRIBA && ps.length) {
+        // v0.19.3: mes ya preparado → arriba solo «Turnos de siempre», por si se quiere cambiar alguno.
+        arriba.appendChild(h('button', { type: 'button', clase: 'btn sec siempre-arriba', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre'));
       }
       if (!arribaPreparar && (!limpia || !delMes.length)) panel.appendChild(h('div', { clase: 'hoyl-p' }, limpia ? null : h('h3', { texto: com.nombre }), limpia ? (delMes.length ? null : acc) : acc));
       panel.classList.toggle('limpia', limpia);
