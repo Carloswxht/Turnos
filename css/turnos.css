@@ -954,3 +954,21 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .tc-quien.rojo b { color: #B42318; }
 .tc-estado { font-size: 14.5px; font-weight: 700; color: #B42318; background: #FEF3F2; border: 1px solid #FBD5D0; border-radius: 999px; padding: 4px 12px; }
 .cm-hoja .etq.tc-por { margin-top: 22px; font-size: 14px; color: var(--marca-o); }
+
+/* v0.20.11 · El aviso «Faltan N turnos por cubrir» se toca y despliega las comunidades con turnos sin cubrir. */
+.faltan-boton { width: 100%; border: 0; text-align: left; cursor: pointer; font-family: inherit; }
+.mes-panel .faltan-boton.mp-falta { border-bottom: 1px solid #FBD5D0; }
+.estado-mes .faltan-boton.em-falta { background: none; padding: 0; }
+.faltan-boton .fb-t { flex: 1; }
+.faltan-boton .fb-v { display: inline-flex; transition: transform .2s; }
+.faltan-boton.abierto .fb-v { transform: rotate(180deg); }
+.faltan-boton:active { filter: brightness(.97); }
+.faltan-lista { background: #fff; border-bottom: 1px solid #FBD5D0; }
+.estado-mes .faltan-lista { margin-top: 8px; border: 1px solid #FBD5D0; border-radius: 12px; overflow: hidden; }
+.faltan-com { width: 100%; display: flex; align-items: center; gap: 10px; padding: 13px 16px; border: 0; background: #fff; font-family: inherit; text-align: left; cursor: pointer; }
+.faltan-com + .faltan-com { border-top: 1px solid #F2D6D2; }
+.faltan-com b { flex: 1; font-size: 17px; font-weight: 650; color: var(--texto, #15171A); }
+.faltan-com span { font-size: 14.5px; font-weight: 700; color: #B42318; }
+.faltan-com .ico { color: #98A2B3; }
+.faltan-com.on { background: var(--marca-m); }
+.faltan-com:active { background: #FEF3F2; }
