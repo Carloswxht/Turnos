@@ -106,7 +106,7 @@
   var hojaCuerpo = document.getElementById('hoja');
   function abrirHoja(titulo, cuerpo) {
     hojaCuerpo.innerHTML = '';
-    if (titulo) hojaCuerpo.appendChild(h('h3', { texto: titulo }));
+    if (titulo) hojaCuerpo.appendChild(typeof titulo === 'string' ? h('h3', { texto: titulo }) : titulo);
     hojaCuerpo.appendChild(cuerpo);
     velo.hidden = false;
     velo.querySelector('.hoja').scrollTop = 0;
