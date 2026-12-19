@@ -26,6 +26,7 @@
     YA_HAY_DATOS: 'La empresa ya tiene datos: el ejemplo solo se carga en una empresa vacía.',
     LOGO_NO_VALIDO: 'El logo debe ser una dirección que empiece por https://',
     ICONO_NO_VALIDO: 'El icono no es válido. Elija otra imagen.',
+    TELEFONO_NO_VALIDO: 'El teléfono no es válido. Escríbalo solo con números, por ejemplo 612 345 678.',
     ARCHIVO_NO_VALIDO: 'Esa imagen no vale. Elija otra (una foto o un PNG).',
     ARCHIVO_GRANDE: 'La imagen es demasiado grande. Elija otra más pequeña.',
     DEMASIADOS: 'Se ha llegado al máximo permitido.',

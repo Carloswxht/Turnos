@@ -27,7 +27,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_cmes && createdb turnos_cmes');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -204,6 +204,14 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // Vacaciones de Ciro el 18: su turno queda sin cubrir.
   // v0.11: las vacaciones, desde Personas → «Vacaciones y ausencias».
   await pestana(d, 'personas'); await d.screenshot({ path: CAP + '/m16-personas.png' });
+  // v0.20.13: el teléfono en la ficha de la persona (solo dueño y Administración).
+  await d.locator('#vista .f.p', { hasText: 'Bea Dos' }).first().click(); await d.waitForSelector('#hoja input[name=telefono]');
+  await d.fill('#hoja input[name=telefono]', '699 000 111'); await d.screenshot({ path: CAP + '/m53-ficha-tel.png' });
+  await d.click('#hoja button[type=submit]'); await d.waitForTimeout(800);
+  await d.locator('#vista .f.p', { hasText: 'Bea Dos' }).first().click(); await d.waitForSelector('#hoja input[name=telefono]');
+  res.fichaTel = await d.inputValue('#hoja input[name=telefono]');
+  if (res.fichaTel !== '699000111') errores.push('fichaTel: ' + res.fichaTel);
+  await d.evaluate(() => TurnosUI.cerrarHoja()); await d.waitForTimeout(300);
   // v0.12: las vacaciones, en la pestaña Novedades; avisa de los turnos que deja sin cubrir.
   await d.click((await d.locator('#ir-ausencias').count()) ? '#ir-ausencias' : '#tabs [data-p="novedades"]'); await d.waitForTimeout(500);
   // v0.20: Novedades abre un panel hacia arriba; «Historial de novedades» lleva a la página.
@@ -249,6 +257,18 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.descanso16 = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
   res.tituloLibres = await d.locator('#hoja > .etq, #hoja .etq').allInnerTexts();
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m49-descanso.png' });
+  // v0.20.13: al elegir a alguien, «Añadir teléfono» ahí mismo; luego «Llamar» y «WhatsApp» con el mensaje escrito.
+  await d.locator('#hoja .op[data-id]', { hasText: 'Ana Uno' }).first().click(); await d.waitForSelector('#avisar #av-anadir');
+  await d.click('#av-anadir'); await d.fill('#av-tel', 'mi número');
+  await d.click('#av-guardar-tel'); await d.waitForTimeout(400);
+  res.telMalo = await d.locator('#avisar .err').innerText();
+  await d.fill('#av-tel', '612 34 56 78'); await d.click('#av-guardar-tel'); await d.waitForSelector('#av-wa');
+  res.avisar = { llamar: await d.getAttribute('#av-llamar', 'href'), wa: decodeURIComponent(await d.getAttribute('#av-wa', 'href')) };
+  await d.locator('#avisar').scrollIntoViewIfNeeded(); await d.screenshot({ path: CAP + '/m52-avisar.png' });
+  await d.locator('#hoja .op[data-id]', { hasText: 'Eloy Cinco' }).first().click(); await d.waitForTimeout(200);
+  res.avisarOtro = { cajas: await d.locator('#avisar').count(), anadir: await d.locator('#avisar #av-anadir').count() };
+  if (res.avisar.llamar !== 'tel:612345678' || !/^https:\/\/wa\.me\/34612345678\?text=Hola Ana, ¿puede hacer el turno del miércoles 16 de diciembre, de 23:00 a 7:00, en Edificio Sur\?$/.test(res.avisar.wa)
+    || !/no es válido/.test(res.telMalo) || res.avisarOtro.cajas !== 1 || res.avisarOtro.anadir !== 1) errores.push('avisar: ' + JSON.stringify([res.telMalo, res.avisar, res.avisarOtro]));
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
   // v0.10.5: el cuadrante tradicional (tabla por semanas).
   await accion('ver-tradicional'); await d.waitForSelector('.ct');
