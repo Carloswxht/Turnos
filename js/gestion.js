@@ -601,6 +601,9 @@
   // turnos de siempre, por si quieres modificar alguno»): arriba, en el mes vacío, «Turnos de siempre» y «Usar los turnos de
   // siempre en <mes>»; en el mes preparado, solo «Turnos de siempre». En false, como la v0.19.2.
   var SIEMPRE_ARRIBA = true;
+  // v0.19.4 (Carlos: «sin preparar toda esa oración… solamente quedan los dos botones… quitarle el fondo blanco»): mes vacío →
+  // arriba solo «Turnos de siempre» y «Usar turnos de siempre», sin tarjeta; la tarjeta de abajo dice «Sin preparar». En false, v0.19.3.
+  var SOLO_BOTONES = true;
   function sinAcciones() { return COMUNIDAD_SIN_ACCIONES && !window.TURNOS_ACCIONES_COMUNIDAD; }
   function tarjetaLimpia() { return MES_TARJETA_LIMPIA && mesAbajo(); }
   function accionesComunidad(com, editar) {
@@ -637,7 +640,12 @@
       // v0.19.1: mes sin preparar → arriba, fuera de la tarjeta, una tarjeta con «Usar el horario habitual».
       var arribaPreparar = limpia && PREPARAR_ARRIBA && ps.length && !delMes.length;
       arriba.innerHTML = '';
-      if (arribaPreparar) {
+      if (arribaPreparar && SOLO_BOTONES) {
+        // v0.19.4: sin tarjeta ni textos: solo los dos botones, sobre el fondo.
+        arriba.appendChild(h('div', { clase: 'preparar-botones', id: 'estado-preparar' },
+          h('button', { type: 'button', clase: 'btn sec', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre'),
+          editar ? h('button', { type: 'button', clase: 'btn', id: 'usar-habitual', onclick: function () { formPreparar(com); } }, ic('cal', 19), 'Usar turnos de siempre') : null));
+      } else if (arribaPreparar) {
         arriba.appendChild(h('div', { clase: 'card estado-mes preparar', id: 'estado-preparar' },
           h('p', { clase: 'em-t' }, h('b', { texto: 'Sin preparar' }), h('span', { clase: 'em-s', texto: editar
             ? nombreMes(mesSel) + ' aún está vacío en ' + com.nombre + (SIEMPRE_ARRIBA ? '. Revise los turnos de siempre y cópielos en el mes.' : '. Rellénelo con los turnos de siempre.')
@@ -652,7 +660,7 @@
       if (!arribaPreparar && (!limpia || !delMes.length)) panel.appendChild(h('div', { clase: 'hoyl-p' }, limpia ? null : h('h3', { texto: com.nombre }), limpia ? (delMes.length ? null : acc) : acc));
       panel.classList.toggle('limpia', limpia);
       if (arribaPreparar) {
-        panel.appendChild(h('p', { clase: 'hoyl-n mes-vacio', texto: 'Aún no hay turnos en ' + nombreMes(mesSel).toLowerCase() + '.' }));
+        panel.appendChild(h('p', { clase: 'hoyl-n mes-vacio', texto: SOLO_BOTONES ? 'Sin preparar' : 'Aún no hay turnos en ' + nombreMes(mesSel).toLowerCase() + '.' }));
       } else if (!ps.length) {
         panel.appendChild(h('p', { clase: 'hoyl-n', texto: 'Apunte una vez los turnos de esta comunidad: a qué hora se entra y se sale, qué días y quién los hace normalmente. Después, cada mes, un botón rellena el cuadrante.' }));
         if (editar) panel.appendChild(h('button', { type: 'button', clase: 'btn', onclick: function () { formPuesto(null, com); } }, ic('mas', 20), 'Añadir un turno'));
