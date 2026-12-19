@@ -907,6 +907,8 @@
   var RELLENAR = true;
   // Carlos: «en el título pon la comunidad y el mes y quita… todas las comunidades»: solo la comunidad elegida.
   var RELLENAR_UNA = true;
+  // v0.19.6 (Carlos: «quita esa oracioncita explicando»): la hoja sin el texto de debajo del título.
+  var RELLENAR_SIN_TEXTO = true;
   function formPreparar(com) {
     var ini = mesSel, fin = finMes(mesSel), anio = ini.slice(0, 4);
     var MESC = nombreMes(ini).toLowerCase().replace(/ \d{4}$/, '');
@@ -957,7 +959,7 @@
       boton.disabled = false;
     } }, ic('cal', 20), RELLENAR ? 'Rellenar ' + MESC : 'Usar el horario habitual');
     U.abrirHoja(RELLENAR_UNA ? com.nombre + ' · ' + nombreMes(ini) : nombreMes(ini), h('div', { clase: 'cm-hoja' },
-      h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: RELLENAR
+      RELLENAR_SIN_TEXTO ? null : h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: RELLENAR
         ? 'Se copian los turnos de siempre en cada día de ' + MESC + ', con la persona habitual. Después podrá cambiar lo que necesite. Lo que ya esté preparado no se toca.'
         : 'Se rellenan los días del mes con los turnos de siempre y la persona habitual. Lo que ya esté preparado o cambiado no se toca.' }),
       err, todas.length < 2 || RELLENAR_UNA ? null : h('p', { clase: 'etq', texto: '¿Qué comunidades?' }), seg,
