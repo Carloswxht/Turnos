@@ -55,12 +55,51 @@
   async function hecho(texto) { U.cerrarHoja(); U.avisar(texto); await recargar(); }
   function confirmar(texto) { return window.confirm(texto); }
 
+  // v0.20.8 · Al salir de la app y volver, sigue donde estaba (Carlos: «cuando salga de la app y vuelva a ingresar
+  // ponlo donde estaba»): si el móvil cierra la página o la app se actualiza sola, se guarda la sección, la comunidad,
+  // el mes y por dónde iba la lista, y al volver a abrir (hasta 12 horas después) se pone igual. En false, abre en Inicio.
+  var VOLVER_DONDE_ESTABA = true, scrollGuardado = null, yaVolvio = false;
+  var SITIOS_VOLVER = ['menu', 'cuadrante', 'novedades', 'personas', 'clientes', 'semana', 'cambios', 'horario'];
+  function claveDonde() { return 'turnos-donde-' + ((yo && (yo.usuario_id || yo.id || yo.correo)) || ''); }
+  function guardarDonde() {
+    if (!VOLVER_DONDE_ESTABA || !datos || !ctx || verComoActivo()) return;
+    try {
+      var lista = document.querySelector('#vista .mesl, #vista .hoyl-turnos');
+      localStorage.setItem(claveDonde(), JSON.stringify({ p: pestana, s: seccion, c: comSel, m: mesSel, y: window.scrollY || 0,
+        l: lista ? lista.scrollTop : 0, t: Date.now() }));
+    } catch (e) {}
+  }
+  function verComoActivo() { return !!(ctx && ctx.viendoComo && ctx.viendoComo()); }
+  function volverDondeEstaba() {
+    if (!VOLVER_DONDE_ESTABA || yaVolvio || !veCuadrante()) return;
+    yaVolvio = true;
+    try {
+      var g = JSON.parse(localStorage.getItem(claveDonde()) || 'null');
+      if (!g || Date.now() - g.t > 12 * 3600 * 1000 || SITIOS_VOLVER.indexOf(g.p) < 0) return;
+      pestana = g.p; seccion = g.s || null; comSel = g.c || null;
+      if (/^\d{4}-\d{2}-01$/.test(g.m || '')) mesSel = g.m;
+      scrollGuardado = { y: g.y || 0, l: g.l || 0 };
+    } catch (e) {}
+  }
+  function ponerScrollGuardado() {
+    if (!scrollGuardado) return;
+    var sg = scrollGuardado; scrollGuardado = null;
+    setTimeout(function () {
+      var lista = document.querySelector('#vista .mesl, #vista .hoyl-turnos');
+      if (lista) lista.scrollTop = sg.l;
+      window.scrollTo(0, sg.y);
+    }, 60);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') guardarDonde(); });
+  window.addEventListener('pagehide', guardarDonde);
+
   // ---------- arranque ----------
   function iniciar(c) {
     ctx = c; yo = c.yo;
     lunes = lunesDe(U.hoy()); diaSel = U.hoy();
     pestana = veCuadrante() ? (TRES_PESTANAS ? 'cuadrante' : 'semana') : (puede('gestionar_equipo') ? 'equipo' : 'preguntar');
     if (INICIO_ABAJO && ABRE_EN_INICIO && veCuadrante()) pestana = 'menu';
+    volverDondeEstaba();
     pintarTabs();
     if (pestana === 'equipo') { datos = { comunidades: [], trabajadores: [], fijos: [], cambios: [] }; ir('equipo'); return; }
     recargar();
@@ -245,6 +284,7 @@
         if (datos.marca) ctx.ponerMarca(datos.marca);
       }
       if (pestana === 'preguntar') ctx.voz.mostrar('Preguntar'); else pintar();
+      ponerScrollGuardado();
     } catch (e) {
       if (/SESION_CADUCADA|CUENTA_DESACTIVADA|SIN_ROL/.test(e.codigo || e.message || '')) { ctx.salir(); return; }
       vista.innerHTML = '';
@@ -686,6 +726,13 @@
           SIEMPRE_ARRIBA ? h('button', { type: 'button', clase: 'btn sec', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre') : null,
           editar ? h('button', { type: 'button', clase: 'btn', id: 'usar-habitual', onclick: function () { formPreparar(com); } }, ic('cal', 19),
             SIEMPRE_ARRIBA ? 'Usar los turnos de siempre en ' + nombreMes(mesSel).toLowerCase() : 'Usar el horario habitual') : null));
+      } else if (panelJunto() && (ps.length || delMes.length)) {
+        var enviadoMes = (datos.meses || []).some(function (m) { return m.mes === mesSel; });
+        arriba.appendChild(h('div', { clase: 'card mes-panel', id: 'mes-panel' },
+          enviadoMes && faltaMes ? h('p', { clase: 'mp-falta', id: 'estado-mes' }, ic('alerta', 18), faltaMes === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + faltaMes + ' turnos por cubrir.') : null,
+          h('div', { clase: 'mp-botones' },
+            ps.length ? h('button', { type: 'button', clase: 'mp-b', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('reloj', 20), h('span', { texto: 'Turnos de siempre' })) : null,
+            delMes.length ? h('button', { type: 'button', clase: 'mp-b', id: 'ver-tradicional', onclick: function () { cuadranteTradicional(com, cu, delMes); } }, ic('grid', 20), h('span', { texto: 'Cuadrante' })) : null)));
       } else if (limpia && SIEMPRE_ARRIBA && ps.length) {
         // v0.19.3: mes ya preparado → arriba solo «Turnos de siempre», por si se quiere cambiar alguno.
         arriba.appendChild(h('button', { type: 'button', clase: 'btn sec siempre-arriba', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre'));
@@ -778,7 +825,13 @@
   // v0.11 · El estado del mes (todas las comunidades): borrador o enviado, y cuántos turnos faltan por cubrir.
   // En borrador, el botón «Enviar <mes> a los conserjes»: hasta entonces solo lo ven el dueño y Administración.
   var irAHoy = false;
+  // v0.20.8 · Arriba del mes, un solo panel compacto (Carlos: «organiza bien ese panelcito de turnos de siempre, de
+  // cuadrante, y el aviso de turnos por cubrir… bien profesional y más juntos»): el aviso en rojo arriba y debajo dos
+  // botones lado a lado, «Turnos de siempre» y «Cuadrante» (la hoja tipo Excel). En false, como la v0.20.7.
+  var PANEL_MES_JUNTO = true, faltaMes = 0;
+  function panelJunto() { return PANEL_MES_JUNTO && MES_LATERAL && TRES_PESTANAS && tarjetaLimpia() && SIEMPRE_ARRIBA; }
   function estadoMes(c) {
+    faltaMes = 0;
     var fin = finMes(mesSel), mes = nombreMes(mesSel).toLowerCase();
     var hay = (datos.dia || []).some(function (d) { return d.fecha >= mesSel && d.fecha <= fin; });
     if (!hay) return;
@@ -787,6 +840,9 @@
     var enviado = (datos.meses || []).some(function (m) { return m.mes === mesSel; });
     var faltan = sin ? h('p', { clase: 'em-falta' }, ic('alerta', 17), sin === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + sin + ' turnos por cubrir.') : null;
     if (enviado && !MES_TARJETA_ENVIADO) {
+      // v0.20.8: con el panel junto, el aviso va dentro del panel de arriba del mes (lo pinta mesLateral).
+      faltaMes = sin;
+      if (panelJunto()) return;
       if (faltan) c.appendChild(h('div', { clase: 'card estado-mes ok solo-falta', id: 'estado-mes' }, faltan));
       return;
     }
