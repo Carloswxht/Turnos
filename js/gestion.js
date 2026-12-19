@@ -902,8 +902,14 @@
   }
 
   // «Usar el horario habitual»: rellena el mes con los turnos de siempre (lo ya preparado no se toca).
+  // v0.19.5 (Carlos: «cambia usar horario habitual por… rellenar enero… lo más profesional»): el botón de la hoja dice
+  // «Rellenar enero» y explica que después se cambia lo que haga falta. En false, «Usar el horario habitual».
+  var RELLENAR = true;
+  // Carlos: «en el título pon la comunidad y el mes y quita… todas las comunidades»: solo la comunidad elegida.
+  var RELLENAR_UNA = true;
   function formPreparar(com) {
     var ini = mesSel, fin = finMes(mesSel), anio = ini.slice(0, 4);
+    var MESC = nombreMes(ini).toLowerCase().replace(/ \d{4}$/, '');
     var guardados = (datos.festivos || []).filter(function (f) { return f.fecha >= ini && f.fecha <= fin; });
     var marcados = {};
     var lista = guardados.slice();
@@ -938,21 +944,23 @@
       b.addEventListener('click', function () { cual = o[0]; Array.prototype.forEach.call(seg.children, function (x) { x.classList.toggle('on', x.dataset.m === cual); }); });
       seg.appendChild(b);
     });
-    if (todas.length < 2) seg.hidden = true;
+    if (todas.length < 2 || RELLENAR_UNA) seg.hidden = true;
     var err = h('p', { clase: 'error', hidden: true, role: 'alert' });
     var boton = h('button', { type: 'button', clase: 'btn', id: 'preparar-mes', onclick: async function () {
       err.hidden = true; boton.disabled = true;
       try {
         var fest = lista.filter(function (f) { return marcados[f.fecha]; }).map(function (f) { return { fecha: f.fecha, nombre: f.nombre }; });
         var r = await B.llamar('preparar_mes_turnos', { p_mes: ini, p_comunidad: cual === 'una' ? Number(com.id) : null, p_festivos: fest });
-        await hecho(r.creados ? r.creados + ' turnos preparados.' : 'No faltaba ningún turno: el mes ya estaba preparado.');
+        await hecho(r.creados ? (RELLENAR ? MESC.charAt(0).toUpperCase() + MESC.slice(1) + ' rellenado: ' + r.creados + ' turnos. Ya puede hacer los cambios.' : r.creados + ' turnos preparados.') : 'No faltaba ningún turno: el mes ya estaba preparado.');
         if (NOVEDADES) avisoNovedades(ini, fin, cual === 'una' ? 'c' + com.id : null);
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
       boton.disabled = false;
-    } }, ic('cal', 20), 'Usar el horario habitual');
-    U.abrirHoja(nombreMes(ini), h('div', { clase: 'cm-hoja' },
-      h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: 'Se rellenan los días del mes con los turnos de siempre y la persona habitual. Lo que ya esté preparado o cambiado no se toca.' }),
-      err, h('p', { clase: 'etq', texto: '¿Qué comunidades?' }), seg,
+    } }, ic('cal', 20), RELLENAR ? 'Rellenar ' + MESC : 'Usar el horario habitual');
+    U.abrirHoja(RELLENAR_UNA ? com.nombre + ' · ' + nombreMes(ini) : nombreMes(ini), h('div', { clase: 'cm-hoja' },
+      h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: RELLENAR
+        ? 'Se copian los turnos de siempre en cada día de ' + MESC + ', con la persona habitual. Después podrá cambiar lo que necesite. Lo que ya esté preparado no se toca.'
+        : 'Se rellenan los días del mes con los turnos de siempre y la persona habitual. Lo que ya esté preparado o cambiado no se toca.' }),
+      err, todas.length < 2 || RELLENAR_UNA ? null : h('p', { clase: 'etq', texto: '¿Qué comunidades?' }), seg,
       h('p', { clase: 'etq', texto: 'Festivos (se hacen como domingo)' }), caja, anadir, boton));
   }
 

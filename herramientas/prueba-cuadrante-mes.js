@@ -279,7 +279,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.waitForTimeout(900);
   res.prepararArriba = { tarjeta: await d.locator('#mes-arriba #estado-preparar').count(), texto: await d.locator('#estado-preparar').innerText().catch(() => ''), botones: await d.$$eval('#estado-preparar button', (b) => b.map((x) => x.innerText.trim()).join(' | ')) };
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m27b-sin-preparar.png' });
-  await accion('usar-habitual'); await d.waitForTimeout(200);
+  await accion('usar-habitual'); await d.waitForTimeout(400);
+  res.botonRellenar = await d.locator('#preparar-mes').innerText();
+  await d.screenshot({ path: CAP + '/m27c-rellenar.png' });
   await d.click('#preparar-mes'); await d.waitForTimeout(1200);
   res.avisoPreparar = await d.locator('#aviso-novedades').innerText().catch(() => 'SIN AVISO');
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m27-aviso-preparar.png' });
