@@ -182,20 +182,20 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (await d.locator('#desplegable').count()) { res.panelNovedadesVacio = (await d.locator('#desplegable').innerText()).replace(/\n+/g, ' | '); await d.click('#historial-novedades'); await d.waitForTimeout(400); }
   res.pestanaNovedades = await d.$eval('#vista .tit h1', (x) => x.innerText.trim());
   await d.click('#nueva-novedad'); await d.waitForTimeout(200);
-  await d.selectOption('#hoja select[name=persona]', { label: 'Ciro Tres' });
-  if (await d.locator('#hoja select[name=motivo]').count()) await d.selectOption('#hoja select[name=motivo]', 'vacaciones');
-  await d.fill('#hoja input[name=desde]', '2026-12-18');
+  await d.selectOption('#vista select[name=persona]', { label: 'Ciro Tres' });
+  if (await d.locator('#vista select[name=motivo]').count()) await d.selectOption('#vista select[name=motivo]', 'vacaciones');
+  await d.fill('#vista input[name=desde]', '2026-12-18');
   await d.screenshot({ path: CAP + '/m23-nueva-novedad.png' });
-  await d.click('#hoja button[type=submit]'); await d.waitForTimeout(900);
+  await d.click('#vista button[type=submit]'); await d.waitForTimeout(900);
   res.avisoNovedad = (await d.locator('#hoja').innerText()).replace(/\n+/g, ' | ');
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m24-novedad-aviso.png' });
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
   // Baja de Dani sin fecha de vuelta, desde el 2 de enero.
   await d.click('#nueva-novedad'); await d.waitForTimeout(200);
-  await d.selectOption('#hoja select[name=persona]', { label: 'Dani Cuatro' });
-  if (await d.locator('#hoja select[name=motivo]').count()) await d.selectOption('#hoja select[name=motivo]', 'baja'); else await d.click('#hoja [data-t="baja"]'); await d.fill('#hoja input[name=desde]', '2027-01-02'); await d.check('#hoja input[name=sin_fin]');
+  await d.selectOption('#vista select[name=persona]', { label: 'Dani Cuatro' });
+  if (await d.locator('#vista select[name=motivo]').count()) await d.selectOption('#vista select[name=motivo]', 'baja'); else await d.click('#vista [data-t="baja"]'); await d.fill('#vista input[name=desde]', '2027-01-02'); await d.check('#vista input[name=sin_fin]');
   await d.screenshot({ path: CAP + '/m25-baja.png' });
-  await d.click('#hoja button[type=submit]'); await d.waitForTimeout(900);
+  await d.click('#vista button[type=submit]'); await d.waitForTimeout(900);
   res.avisoBaja = await d.locator('#aviso').innerText();
   res.novedades = (await d.locator('#vista').innerText()).replace(/\n+/g, ' | ');
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m26-novedades.png' });
@@ -252,8 +252,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#tabs [data-p="novedades"]'); await d.waitForTimeout(500);
   res.panelNovedades = (await d.locator('#desplegable').innerText().catch(() => 'SIN PANEL')).replace(/\n+/g, ' | ');
   await d.screenshot({ path: CAP + '/m38-novedades-panel.png' }); res.panelFilas = await d.$$eval('#elegir-lista .dp-f', (b) => b.map((x) => x.id));
-  await d.click('#dp-nueva-novedad'); await d.waitForTimeout(250); res.panelNuevaHoja = await d.$eval('#hoja h3', (x) => x.innerText.trim());
-  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await d.click('#dp-nueva-novedad'); await d.waitForTimeout(250); res.panelNuevaHoja = await d.$eval('#vista h1', (x) => x.innerText.trim()); res.novedadBarra = await barra(); await d.screenshot({ path: CAP + '/m40-novedad-pantalla.png' });
+  await d.click('#novedad-volver'); await d.waitForTimeout(400); res.trasVolver = await d.$eval('#vista h1', (x) => x.innerText.trim());
   await d.click('#tabs [data-p="novedades"]'); await d.waitForTimeout(400);
   await d.click('#historial-novedades'); await d.waitForTimeout(500);
   res.historialTitulo = await d.$eval('#vista .tit h1', (x) => x.innerText.trim()); await d.screenshot({ path: CAP + '/m39-historial.png' });
