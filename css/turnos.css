@@ -898,3 +898,19 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .tabs.barra-marca.solo-inicio button[data-p="menu"] { border-right: 1px solid rgba(255, 255, 255, .2); }
 /* v0.20.2 · conserje: al final, solo una línea gris clara */
 .cons-fin { height: 1px; background: #DCDFE4; margin: 22px 4px 8px; }
+
+/* v0.20.3 · conserje: el día libre (o la ausencia) igual de alto que un día con turno, con la frase en el primero */
+.ctab-u.alto { min-height: 106px; }
+.ctab-t.una .ctab-u.alto .est { padding: 0; font-size: 24px; line-height: 1.2; letter-spacing: -.03em; }
+.ctab-u .gracias { margin-top: 6px; font-size: 17px; line-height: 1.35; color: #4B5260; }
+/* v0.20.3 · formulario «Novedad»: desde y hasta en la misma línea */
+.fila-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.fila-fechas .campo { min-width: 0; }
+.fila-fechas input { width: 100%; min-width: 0; }
+.campo.apagado { opacity: .45; }
+.hoja form > .opcion { margin-top: 16px; }
+
+/* v0.20.4 · «Novedad» a pantalla completa */
+.nov-pantalla form{background:#fff;border-radius:22px;padding:18px 16px 20px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.nov-pantalla form > .opcion{margin-top:16px}
+.nov-pantalla form button[type=submit]{margin-top:18px;width:100%}
