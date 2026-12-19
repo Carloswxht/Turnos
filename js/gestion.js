@@ -1059,9 +1059,62 @@
   }
 
   var TURNO_CABECERA = true;
+  // v0.20.13 (Carlos: «en la tarjetica de cada conserje que va a hacer el turno, colocar llamarlo o mensaje a
+  // WhatsApp… hay que avisarle antes de hacer el cambio»): al elegir a alguien en «¿Quién hace este turno?», debajo de
+  // su tarjeta salen «Llamar» y «WhatsApp» (con el mensaje ya escrito). Sin teléfono, «Añadir teléfono» ahí mismo.
+  // Los teléfonos solo los leen el dueño y Administración (telefonos_turnos). En false, sin botones.
+  var AVISAR_CONSERJE = true, telefonos = null;
+  function editarTel() { return puede('editar_cuadrante'); }
+  function cargarTelefonos() {
+    if (!puede('editar_cuadrante')) return Promise.resolve({});
+    return B.llamar('telefonos_turnos').then(function (r) { telefonos = r || {}; return telefonos; }).catch(function () { return telefonos || {}; });
+  }
+  function numeroWhatsApp(tel) {
+    var d = String(tel || '').replace(/[^0-9+]/g, '');
+    if (d.charAt(0) === '+') return d.slice(1);
+    if (/^[6789][0-9]{8}$/.test(d)) return '34' + d;
+    return d;
+  }
+  function mostrarAvisar(b, id, t, com) {
+    var viejo = document.getElementById('avisar'); if (viejo) viejo.remove();
+    if (!id) return;
+    var caja = h('div', { clase: 'avisar', id: 'avisar' });
+    b.insertAdjacentElement('afterend', caja);
+    function pintarCaja() {
+      caja.innerHTML = '';
+      var tel = telefonos && telefonos[String(id)], nom = nombreTra(id), pila = nom.split(' ')[0];
+      if (tel) {
+        var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '?';
+        caja.appendChild(h('p', { clase: 'av-t', texto: 'Avísele antes de guardar' }));
+        caja.appendChild(h('div', { clase: 'av-b' },
+          h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel }, ic('tel', 19), 'Llamar'),
+          h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, ic('chat', 19), 'WhatsApp')));
+        return;
+      }
+      var abrir = h('button', { type: 'button', clase: 'av-anadir', id: 'av-anadir', onclick: function () {
+        abrir.remove();
+        var inp = h('input', { type: 'tel', inputmode: 'tel', id: 'av-tel', placeholder: 'Teléfono de ' + pila, autocomplete: 'off', 'aria-label': 'Teléfono de ' + nom });
+        var er = h('p', { clase: 'err', hidden: true });
+        var ok = h('button', { type: 'button', clase: 'btn', id: 'av-guardar-tel', texto: 'Guardar teléfono', onclick: async function () {
+          ok.disabled = true; er.hidden = true;
+          try {
+            var r = await B.llamar('guardar_telefono_turnos', { p_trabajador: Number(id), p_telefono: inp.value });
+            telefonos = telefonos || {}; if (r && r.telefono) telefonos[String(id)] = r.telefono; else delete telefonos[String(id)];
+            pintarCaja();
+          } catch (e) { er.textContent = B.mensaje(e); er.hidden = false; ok.disabled = false; }
+        } });
+        caja.appendChild(h('div', { clase: 'av-nuevo' }, inp, ok, er));
+        inp.focus();
+      } }, ic('tel', 18), 'Añadir el teléfono de ' + pila);
+      caja.appendChild(h('p', { clase: 'av-t', texto: 'No tiene teléfono apuntado' }));
+      caja.appendChild(abrir);
+    }
+    if (telefonos) pintarCaja(); else { caja.appendChild(h('p', { clase: 'av-t', texto: 'Cargando…' })); cargarTelefonos().then(pintarCaja); }
+  }
   var ESTA_DE = { 'Vacaciones': 'Está de vacaciones', 'Baja': 'Está de baja', 'Permiso': 'Está de permiso',
     'Asuntos propios': 'Tiene asuntos propios', 'Formación': 'Está en formación', 'Otra ausencia': 'Está ausente' };
   function elegirPersonaTurno(t, com) {
+    if (AVISAR_CONSERJE) cargarTelefonos();
     var cid = String(com.id).replace(/^c/, '');
     var deAqui = {};
     puestosDe(cid).forEach(function (p) { Object.keys(p.personas || {}).forEach(function (d) { deAqui[p.personas[d]] = true; }); });
@@ -1074,7 +1127,7 @@
     function opcion(id, texto, sub) {
       var b = h('button', { type: 'button', clase: 'op' + (String(id) === elegido ? ' on' : ''), role: 'radio', 'aria-checked': String(String(id) === elegido), 'data-id': String(id) },
         h('i'), h('span', {}, texto, sub ? h('small', { texto: sub }) : null));
-      b.addEventListener('click', function () { elegido = String(id); Array.prototype.forEach.call(hoja.querySelectorAll('.op[data-id]'), function (x) { x.classList.toggle('on', x.dataset.id === elegido); x.setAttribute('aria-checked', String(x.dataset.id === elegido)); }); });
+      b.addEventListener('click', function () { elegido = String(id); Array.prototype.forEach.call(hoja.querySelectorAll('.op[data-id]'), function (x) { x.classList.toggle('on', x.dataset.id === elegido); x.setAttribute('aria-checked', String(x.dataset.id === elegido)); }); if (AVISAR_CONSERJE) mostrarAvisar(b, id, t, com); });
       return b;
     }
     var libres = SOLO_DISPONIBLES ? disponibilidad(t) : null;
@@ -1804,6 +1857,8 @@
     if (arch.length) { c.appendChild(h('div', { clase: 'sec' }, h('h2', { texto: 'Archivadas' }))); c.appendChild(h('div', { clase: 'card lst' }, arch.map(fila))); }
   }
   function formPersona(x) {
+    if (AVISAR_CONSERJE && editarTel() && telefonos == null) { cargarTelefonos().then(function () { formPersona(x); }); return; }
+    var telAntes = x && telefonos ? (telefonos[String(x.id)] || '') : '';
     var archivar = x ? h('button', { type: 'button', clase: 'btn ' + (x.activo ? 'peligro' : 'sec'), texto: x.activo ? 'Archivar' : 'Recuperar', onclick: async function () {
       if (x.activo && !confirmar('Al archivarla deja de salir en el cuadrante. No se borra nada. ¿Archivar?')) return;
       try { await B.llamar('guardar_trabajador_turnos', { p: { id: x.id, nombre: x.nombre, alias: x.alias, activo: !x.activo } }); await hecho(x.activo ? 'Archivada.' : 'Recuperada.'); }
@@ -1811,9 +1866,14 @@
     } }) : null;
     U.abrirHoja(x ? x.nombre : 'Añadir una persona', formulario([
       campo('Nombre y apellido', entrada('nombre', x ? x.nombre : '', 'text', { maxlength: 80 })),
-      campo('Apodos (opcional)', entrada('alias', x ? (x.alias || []).join(', ') : '', 'text', { maxlength: 300 }), 'Separados por comas. Ej.: Manolo, Lolita.')
+      campo('Apodos (opcional)', entrada('alias', x ? (x.alias || []).join(', ') : '', 'text', { maxlength: 300 }), 'Separados por comas. Ej.: Manolo, Lolita.'),
+      AVISAR_CONSERJE && editarTel() ? campo('Teléfono (opcional)', entrada('telefono', telAntes, 'tel', { maxlength: 25, inputmode: 'tel' }), 'Para llamarle o escribirle por WhatsApp antes de cambiarle un turno. Solo lo ven el dueño y Administración.') : null
     ], x ? 'Guardar' : 'Añadir', async function (fm) {
-      await B.llamar('guardar_trabajador_turnos', { p: { id: x ? x.id : null, nombre: valor(fm, 'nombre'), alias: valor(fm, 'alias') } });
+      var r = await B.llamar('guardar_trabajador_turnos', { p: { id: x ? x.id : null, nombre: valor(fm, 'nombre'), alias: valor(fm, 'alias') } });
+      if (AVISAR_CONSERJE && editarTel() && valor(fm, 'telefono') !== telAntes && r && r.id) {
+        var rt = await B.llamar('guardar_telefono_turnos', { p_trabajador: r.id, p_telefono: valor(fm, 'telefono') });
+        telefonos = telefonos || {}; if (rt && rt.telefono) telefonos[String(r.id)] = rt.telefono; else delete telefonos[String(r.id)];
+      }
       await hecho('Guardado.');
     }, archivar));
   }
