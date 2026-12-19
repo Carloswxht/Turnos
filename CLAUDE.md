@@ -206,7 +206,7 @@ Las bases comunes están en `PLATAFORMA.md` (copia tal cual de la maestra de `Ca
 - Primer producto que usa la API de Claude con datos personales: la regla común podría ser «la clave de la API de IA solo como secreto de Supabase; a la IA, los datos mínimos del negocio que pregunta».
 
 ## Dónde lo dejamos (19 dic 2026)
-- **v0.19.5 («Rellenar enero») en la rama, esperando el «fusiona» de Carlos.**
+- **Publicado y comprobado en la web: v0.19.5 («Rellenar enero»; título «Comunidad · Mes»; solo la comunidad elegida)** (PR #60 fusionado con el «Fusiona» de Carlos; `index.html` con v=0.19.5 y `js/gestion.js` con `RELLENAR_UNA = true`, status 200).
 - **Publicado y comprobado en la web: v0.19.4 (mes sin preparar: solo «Turnos de siempre» y «Usar turnos de siempre»)** (PR #59 fusionado con el «Fusiona» de Carlos; `index.html` con v=0.19.4 y `js/gestion.js` con `SOLO_BOTONES = true`, status 200).
 - **Publicado y comprobado en la web: v0.19.1, v0.19.2 y v0.19.3** (PR #58 fusionado con el «Fusiona» de Carlos; `index.html` con v=0.19.3 y `js/gestion.js` con `PREPARAR_ARRIBA`, `COMUNIDAD_SIN_ACCIONES` y `SIEMPRE_ARRIBA` en true, status 200): «Turnos de siempre» arriba del mes («Usar los turnos de siempre en <mes>» solo en el mes vacío) y el panel «Comunidad» solo con los nombres.
 - **Publicado y comprobado en la web: v0.19 (tarjeta del mes con bandas por día; botones al panel «Comunidad»)** (PR #57 fusionado con el «Fusiona» de Carlos; `index.html` con v=0.19 y `js/gestion.js` con `MES_TARJETA_LIMPIA = true`, status 200).
