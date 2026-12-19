@@ -591,6 +591,17 @@
   // Los botones («Usar el horario habitual», «Turnos de siempre», «Ver el cuadrante completo») pasan al panel «Comunidad».
   // Si el mes está vacío, la tarjeta sigue con su explicación y «Usar el horario habitual». En false, como la v0.18.
   var MES_TARJETA_LIMPIA = true;
+  // v0.19.1 (Carlos: «quita del menú usar horario habitual, cuando uno escoja un mes sin programar lo muestras arriba»):
+  // «Usar el horario habitual» ya no está en el panel «Comunidad»: sale arriba, en una tarjeta, si el mes de esa comunidad
+  // está vacío. En false, en el panel como en la v0.19.
+  var PREPARAR_ARRIBA = true;
+  // v0.19.2 (Carlos: «quita turnos de siempre y ver el cuadrante completo»): fuera del panel «Comunidad». En false, vuelven.
+  var COMUNIDAD_SIN_ACCIONES = true;
+  // v0.19.3 (Carlos: «turnos de siempre y abajo usar turnos de siempre en el mes que voy a preparar»; «ya preparado, solamente
+  // turnos de siempre, por si quieres modificar alguno»): arriba, en el mes vacío, «Turnos de siempre» y «Usar los turnos de
+  // siempre en <mes>»; en el mes preparado, solo «Turnos de siempre». En false, como la v0.19.2.
+  var SIEMPRE_ARRIBA = true;
+  function sinAcciones() { return COMUNIDAD_SIN_ACCIONES && !window.TURNOS_ACCIONES_COMUNIDAD; }
   function tarjetaLimpia() { return MES_TARJETA_LIMPIA && mesAbajo(); }
   function accionesComunidad(com, editar) {
     var m = mesSel, fin = finMes(m), cu = CU.construir(datos, m, fin), ps = puestosDe(com.id);
@@ -600,15 +611,16 @@
     function fila(id, icono, titulo, sub, hacer) {
       return filaDp(false, icono, titulo, sub, false, null, function () { cerrarDesplegable(); hacer(); }, { id: id, 'data-acc': id });
     }
-    if (ps.length && editar) acc.push(fila('dp-usar-habitual', 'cal', 'Usar el horario habitual', 'Rellena ' + nombreMes(m).toLowerCase() + ' con los turnos de siempre', function () { formPreparar(com); }));
-    if (ps.length) acc.push(fila('dp-puestos', 'grid', 'Turnos de siempre', 'Horas y personas de cada día', function () { hojaPuestos(com); }));
+    if (ps.length && editar && !PREPARAR_ARRIBA) acc.push(fila('dp-usar-habitual', 'cal', 'Usar el horario habitual', 'Rellena ' + nombreMes(m).toLowerCase() + ' con los turnos de siempre', function () { formPreparar(com); }));
+    if (ps.length) { if (!sinAcciones()) acc.push(fila('dp-puestos', 'grid', 'Turnos de siempre', 'Horas y personas de cada día', function () { hojaPuestos(com); })); }
     else if (editar) acc.push(fila('dp-anadir', 'mas', 'Añadir un turno', 'Los turnos de siempre de esta comunidad', function () { formPuesto(null, com); }));
-    if (delMes.length) acc.push(fila('dp-ver-tradicional', 'grid', 'Ver el cuadrante completo', 'Como la hoja de Excel', function () { cuadranteTradicional(com, cu, delMes); }));
+    if (delMes.length && !sinAcciones()) acc.push(fila('dp-ver-tradicional', 'grid', 'Ver el cuadrante completo', 'Como la hoja de Excel', function () { cuadranteTradicional(com, cu, delMes); }));
     if (hayFijos) acc.push(fila('dp-horario', 'grid', 'Horario semanal', '', function () { ir('horario'); }));
     return acc.length ? [h('p', { clase: 'dp-sec', texto: com.nombre })].concat(acc) : [];
   }
   function mesLateral(c, coms, editar, hoy, fin) {
     if (!coms.length) { c.appendChild(h('div', { clase: 'card vacio', texto: 'No hay comunidades activas.' })); return; }
+    var arriba = h('div', { id: 'mes-arriba' });
     var panel = h('div', { clase: 'hoyl-turnos mesl' }), barra = h('div', { clase: 'hoyl-barra', role: 'tablist', 'aria-label': 'Comunidades' });
     var cu = CU.construir(datos, mesSel, fin);
     function pintarPanel() {
@@ -622,9 +634,26 @@
       if (delMes.length) acc.appendChild(h('button', { type: 'button', clase: 'mesl-b', id: 'ver-tradicional', onclick: function () { cuadranteTradicional(com, cu, delMes); } }, ic('grid', 17), 'Ver el cuadrante completo'));
       if (hayFijos) acc.appendChild(h('button', { type: 'button', clase: 'mesl-b', onclick: function () { ir('horario'); } }, ic('grid', 17), 'Horario semanal'));
       var limpia = tarjetaLimpia();
-      if (!limpia || !delMes.length) panel.appendChild(h('div', { clase: 'hoyl-p' }, limpia ? null : h('h3', { texto: com.nombre }), limpia ? (delMes.length ? null : acc) : acc));
+      // v0.19.1: mes sin preparar → arriba, fuera de la tarjeta, una tarjeta con «Usar el horario habitual».
+      var arribaPreparar = limpia && PREPARAR_ARRIBA && ps.length && !delMes.length;
+      arriba.innerHTML = '';
+      if (arribaPreparar) {
+        arriba.appendChild(h('div', { clase: 'card estado-mes preparar', id: 'estado-preparar' },
+          h('p', { clase: 'em-t' }, h('b', { texto: 'Sin preparar' }), h('span', { clase: 'em-s', texto: editar
+            ? nombreMes(mesSel) + ' aún está vacío en ' + com.nombre + (SIEMPRE_ARRIBA ? '. Revise los turnos de siempre y cópielos en el mes.' : '. Rellénelo con los turnos de siempre.')
+            : 'Todavía no se ha preparado ' + nombreMes(mesSel).toLowerCase() + ' en ' + com.nombre + '.' })),
+          SIEMPRE_ARRIBA ? h('button', { type: 'button', clase: 'btn sec', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre') : null,
+          editar ? h('button', { type: 'button', clase: 'btn', id: 'usar-habitual', onclick: function () { formPreparar(com); } }, ic('cal', 19),
+            SIEMPRE_ARRIBA ? 'Usar los turnos de siempre en ' + nombreMes(mesSel).toLowerCase() : 'Usar el horario habitual') : null));
+      } else if (limpia && SIEMPRE_ARRIBA && ps.length) {
+        // v0.19.3: mes ya preparado → arriba solo «Turnos de siempre», por si se quiere cambiar alguno.
+        arriba.appendChild(h('button', { type: 'button', clase: 'btn sec siempre-arriba', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre'));
+      }
+      if (!arribaPreparar && (!limpia || !delMes.length)) panel.appendChild(h('div', { clase: 'hoyl-p' }, limpia ? null : h('h3', { texto: com.nombre }), limpia ? (delMes.length ? null : acc) : acc));
       panel.classList.toggle('limpia', limpia);
-      if (!ps.length) {
+      if (arribaPreparar) {
+        panel.appendChild(h('p', { clase: 'hoyl-n mes-vacio', texto: 'Aún no hay turnos en ' + nombreMes(mesSel).toLowerCase() + '.' }));
+      } else if (!ps.length) {
         panel.appendChild(h('p', { clase: 'hoyl-n', texto: 'Apunte una vez los turnos de esta comunidad: a qué hora se entra y se sale, qué días y quién los hace normalmente. Después, cada mes, un botón rellena el cuadrante.' }));
         if (editar) panel.appendChild(h('button', { type: 'button', clase: 'btn', onclick: function () { formPuesto(null, com); } }, ic('mas', 20), 'Añadir un turno'));
       } else if (!delMes.length) {
@@ -664,6 +693,7 @@
       barra.appendChild(h('button', { type: 'button', role: 'tab', 'data-id': String(com.id), onclick: function () { comSel = com.id; pintarPanel(); } }, h('span', { texto: com.nombre })));
     });
     var bloque = h('div', { clase: 'hoyl mesl-bloque' + (mesAbajo() ? ' sin-barra' : '') }, panel, mesAbajo() ? null : barra);
+    c.appendChild(arriba);
     c.appendChild(bloque);
     pintarPanel();
     function ajustarAlto() {
