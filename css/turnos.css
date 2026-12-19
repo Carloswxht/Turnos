@@ -879,3 +879,14 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 /* v0.19.7 · título de la hoja «Rellenar» en dos líneas, como el de la pantalla */
 .hoja-tit-dos small { display: block; font-size: 17px; font-weight: 600; color: var(--marca-o); margin: 0 0 2px; }
 .hoja-tit-dos h3 { font-size: 32px; font-weight: 700; letter-spacing: -.035em; line-height: 1.1; margin: 2px 0 14px; }
+
+/* v0.20 · Novedades se despliega hacia arriba, como Mes y Comunidad */
+.dp-t b { flex: 1; }
+.dp-nueva { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 16px; margin-right: 10px; border-radius: 999px; background: var(--marca); color: #fff; font-size: 16px; font-weight: 650; }
+.dp-nueva:active { transform: scale(.97); }
+.dp-pill.mal { background: var(--mal-s, #FDECEC); color: var(--mal); } .dp-pill.m { background: var(--marca-s); color: var(--marca-o); }
+.dp-vacio { margin: 2px 4px 6px; padding: 14px 12px; border-radius: 16px; background: #F6F7F9; font-size: 17px; color: var(--tinta2, #4B5260); }
+.dp .dp-sec:first-child { margin-top: 4px; }
+.dp-hist { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 10px; padding: 12px 6px 6px; border-top: 1px solid #EEF0F2; color: var(--marca); font-size: 17px; font-weight: 650; text-align: left; }
+.dp-hist span { flex: 1; }
+.dp-hist .flecha { font-style: normal; font-size: 26px; line-height: 1; color: var(--gris); }
