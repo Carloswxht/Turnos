@@ -942,6 +942,40 @@
     return ocup;
   }
 
+  // v0.20.9 (Carlos: «los que suelen trabajar primero, el más descansado, antes y después… después los libres, el más
+  // descansado… una línea, descansa antes del turno tantas horas, descansa después… si es más de un día, libre»):
+  // cuánto descansa cada persona antes y después del turno que se va a cubrir. { id: {antes, despues} } en minutos;
+  // null = más de un día sin turno (libre). En false, la línea de antes («Libre · suele trabajar aquí»).
+  var DESCANSO_LINEA = true;
+  function descansos(t) {
+    function min(hhmm) { var p = String(hhmm || '0:0').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); }
+    var desde = CU.sumar(t.fecha, -2), hasta = CU.sumar(t.fecha, 2);
+    var cu = CU.construir(datos, desde, hasta), dias = {};
+    for (var i = -2; i <= 2; i++) dias[CU.sumar(t.fecha, i)] = i * 1440;
+    var S = min(t.desde), E = min(t.hasta); if (E <= S) E += 1440;
+    var res = {};
+    cu.turnos.forEach(function (x) {
+      if (!x.trabajador || (t.id && x.id === t.id) || !x.desde || dias[x.fecha] == null) return;
+      var a = dias[x.fecha] + min(x.desde), b = dias[x.fecha] + min(x.hasta); if (b <= a) b += 1440;
+      var id = x.trabajador.slice(1), r = res[id] || (res[id] = { antes: null, despues: null });
+      if (b <= S && S - b < 1440 && (r.antes == null || S - b < r.antes)) r.antes = S - b;
+      if (a >= E && a - E < 1440 && (r.despues == null || a - E < r.despues)) r.despues = a - E;
+    });
+    return res;
+  }
+  function horasTexto(m) { var hh = Math.floor(m / 60), mm = m % 60; return hh + ' h' + (mm ? ' ' + (mm < 10 ? '0' : '') + mm : ''); }
+  function lineaDescanso(d) {
+    d = d || {};
+    if (d.antes == null && d.despues == null) return 'Libre antes y después del turno';
+    var antes = d.antes == null ? 'Libre antes' : d.antes === 0 ? 'Sin descanso antes' : 'Descansa ' + horasTexto(d.antes) + ' antes';
+    var despues = d.despues == null ? 'libre después' : d.despues === 0 ? 'sin descanso después' : horasTexto(d.despues) + ' después';
+    return antes + ' · ' + despues;
+  }
+  function puntosDescanso(d) {
+    var a = d && d.antes != null ? d.antes : 100000, b = d && d.despues != null ? d.despues : 100000;
+    return [Math.min(a, b), a + b];
+  }
+
   // v0.20.5 (Carlos: «pedir confirmación de cada que lo seleccione… día por día»): antes de guardar quién hace un
   // turno, una pregunta por cada día («¿Poner a Pedro el jueves 3, de 7:00 a 19:00, en El Refugio?»), también si se
   // eligió «Todos los jueves» o «Hasta…». Solo se guardan los días con «Sí». Después: «Hecho. Pedro ya lo ve en su
@@ -1008,6 +1042,16 @@
       var si = activos.filter(function (x) { return !libres[x.id]; }), no = activos.filter(function (x) { return libres[x.id]; });
       si.sort(function (a, b) { return (deAqui[b.id] ? 1 : 0) - (deAqui[a.id] ? 1 : 0); });
       primeros = si; otros = no;
+      if (DESCANSO_LINEA) {
+        var desc = descansos(t);
+        var orden = function (a, b) { var pa = puntosDescanso(desc[a.id]), pb = puntosDescanso(desc[b.id]); return (pb[0] - pa[0]) || (pb[1] - pa[1]); };
+        var aqui = si.filter(function (x) { return deAqui[x.id]; }).sort(orden), resto = si.filter(function (x) { return !deAqui[x.id]; }).sort(orden);
+        primeros = si = aqui.concat(resto);
+        if (aqui.length) lista.appendChild(h('p', { clase: 'etq', texto: 'Suelen trabajar aquí' }));
+        aqui.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, lineaDescanso(desc[x.id]))); });
+        if (resto.length) lista.appendChild(h('p', { clase: 'etq', texto: aqui.length ? 'Otros libres a esa hora' : 'Libres a esa hora' }));
+        resto.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, lineaDescanso(desc[x.id]))); });
+      } else
       si.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, deAqui[x.id] ? 'Libre · suele trabajar aquí' : 'Libre ese día a esa hora')); });
       if (!si.length) lista.appendChild(h('p', { clase: 'nota', texto: 'Nadie está libre a esa hora.' }));
     } else primeros.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre)); });
@@ -1063,7 +1107,7 @@
     var hoja = h('div', { clase: 'cm-hoja' },
       h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: com.nombre + ' · ' + U.fechaLarga(t.fecha) + ' · ' + t.desde + ' – ' + t.hasta + (t.nombre ? ' · ' + t.nombre : '') }),
       t.sustituye_a ? h('p', { clase: 'nota', style: 'padding:6px 0 0', texto: 'Le tocaba a ' + nombreTra(t.sustituye_a.slice(1)) + (motivoFalta(t) ? ', que ese día no está' + motivoFalta(t).replace(' · ', ' (') + ').' : ', que ese día no trabaja (vacaciones o permiso).') }) : null,
-      err, libres ? h('p', { clase: 'etq', texto: 'Libres a esa hora' }) : primeros.length ? h('p', { clase: 'etq', texto: 'De ' + com.nombre }) : null, lista, verMas, mas, nadie,
+      err, libres ? (DESCANSO_LINEA ? null : h('p', { clase: 'etq', texto: 'Libres a esa hora' })) : primeros.length ? h('p', { clase: 'etq', texto: 'De ' + com.nombre }) : null, lista, verMas, mas, nadie,
       soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta, guardar, quitar);
     U.abrirHoja('¿Quién hace este turno?', hoja);
   }

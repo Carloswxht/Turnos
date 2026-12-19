@@ -232,10 +232,20 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.11: al tocar el turno sin cubrir, primero los libres a esa hora; los ocupados, plegados y con el motivo.
   await d.click('#dia-2026-12-18 .cm-p.x'); await d.waitForTimeout(300);
   res.libres = await d.$$eval('#hoja .opciones .op', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')).join(' | '));
+  // v0.20.9: grupos «Suelen trabajar aquí» / «Otros libres», del más descansado al menos, con la línea del descanso.
+  res.descanso = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
+  res.descansoOk = res.descanso.some((x) => /^Suelen trabajar aquí$|^Libres a esa hora$/i.test(x)) && res.descanso.filter((x) => /Descansa .* h antes|Libre antes|Sin descanso antes/.test(x)).length > 0;
+  if (!res.descansoOk) errores.push('descanso: ' + res.descanso.join(' | '));
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m19-libres.png' });
   await d.click('#ver-ocupados'); await d.waitForTimeout(150);
   res.ocupados = await d.$$eval('#hoja .op[data-id]', (bs) => bs.filter((x) => x.closest('[hidden]') === null && !x.closest('.opciones')).map((x) => x.innerText.replace(/\n/g, ' · ')).join(' | '));
   await d.screenshot({ path: CAP + '/m20-ocupados.png' });
+  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  // v0.20.9: un turno de día, con horas de descanso antes y después.
+  await d.click('#dia-2026-12-16 .cm-p >> nth=0'); await d.waitForTimeout(300);
+  res.descanso16 = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
+  res.tituloLibres = await d.locator('#hoja > .etq, #hoja .etq').allInnerTexts();
+  await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m49-descanso.png' });
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
   // v0.10.5: el cuadrante tradicional (tabla por semanas).
   await accion('ver-tradicional'); await d.waitForSelector('.ct');
