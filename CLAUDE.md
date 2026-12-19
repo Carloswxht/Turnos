@@ -211,7 +211,7 @@ Las bases comunes están en `PLATAFORMA.md` (copia tal cual de la maestra de `Ca
 - Primer producto que usa la API de Claude con datos personales: la regla común podría ser «la clave de la API de IA solo como secreto de Supabase; a la IA, los datos mínimos del negocio que pregunta».
 
 ## Dónde lo dejamos (19 dic 2026)
-- **v0.20.1 (panel de Novedades con dos filas) y v0.20.2 (casita de Inicio y pie del conserje) en la rama, esperando el «fusiona» de Carlos.**
+- **Publicado y comprobado en la web: v0.20.1 y v0.20.2 (Novedades con dos filas; casita de Inicio; conserje con una línea al final)** (PR #63 fusionado con el «Fusiona» de Carlos; `index.html` con v=0.20.2, `js/gestion.js` con `NOVEDADES_DOS_FILAS = true` y `js/conserje.js` con `PIE_SOLO_LINEA = true`, status 200).
 - **Publicado y comprobado en la web: v0.20 (Novedades se despliega hacia arriba con «+ Nueva novedad» e «Historial de novedades»)** (PR #62 fusionado con el «Fusiona» de Carlos; `index.html` con v=0.20 y `js/gestion.js` con `NOVEDADES_ARRIBA = true`, status 200).
 - **Publicado y comprobado en la web: v0.19.6 y v0.19.7 (hoja «Rellenar enero» sin texto y con el título en dos líneas, como la pantalla)** (PR #61 fusionado con el «fusiona» de Carlos; `index.html` con v=0.19.7 y `js/gestion.js` con `RELLENAR_SIN_TEXTO` y `RELLENAR_TITULO_DOS` en true, status 200).
 - **Publicado y comprobado en la web: v0.19.5 («Rellenar enero»; título «Comunidad · Mes»; solo la comunidad elegida)** (PR #60 fusionado con el «Fusiona» de Carlos; `index.html` con v=0.19.5 y `js/gestion.js` con `RELLENAR_UNA = true`, status 200).
