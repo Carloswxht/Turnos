@@ -860,3 +860,9 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .mesl.limpia .mesl-t.x .linea strong { color: var(--mal); }
 #mes-comunidad { font-size: 17px; font-weight: 600; color: var(--marca-o); }
 .dp-sec { margin: 14px 4px 4px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--gris); }
+
+/* v0.19.1 · Mes sin preparar: tarjeta arriba con «Usar el horario habitual». */
+.estado-mes.preparar { box-shadow: 0 0 0 1.5px var(--marca-m) inset; }
+.estado-mes.preparar .em-t b { color: var(--marca-o); }
+.estado-mes.preparar .btn { margin-top: 12px; }
+.mesl.limpia .mes-vacio { padding: 22px 0; text-align: center; color: var(--gris); }

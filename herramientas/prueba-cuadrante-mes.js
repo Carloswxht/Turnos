@@ -113,6 +113,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (await d.locator('#' + id + ':visible').count()) { await d.click('#' + id); return; }
     await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(250); await d.click('#dp-' + (id === 'puestos' ? 'puestos' : id));
   };
+  const turnosDe = async () => { if (await d.locator('#vista button:has-text("Turnos de"):visible').count()) await d.click('#vista button:has-text("Turnos de")'); else await accion('puestos'); };
   await entrar(d, 'dueno@prueba.es', 'clave-dueno-1');
   res.pestanas = await d.$$eval('#tabs button', (bs) => bs.map((x) => x.innerText.trim()).join(','));
   await pestana(d, 'cuadrante');
@@ -126,19 +127,19 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.screenshot({ path: CAP + '/m2-turno.png' });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
   // Turno 23–7 de lunes a viernes: Ciro. Y 7–19 fin de semana y festivos: Dani.
-  if (await d.locator('#vista button:has-text("Turnos de")').count()) await d.click('#vista button:has-text("Turnos de")'); else await accion('puestos');
+  await turnosDe();
   await d.waitForTimeout(200);
   await d.click('#hoja button:has-text("Añadir un turno")'); await d.waitForTimeout(200);
   await d.fill('#hoja input[name=desde]', '23:00'); await d.fill('#hoja input[name=hasta]', '07:00');
   await d.selectOption('#hoja select[name=todos]', { label: 'Ciro Tres' });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
-  await d.click('#vista button:has-text("Turnos de")'); await d.waitForTimeout(200);
+  await turnosDe(); await d.waitForTimeout(200);
   await d.click('#hoja button:has-text("Añadir un turno")'); await d.waitForTimeout(200);
   await d.fill('#hoja input[name=desde]', '07:00'); await d.fill('#hoja input[name=hasta]', '19:00');
   await d.click('#hoja .atajos button:has-text("Fin de semana")'); await d.waitForTimeout(100);
   await d.selectOption('#hoja select[name=todos]', { label: 'Dani Cuatro' });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
-  await d.click('#vista button:has-text("Turnos de")'); await d.waitForTimeout(200);
+  await turnosDe(); await d.waitForTimeout(200);
   res.puestos = (await d.locator('#hoja').innerText()).replace(/\n+/g, ' | ');
   await d.screenshot({ path: CAP + '/m3-puestos.png' });
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
@@ -272,6 +273,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (await d.locator('#vista button[aria-label="Mes siguiente"]').count()) await d.click('#vista button[aria-label="Mes siguiente"]');
   else { await d.click('#tabs [data-p="elegir-mes"]'); await d.waitForTimeout(250); await d.locator('#elegir-lista .f.on + .f').click(); }
   await d.waitForTimeout(900);
+  res.prepararArriba = { tarjeta: await d.locator('#mes-arriba #estado-preparar').count(), texto: await d.locator('#estado-preparar').innerText().catch(() => '') };
+  await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m27b-sin-preparar.png' });
   await accion('usar-habitual'); await d.waitForTimeout(200);
   await d.click('#preparar-mes'); await d.waitForTimeout(1200);
   res.avisoPreparar = await d.locator('#aviso-novedades').innerText().catch(() => 'SIN AVISO');
