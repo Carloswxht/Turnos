@@ -595,6 +595,9 @@
   // «Usar el horario habitual» ya no está en el panel «Comunidad»: sale arriba, en una tarjeta, si el mes de esa comunidad
   // está vacío. En false, en el panel como en la v0.19.
   var PREPARAR_ARRIBA = true;
+  // v0.19.2 (Carlos: «quita turnos de siempre y ver el cuadrante completo»): fuera del panel «Comunidad». En false, vuelven.
+  var COMUNIDAD_SIN_ACCIONES = true;
+  function sinAcciones() { return COMUNIDAD_SIN_ACCIONES && !window.TURNOS_ACCIONES_COMUNIDAD; }
   function tarjetaLimpia() { return MES_TARJETA_LIMPIA && mesAbajo(); }
   function accionesComunidad(com, editar) {
     var m = mesSel, fin = finMes(m), cu = CU.construir(datos, m, fin), ps = puestosDe(com.id);
@@ -605,9 +608,9 @@
       return filaDp(false, icono, titulo, sub, false, null, function () { cerrarDesplegable(); hacer(); }, { id: id, 'data-acc': id });
     }
     if (ps.length && editar && !PREPARAR_ARRIBA) acc.push(fila('dp-usar-habitual', 'cal', 'Usar el horario habitual', 'Rellena ' + nombreMes(m).toLowerCase() + ' con los turnos de siempre', function () { formPreparar(com); }));
-    if (ps.length) acc.push(fila('dp-puestos', 'grid', 'Turnos de siempre', 'Horas y personas de cada día', function () { hojaPuestos(com); }));
+    if (ps.length) { if (!sinAcciones()) acc.push(fila('dp-puestos', 'grid', 'Turnos de siempre', 'Horas y personas de cada día', function () { hojaPuestos(com); })); }
     else if (editar) acc.push(fila('dp-anadir', 'mas', 'Añadir un turno', 'Los turnos de siempre de esta comunidad', function () { formPuesto(null, com); }));
-    if (delMes.length) acc.push(fila('dp-ver-tradicional', 'grid', 'Ver el cuadrante completo', 'Como la hoja de Excel', function () { cuadranteTradicional(com, cu, delMes); }));
+    if (delMes.length && !sinAcciones()) acc.push(fila('dp-ver-tradicional', 'grid', 'Ver el cuadrante completo', 'Como la hoja de Excel', function () { cuadranteTradicional(com, cu, delMes); }));
     if (hayFijos) acc.push(fila('dp-horario', 'grid', 'Horario semanal', '', function () { ir('horario'); }));
     return acc.length ? [h('p', { clase: 'dp-sec', texto: com.nombre })].concat(acc) : [];
   }

@@ -109,7 +109,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 
   const d = await pagina('/?e=prueba', true);
   // v0.19: los botones de la comunidad están en el panel «Comunidad» de la barra si no están en la tarjeta.
+  // v0.19.2: «Turnos de siempre» y «Ver el cuadrante completo» ya no salen en el panel; la prueba los vuelve a encender para usarlos.
   const accion = async (id) => {
+    await d.evaluate(() => { window.TURNOS_ACCIONES_COMUNIDAD = true; });
     if (await d.locator('#' + id + ':visible').count()) { await d.click('#' + id); return; }
     await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(250); await d.click('#dp-' + (id === 'puestos' ? 'puestos' : id));
   };
@@ -226,6 +228,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.15.2 · en Turnos: «Inicio · Comunidad · Mes · Novedades», sin la barra gris de la derecha ni flechas.
   res.turnosSinBarraGris = !(await d.locator('#vista .hoyl-barra').count()) && !(await d.locator('#vista button[aria-label="Mes siguiente"]').count());
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m32-barra-turnos.png' });
+  await d.evaluate(() => { window.TURNOS_ACCIONES_COMUNIDAD = false; });
   await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m33-elegir-comunidad.png' });
   res.listaComunidades = await d.$$eval('#elegir-lista .f:not([data-acc])', (b) => b.map((x) => x.innerText.trim() + (x.classList.contains('on') ? '*' : '')).join(','));
   res.accionesComunidad = await d.$$eval('#elegir-lista [data-acc] b', (b) => b.map((x) => x.innerText.trim()).join(','));
