@@ -194,6 +194,13 @@
         h('span', { clase: 'dp-txt' }, h('b', { texto: nombreTra(x.trabajador_id) }), h('small', { texto: textoFechas(x) })),
         h('span', { clase: 'dp-pill ' + n[1], texto: n[0] }));
     }
+    if (NOVEDADES_DOS_FILAS) {
+      var dos = [];
+      if (editar) dos.push(filaDp(false, 'mas', 'Nueva novedad', 'Vacaciones, baja, permiso…', false, null, function () { cerrarDesplegable(); formNovedad(null); }, { id: 'dp-nueva-novedad' }));
+      dos.push(filaDp(false, 'reloj', 'Historial de novedades', 'Pendientes y pasadas', false, null, function () { cerrarDesplegable(); ir('novedades'); }, { id: 'historial-novedades' }));
+      desplegable('novedades', 'Novedades', dos);
+      return;
+    }
     var orden = function (a, b) { return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : nombreTra(a.trabajador_id).localeCompare(nombreTra(b.trabajador_id)); };
     var ahora = todas.filter(function (x) { return x.desde <= hoy && hoy <= x.hasta; }).sort(orden);
     var prox = todas.filter(function (x) { return x.desde > hoy; }).sort(orden);
@@ -307,6 +314,9 @@
   // el botón Novedades de la barra abre un panel con «+ Nueva novedad» en el título, quién falta ahora y las próximas,
   // y abajo «Historial de novedades» (la página de siempre, con pendientes y pasadas). En false, va a la página.
   var NOVEDADES_ARRIBA = true;
+  // v0.20.1 (Carlos: «el título en una sola línea y abajo nueva novedad y abajo historial de novedades solamente… como los
+  // botones de mes y de comunidad»): el panel solo con esas dos filas. En false, con «Ahora» y «Próximas».
+  var NOVEDADES_DOS_FILAS = true;
   var seccion = null;
   var BORRADOR = true;
   // v0.11 (Carlos, 18 dic: «le toques y aparezcan disponibles los conserjes que en ese momento están disponibles

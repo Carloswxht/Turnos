@@ -250,7 +250,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#tabs [data-p="elegir-mes"]'); await d.waitForTimeout(250); await d.$eval('#elegir-lista .f.on', (x) => x.previousElementSibling.click()); await d.waitForTimeout(900);
   await d.click('#tabs [data-p="novedades"]'); await d.waitForTimeout(500);
   res.panelNovedades = (await d.locator('#desplegable').innerText().catch(() => 'SIN PANEL')).replace(/\n+/g, ' | ');
-  await d.screenshot({ path: CAP + '/m38-novedades-panel.png' });
+  await d.screenshot({ path: CAP + '/m38-novedades-panel.png' }); res.panelFilas = await d.$$eval('#elegir-lista .dp-f', (b) => b.map((x) => x.id));
   await d.click('#dp-nueva-novedad'); await d.waitForTimeout(250); res.panelNuevaHoja = await d.$eval('#hoja h3', (x) => x.innerText.trim());
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
   await d.click('#tabs [data-p="novedades"]'); await d.waitForTimeout(400);
