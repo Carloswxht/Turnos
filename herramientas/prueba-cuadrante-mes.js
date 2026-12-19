@@ -243,6 +243,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.siempreArriba = await d.locator('#mes-arriba #turnos-siempre:visible').count();
   res.turnosSinBarraGris = !(await d.locator('#vista .hoyl-barra').count()) && !(await d.locator('#vista button[aria-label="Mes siguiente"]').count());
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m32-barra-turnos.png' });
+  // v0.20.6 · Al bajar hasta el final del mes, lo último no queda tapado por la barra de abajo.
+  res.finMes = await d.evaluate(async () => { window.scrollTo(0, 200); window.dispatchEvent(new Event('resize')); window.scrollTo(0, 0); await new Promise((r) => setTimeout(r, 50)); const p = document.querySelector('.mesl'); p.scrollTop = p.scrollHeight; const u = p.lastElementChild.getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { ultimoAbajo: Math.round(u.bottom), barraArriba: Math.round(t.top), panelAbajo: Math.round(p.getBoundingClientRect().bottom) }; });
+  await d.waitForTimeout(150); await d.screenshot({ path: CAP + '/m43-fin-mes.png' });
   await d.evaluate(() => { window.TURNOS_ACCIONES_COMUNIDAD = false; });
   await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m33-elegir-comunidad.png' });
   res.listaComunidades = await d.$$eval('#elegir-lista .f:not([data-acc])', (b) => b.map((x) => x.innerText.trim() + (x.classList.contains('on') ? '*' : '')).join(','));

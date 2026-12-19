@@ -921,3 +921,6 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .conf-n{margin:0 0 6px;font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--marca-o,#1F4E99)}
 .conf-t{margin:0 0 20px;font-size:21px;line-height:1.4;color:#15171A}
 .conf-caja .btn{width:100%;min-height:56px;font-size:18px;border-radius:14px;margin-bottom:10px}
+
+/* v0.20.6 · un poco de aire al final de la lista del mes y de «Hoy»: lo último nunca queda pegado a la barra */
+.hoyl-turnos::after { content: ""; display: block; height: 28px; }
