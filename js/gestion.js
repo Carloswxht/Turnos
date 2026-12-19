@@ -862,6 +862,50 @@
     return ocup;
   }
 
+  // v0.20.5 (Carlos: «pedir confirmación de cada que lo seleccione… día por día»): antes de guardar quién hace un
+  // turno, una pregunta por cada día («¿Poner a Pedro el jueves 3, de 7:00 a 19:00, en El Refugio?»), también si se
+  // eligió «Todos los jueves» o «Hasta…». Solo se guardan los días con «Sí». Después: «Hecho. Pedro ya lo ve en su
+  // app.» (o, si el mes está en borrador, que lo verá al enviarlo). En false, se guarda sin preguntar, como antes.
+  var CONFIRMAR_CADA_DIA = true;
+  function preguntaDia(texto, si, n, total) {
+    return new Promise(function (resolver) {
+      var av = document.getElementById('aviso'); if (av) av.hidden = true;
+      var capa = h('div', { clase: 'conf-capa', id: 'conf-dia', role: 'dialog', 'aria-modal': 'true' });
+      function fin(v) { capa.remove(); resolver(v); }
+      capa.appendChild(h('div', { clase: 'conf-caja' },
+        total > 1 ? h('p', { clase: 'conf-n', texto: 'Día ' + n + ' de ' + total }) : null,
+        h('p', { clase: 'conf-t' }, texto),
+        h('button', { type: 'button', clase: 'btn', id: 'conf-si', texto: si, onclick: function () { fin(true); } }),
+        h('button', { type: 'button', clase: 'btn sec', id: 'conf-no', texto: total > 1 ? 'No, este día no' : 'No', onclick: function () { fin(false); } })));
+      document.body.appendChild(capa);
+    });
+  }
+  async function confirmarDias(lst, elegido, com) {
+    var porId = {}; (datos.dia || []).forEach(function (d) { porId[d.id] = d; });
+    var nom = elegido ? nombreTra(elegido) : '';
+    var dias = lst.map(function (id) { return porId[id]; }).filter(function (d) {
+      return d && String(d.trabajador_id || '') !== String(elegido || '');
+    });
+    if (!dias.length) dias = lst.map(function (id) { return porId[id]; }).filter(Boolean);
+    dias.sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+    var ok = [];
+    for (var i = 0; i < dias.length; i++) {
+      var d = dias[i], f = U.deClave(d.fecha);
+      var cuando = [h('b', { texto: U.diaNombre(d.fecha).toLowerCase() + ' ' + f.getDate() }), ', de ' + CU.hora(d.desde) + ' a ' + CU.hora(d.hasta) + ', en ' + com.nombre + '?'];
+      var texto = elegido ? ['¿Poner a ', h('b', { texto: nom }), ' el '].concat(cuando) : ['¿Dejar sin cubrir el '].concat(cuando);
+      if (await preguntaDia(texto, elegido ? 'Sí, poner a ' + nom.split(' ')[0] : 'Sí, dejar sin cubrir', i + 1, dias.length)) ok.push(d.id);
+    }
+    return ok;
+  }
+  function textoHecho(lst, elegido) {
+    var meses = {}; (datos.dia || []).forEach(function (d) { if (lst.indexOf(d.id) >= 0) meses[d.fecha.slice(0, 8) + '01'] = true; });
+    var borr = Object.keys(meses).filter(function (m) { return !(datos.meses || []).some(function (x) { return x.mes === m; }); });
+    var cuantos = lst.length === 1 ? '' : ' (' + lst.length + ' días)';
+    if (borr.length) return 'Guardado' + cuantos + '. Los conserjes lo verán cuando envíe ' + nombreMes(borr[0]).toLowerCase().replace(/ \d{4}$/, '') + '.';
+    if (!elegido) return 'Hecho' + cuantos + '. El turno queda sin cubrir.';
+    return 'Hecho' + cuantos + '. ' + nombreTra(elegido).split(' ')[0] + ' ya lo ve en su app.';
+  }
+
   function elegirPersonaTurno(t, com) {
     var cid = String(com.id).replace(/^c/, '');
     var deAqui = {};
@@ -922,8 +966,13 @@
       err.hidden = true; guardar.disabled = true;
       try {
         var lst = ids();
+        if (CONFIRMAR_CADA_DIA) {
+          lst = await confirmarDias(lst, elegido, com);
+          if (!lst.length) { guardar.disabled = false; return; }
+        }
         await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: elegido ? Number(elegido) : null });
-        await hecho(lst.length === 1 ? 'Turno guardado.' : lst.length + ' turnos guardados.');
+        if (CONFIRMAR_CADA_DIA) await hecho(textoHecho(lst, elegido));
+        else await hecho(lst.length === 1 ? 'Turno guardado.' : lst.length + ' turnos guardados.');
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
       guardar.disabled = false;
     } });
