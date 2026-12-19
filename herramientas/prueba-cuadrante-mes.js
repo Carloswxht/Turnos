@@ -347,6 +347,21 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.avisoEnviado = await d.locator('#aviso').innerText();
   await d.screenshot({ path: CAP + '/m42-hecho-enviado.png' });
   await d.waitForTimeout(2500); await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; window.scrollTo(0, 0); }); res.panelMesEnviado = await d.evaluate(() => { const p = document.getElementById('mes-panel'); return p ? { texto: p.innerText.replace(/\n+/g, ' | '), alto: Math.round(p.getBoundingClientRect().height) } : null; }); res.estadoMesAparte = await d.locator('.estado-mes.solo-falta').count(); await d.screenshot({ path: CAP + '/m47-panel-enviado.png' });
+  // v0.20.11: tocar el aviso despliega las comunidades con turnos sin cubrir; tocar una abre su mes en el primer hueco.
+  if (await d.locator('#mes-panel #estado-mes').count()) {
+    await d.click('#mes-panel #estado-mes'); await d.waitForTimeout(200);
+    res.faltanLista = await d.$$eval('#faltan-lista .faltan-com', (bs) => bs.filter((b) => b.offsetParent).map((b) => b.innerText.replace(/\n/g, ' · ')));
+    await d.screenshot({ path: CAP + '/m50-faltan.png' });
+    const nom = await d.locator('#faltan-lista .faltan-com b').first().innerText();
+    await d.locator('#faltan-lista .faltan-com').first().click(); await d.waitForTimeout(700);
+    res.faltanAbre = await d.evaluate((nom) => {
+      const p = document.querySelector('#vista .mesl'), x = p && p.querySelector('.cm-p.x');
+      const r = x && x.getBoundingClientRect(), rp = p && p.getBoundingClientRect();
+      return { comunidad: document.getElementById('vista').innerText.includes(nom), huecoVisible: !!(r && r.top >= rp.top - 2 && r.bottom <= rp.bottom + 2), listaCerrada: !document.querySelector('#faltan-lista:not([hidden])') };
+    }, nom);
+    await d.screenshot({ path: CAP + '/m51-faltan-abre.png' });
+    if (!res.faltanLista.length || !res.faltanAbre.comunidad || !res.faltanAbre.huecoVisible || !res.faltanAbre.listaCerrada) errores.push('faltan: ' + JSON.stringify([res.faltanLista, res.faltanAbre]));
+  } else errores.push('faltan: sin aviso en el panel');
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
   if (await d.locator('#ir-hoy').count()) await d.click('#ir-hoy'); await d.waitForTimeout(500);
   await d.screenshot({ path: CAP + '/m22-hoy.png' });

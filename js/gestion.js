@@ -729,7 +729,8 @@
       } else if (panelJunto() && (ps.length || delMes.length)) {
         var enviadoMes = (datos.meses || []).some(function (m) { return m.mes === mesSel; });
         arriba.appendChild(h('div', { clase: 'card mes-panel', id: 'mes-panel' },
-          enviadoMes && faltaMes ? h('p', { clase: 'mp-falta', id: 'estado-mes' }, ic('alerta', 18), faltaMes === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + faltaMes + ' turnos por cubrir.') : null,
+          enviadoMes && faltaMes ? (FALTAN_DESPLEGABLE ? avisoFaltan(faltaMes, cu, 'mp-falta', 'estado-mes')
+            : h('p', { clase: 'mp-falta', id: 'estado-mes' }, ic('alerta', 18), faltaMes === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + faltaMes + ' turnos por cubrir.')) : null,
           h('div', { clase: 'mp-botones' },
             ps.length ? h('button', { type: 'button', clase: 'mp-b', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('reloj', 20), h('span', { texto: 'Turnos de siempre' })) : null,
             delMes.length ? h('button', { type: 'button', clase: 'mp-b', id: 'ver-tradicional', onclick: function () { cuadranteTradicional(com, cu, delMes); } }, ic('grid', 20), h('span', { texto: 'Cuadrante' })) : null)));
@@ -773,7 +774,8 @@
         panel.appendChild(dia);
       })(k);
       Array.prototype.forEach.call(barra.children, function (b) { var on = b.dataset.id === String(comSel); b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-      if (irAHoy) { irAHoy = false; var dh = $('dia-' + hoy); if (dh) panel.scrollTop = dh.offsetTop - (limpia ? 0 : 8); }
+      if (irAHueco) { irAHueco = false; var xs = Array.prototype.map.call(panel.querySelectorAll('.cm-p.x'), function (x) { return x.closest('.mesl-dia'); }).filter(Boolean); var dx = xs.filter(function (d) { return d.id >= 'dia-' + hoy; })[0] || xs[0]; if (dx) setTimeout(function () { panel.scrollTop = dx.offsetTop - (limpia ? 0 : 8); }, 0); }
+      else if (irAHoy) { irAHoy = false; var dh = $('dia-' + hoy); if (dh) panel.scrollTop = dh.offsetTop - (limpia ? 0 : 8); }
       // Sin el botón «Hoy», el mes de hoy abre ya en el día de hoy.
       else if (!MES_BOTON_HOY && mesSel === hoy.slice(0, 8) + '01') setTimeout(function () { var d = $('dia-' + hoy); if (d && d.closest('.mesl') === panel) panel.scrollTop = d.offsetTop - (limpia ? 0 : 8); }, 0);
     }
@@ -829,6 +831,27 @@
   // cuadrante, y el aviso de turnos por cubrir… bien profesional y más juntos»): el aviso en rojo arriba y debajo dos
   // botones lado a lado, «Turnos de siempre» y «Cuadrante» (la hoja tipo Excel). En false, como la v0.20.7.
   var PANEL_MES_JUNTO = true, faltaMes = 0;
+  // v0.20.11 (Carlos: «cuando aparezca el aviso de faltan turnos por cubrir… le dé clic y se despliegue en las
+  // comunidades en las que falta… y que esas comunidades uno les dé clic y se abra en la comunidad»): el aviso es un
+  // botón; al tocarlo, debajo, cada comunidad con turnos sin cubrir y cuántos; al tocar una, se abre su mes en el primer
+  // día sin cubrir. En false, el aviso solo informa, como antes.
+  var FALTAN_DESPLEGABLE = true, irAHueco = false, faltanAbierto = false;
+  function avisoFaltan(sin, cu, clase, id) {
+    var coms = activas(), cuenta = {};
+    cu.turnos.forEach(function (t) { if (t.id && !t.trabajador) cuenta[t.comunidad] = (cuenta[t.comunidad] || 0) + 1; });
+    var con = coms.filter(function (c) { return cuenta['c' + c.id]; });
+    var lista = h('div', { clase: 'faltan-lista', id: 'faltan-lista', hidden: faltanAbierto ? null : true },
+      con.map(function (c) {
+        var n = cuenta['c' + c.id], on = String(c.id) === String(comSel);
+        return h('button', { type: 'button', clase: 'faltan-com' + (on ? ' on' : ''), 'data-id': String(c.id), onclick: function () {
+          comSel = c.id; irAHueco = true; faltanAbierto = false; ir('cuadrante');
+        } }, h('b', { texto: c.nombre }), h('span', { texto: n === 1 ? '1 sin cubrir' : n + ' sin cubrir' }), ic('der', 16));
+      }));
+    var boton = h('button', { type: 'button', clase: clase + ' faltan-boton' + (faltanAbierto ? ' abierto' : ''), id: id, 'aria-expanded': String(faltanAbierto), onclick: function () {
+      faltanAbierto = !faltanAbierto; lista.hidden = !faltanAbierto; boton.classList.toggle('abierto', faltanAbierto); boton.setAttribute('aria-expanded', String(faltanAbierto));
+    } }, ic('alerta', 18), h('span', { clase: 'fb-t', texto: sin === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + sin + ' turnos por cubrir.' }), h('i', { clase: 'fb-v', 'aria-hidden': 'true' }, ic('abajo', 16)));
+    return h('div', { clase: 'faltan' }, boton, lista);
+  }
   function panelJunto() { return PANEL_MES_JUNTO && MES_LATERAL && TRES_PESTANAS && tarjetaLimpia() && SIEMPRE_ARRIBA; }
   function estadoMes(c) {
     faltaMes = 0;
@@ -838,7 +861,7 @@
     var cu = CU.construir(datos, mesSel, fin);
     var sin = cu.turnos.filter(function (t) { return t.id && !t.trabajador; }).length;
     var enviado = (datos.meses || []).some(function (m) { return m.mes === mesSel; });
-    var faltan = sin ? h('p', { clase: 'em-falta' }, ic('alerta', 17), sin === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + sin + ' turnos por cubrir.') : null;
+    var faltan = sin ? (FALTAN_DESPLEGABLE ? avisoFaltan(sin, cu, 'em-falta', 'faltan-boton') : h('p', { clase: 'em-falta' }, ic('alerta', 17), sin === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + sin + ' turnos por cubrir.')) : null;
     if (enviado && !MES_TARJETA_ENVIADO) {
       // v0.20.8: con el panel junto, el aviso va dentro del panel de arriba del mes (lo pinta mesLateral).
       faltaMes = sin;
