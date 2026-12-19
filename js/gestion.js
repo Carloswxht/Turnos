@@ -578,6 +578,11 @@
     var fin = finMes(mesSel);
     if (mesSel < datos.desde || fin > datos.hasta) { pedir = { desde: CU.sumar(mesSel, -7), hasta: CU.sumar(mesSel, 86) }; recargar(); return; }
     var editar = puede('editar_cuadrante');
+    if (FALTAN_ARRIBA && FALTAN_DESPLEGABLE && panelJunto() && BORRADOR && TRES_PESTANAS && MES_LATERAL && !MES_TARJETA_ENVIADO &&
+        (datos.meses || []).some(function (m) { return m.mes === mesSel; })) {
+      var cuF = CU.construir(datos, mesSel, fin), sinF = cuF.turnos.filter(function (t) { return t.id && !t.trabajador; }).length;
+      if (sinF) vista.appendChild(avisoFaltan(sinF, cuF, 'fa-arriba', 'estado-mes'));
+    }
     vista.appendChild(h('div', { clase: 'tit tit-fila' },
       h('div', {}, mesAbajo() ? h('small', { id: 'mes-comunidad', texto: (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })() })
         : (!TRES_PESTANAS || MES_TITULO_LARGO) ? h('small', { texto: TRES_PESTANAS ? 'Turnos de' : 'Cuadrante' }) : null, h('h1', { texto: nombreMes(mesSel) })),
@@ -729,7 +734,7 @@
       } else if (panelJunto() && (ps.length || delMes.length)) {
         var enviadoMes = (datos.meses || []).some(function (m) { return m.mes === mesSel; });
         arriba.appendChild(h('div', { clase: 'card mes-panel', id: 'mes-panel' },
-          enviadoMes && faltaMes ? (FALTAN_DESPLEGABLE ? avisoFaltan(faltaMes, cu, 'mp-falta', 'estado-mes')
+          enviadoMes && faltaMes && !FALTAN_ARRIBA ? (FALTAN_DESPLEGABLE ? avisoFaltan(faltaMes, cu, 'mp-falta', 'estado-mes')
             : h('p', { clase: 'mp-falta', id: 'estado-mes' }, ic('alerta', 18), faltaMes === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + faltaMes + ' turnos por cubrir.')) : null,
           h('div', { clase: 'mp-botones' },
             ps.length ? h('button', { type: 'button', clase: 'mp-b', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('reloj', 20), h('span', { texto: 'Turnos de siempre' })) : null,
@@ -836,6 +841,16 @@
   // botón; al tocarlo, debajo, cada comunidad con turnos sin cubrir y cuántos; al tocar una, se abre su mes en el primer
   // día sin cubrir. En false, el aviso solo informa, como antes.
   var FALTAN_DESPLEGABLE = true, irAHueco = false, faltanAbierto = false;
+  // v0.20.12 (Carlos: «el aviso… pareciera que fuera de la comunidad en la que aparece… arriba del nombre de la
+  // comunidad»): con el mes enviado, el aviso va solo, encima del nombre de la comunidad y del mes, y dice en cuántas
+  // comunidades faltan («Faltan 5 turnos por cubrir en 2 comunidades»). Debajo, el panel solo con «Turnos de siempre» y
+  // «Cuadrante». En false, el aviso dentro del panel, como la v0.20.11.
+  var FALTAN_ARRIBA = true;
+  function textoFaltan(sin, con) {
+    var base = sin === 1 ? 'Falta 1 turno por cubrir' : 'Faltan ' + sin + ' turnos por cubrir';
+    if (!FALTAN_ARRIBA || !con.length) return base + '.';
+    return base + ' en ' + (con.length === 1 ? con[0].nombre : con.length + ' comunidades');
+  }
   function avisoFaltan(sin, cu, clase, id) {
     var coms = activas(), cuenta = {};
     cu.turnos.forEach(function (t) { if (t.id && !t.trabajador) cuenta[t.comunidad] = (cuenta[t.comunidad] || 0) + 1; });
@@ -849,8 +864,8 @@
       }));
     var boton = h('button', { type: 'button', clase: clase + ' faltan-boton' + (faltanAbierto ? ' abierto' : ''), id: id, 'aria-expanded': String(faltanAbierto), onclick: function () {
       faltanAbierto = !faltanAbierto; lista.hidden = !faltanAbierto; boton.classList.toggle('abierto', faltanAbierto); boton.setAttribute('aria-expanded', String(faltanAbierto));
-    } }, ic('alerta', 18), h('span', { clase: 'fb-t', texto: sin === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + sin + ' turnos por cubrir.' }), h('i', { clase: 'fb-v', 'aria-hidden': 'true' }, ic('abajo', 16)));
-    return h('div', { clase: 'faltan' }, boton, lista);
+    } }, ic('alerta', 18), h('span', { clase: 'fb-t', texto: textoFaltan(sin, con) }), h('i', { clase: 'fb-v', 'aria-hidden': 'true' }, ic('abajo', 16)));
+    return h('div', { clase: 'faltan' + (clase === 'fa-arriba' ? ' faltan-arriba' : '') }, boton, lista);
   }
   function panelJunto() { return PANEL_MES_JUNTO && MES_LATERAL && TRES_PESTANAS && tarjetaLimpia() && SIEMPRE_ARRIBA; }
   function estadoMes(c) {
