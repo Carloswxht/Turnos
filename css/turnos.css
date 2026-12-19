@@ -972,3 +972,8 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .faltan-com .ico { color: #98A2B3; }
 .faltan-com.on { background: var(--marca-m); }
 .faltan-com:active { background: #FEF3F2; }
+
+/* v0.20.12 · El aviso de turnos por cubrir, solo y encima del nombre de la comunidad. */
+.faltan-arriba { margin: 14px 16px 12px; border: 1px solid #FBD5D0; border-radius: 16px; overflow: hidden; background: #FEF3F2; }
+.faltan-arriba .fa-arriba { display: flex; align-items: center; gap: 8px; padding: 13px 16px; background: #FEF3F2; color: #B42318; font-size: 16px; font-weight: 650; line-height: 1.3; }
+.faltan-arriba .faltan-lista { border-bottom: 0; border-top: 1px solid #FBD5D0; }
