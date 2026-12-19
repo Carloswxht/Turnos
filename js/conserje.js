@@ -210,9 +210,13 @@
       cuerpo.appendChild(btn);
       cuerpo.appendChild(caja);
     }
+    // v0.20.2 (Carlos: «debajo de ver mis próximos turnos, quita el resto. Solo pon una línea gris claro… al final de la
+    // pantalla»): sin el aviso ni la versión, solo una línea fina. En false, como antes.
+    if (PIE_SOLO_LINEA) { cuerpo.appendChild(h('div', { clase: 'cons-fin', 'aria-hidden': 'true' })); return; }
     cuerpo.appendChild(h('p', { clase: 'aviso-pie', texto: 'Si su encargado cambia algo, lo verá aquí.' }));
     cuerpo.appendChild(h('p', { clase: 'version', texto: window.TURNOS_FIRMA || '' }));   // v0.10.16: la versión, al final
   }
+  var PIE_SOLO_LINEA = true;
 
   // Demostración: los turnos de Luis Moreno en el cuadrante de ejemplo.
   function ejemplo(ahora) {

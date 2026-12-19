@@ -890,3 +890,11 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .dp-hist { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 10px; padding: 12px 6px 6px; border-top: 1px solid #EEF0F2; color: var(--marca); font-size: 17px; font-weight: 650; text-align: left; }
 .dp-hist span { flex: 1; }
 .dp-hist .flecha { font-style: normal; font-size: 26px; line-height: 1; color: var(--gris); }
+
+/* v0.20.2 · Inicio: la casita como en las demás pantallas (sin pastilla y con la raya al lado) */
+.tabs.barra-marca.solo-inicio i { width: 56px; height: 32px; }
+.tabs.barra-marca.solo-inicio svg { width: 24px; height: 24px; }
+.tabs.barra-marca.solo-inicio .on i, .tabs.barra-marca.solo-inicio button:active i { background: none; }
+.tabs.barra-marca.solo-inicio button[data-p="menu"] { border-right: 1px solid rgba(255, 255, 255, .2); }
+/* v0.20.2 · conserje: al final, solo una línea gris clara */
+.cons-fin { height: 1px; background: #DCDFE4; margin: 22px 4px 8px; }
