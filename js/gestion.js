@@ -55,12 +55,51 @@
   async function hecho(texto) { U.cerrarHoja(); U.avisar(texto); await recargar(); }
   function confirmar(texto) { return window.confirm(texto); }
 
+  // v0.20.8 · Al salir de la app y volver, sigue donde estaba (Carlos: «cuando salga de la app y vuelva a ingresar
+  // ponlo donde estaba»): si el móvil cierra la página o la app se actualiza sola, se guarda la sección, la comunidad,
+  // el mes y por dónde iba la lista, y al volver a abrir (hasta 12 horas después) se pone igual. En false, abre en Inicio.
+  var VOLVER_DONDE_ESTABA = true, scrollGuardado = null, yaVolvio = false;
+  var SITIOS_VOLVER = ['menu', 'cuadrante', 'novedades', 'personas', 'clientes', 'semana', 'cambios', 'horario'];
+  function claveDonde() { return 'turnos-donde-' + ((yo && (yo.usuario_id || yo.id || yo.correo)) || ''); }
+  function guardarDonde() {
+    if (!VOLVER_DONDE_ESTABA || !datos || !ctx || verComoActivo()) return;
+    try {
+      var lista = document.querySelector('#vista .mesl, #vista .hoyl-turnos');
+      localStorage.setItem(claveDonde(), JSON.stringify({ p: pestana, s: seccion, c: comSel, m: mesSel, y: window.scrollY || 0,
+        l: lista ? lista.scrollTop : 0, t: Date.now() }));
+    } catch (e) {}
+  }
+  function verComoActivo() { return !!(ctx && ctx.viendoComo && ctx.viendoComo()); }
+  function volverDondeEstaba() {
+    if (!VOLVER_DONDE_ESTABA || yaVolvio || !veCuadrante()) return;
+    yaVolvio = true;
+    try {
+      var g = JSON.parse(localStorage.getItem(claveDonde()) || 'null');
+      if (!g || Date.now() - g.t > 12 * 3600 * 1000 || SITIOS_VOLVER.indexOf(g.p) < 0) return;
+      pestana = g.p; seccion = g.s || null; comSel = g.c || null;
+      if (/^\d{4}-\d{2}-01$/.test(g.m || '')) mesSel = g.m;
+      scrollGuardado = { y: g.y || 0, l: g.l || 0 };
+    } catch (e) {}
+  }
+  function ponerScrollGuardado() {
+    if (!scrollGuardado) return;
+    var sg = scrollGuardado; scrollGuardado = null;
+    setTimeout(function () {
+      var lista = document.querySelector('#vista .mesl, #vista .hoyl-turnos');
+      if (lista) lista.scrollTop = sg.l;
+      window.scrollTo(0, sg.y);
+    }, 60);
+  }
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') guardarDonde(); });
+  window.addEventListener('pagehide', guardarDonde);
+
   // ---------- arranque ----------
   function iniciar(c) {
     ctx = c; yo = c.yo;
     lunes = lunesDe(U.hoy()); diaSel = U.hoy();
     pestana = veCuadrante() ? (TRES_PESTANAS ? 'cuadrante' : 'semana') : (puede('gestionar_equipo') ? 'equipo' : 'preguntar');
     if (INICIO_ABAJO && ABRE_EN_INICIO && veCuadrante()) pestana = 'menu';
+    volverDondeEstaba();
     pintarTabs();
     if (pestana === 'equipo') { datos = { comunidades: [], trabajadores: [], fijos: [], cambios: [] }; ir('equipo'); return; }
     recargar();
@@ -245,6 +284,7 @@
         if (datos.marca) ctx.ponerMarca(datos.marca);
       }
       if (pestana === 'preguntar') ctx.voz.mostrar('Preguntar'); else pintar();
+      ponerScrollGuardado();
     } catch (e) {
       if (/SESION_CADUCADA|CUENTA_DESACTIVADA|SIN_ROL/.test(e.codigo || e.message || '')) { ctx.salir(); return; }
       vista.innerHTML = '';
@@ -686,6 +726,13 @@
           SIEMPRE_ARRIBA ? h('button', { type: 'button', clase: 'btn sec', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre') : null,
           editar ? h('button', { type: 'button', clase: 'btn', id: 'usar-habitual', onclick: function () { formPreparar(com); } }, ic('cal', 19),
             SIEMPRE_ARRIBA ? 'Usar los turnos de siempre en ' + nombreMes(mesSel).toLowerCase() : 'Usar el horario habitual') : null));
+      } else if (panelJunto() && (ps.length || delMes.length)) {
+        var enviadoMes = (datos.meses || []).some(function (m) { return m.mes === mesSel; });
+        arriba.appendChild(h('div', { clase: 'card mes-panel', id: 'mes-panel' },
+          enviadoMes && faltaMes ? h('p', { clase: 'mp-falta', id: 'estado-mes' }, ic('alerta', 18), faltaMes === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + faltaMes + ' turnos por cubrir.') : null,
+          h('div', { clase: 'mp-botones' },
+            ps.length ? h('button', { type: 'button', clase: 'mp-b', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('reloj', 20), h('span', { texto: 'Turnos de siempre' })) : null,
+            delMes.length ? h('button', { type: 'button', clase: 'mp-b', id: 'ver-tradicional', onclick: function () { cuadranteTradicional(com, cu, delMes); } }, ic('grid', 20), h('span', { texto: 'Cuadrante' })) : null)));
       } else if (limpia && SIEMPRE_ARRIBA && ps.length) {
         // v0.19.3: mes ya preparado → arriba solo «Turnos de siempre», por si se quiere cambiar alguno.
         arriba.appendChild(h('button', { type: 'button', clase: 'btn sec siempre-arriba', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre'));
@@ -778,7 +825,13 @@
   // v0.11 · El estado del mes (todas las comunidades): borrador o enviado, y cuántos turnos faltan por cubrir.
   // En borrador, el botón «Enviar <mes> a los conserjes»: hasta entonces solo lo ven el dueño y Administración.
   var irAHoy = false;
+  // v0.20.8 · Arriba del mes, un solo panel compacto (Carlos: «organiza bien ese panelcito de turnos de siempre, de
+  // cuadrante, y el aviso de turnos por cubrir… bien profesional y más juntos»): el aviso en rojo arriba y debajo dos
+  // botones lado a lado, «Turnos de siempre» y «Cuadrante» (la hoja tipo Excel). En false, como la v0.20.7.
+  var PANEL_MES_JUNTO = true, faltaMes = 0;
+  function panelJunto() { return PANEL_MES_JUNTO && MES_LATERAL && TRES_PESTANAS && tarjetaLimpia() && SIEMPRE_ARRIBA; }
   function estadoMes(c) {
+    faltaMes = 0;
     var fin = finMes(mesSel), mes = nombreMes(mesSel).toLowerCase();
     var hay = (datos.dia || []).some(function (d) { return d.fecha >= mesSel && d.fecha <= fin; });
     if (!hay) return;
@@ -787,6 +840,9 @@
     var enviado = (datos.meses || []).some(function (m) { return m.mes === mesSel; });
     var faltan = sin ? h('p', { clase: 'em-falta' }, ic('alerta', 17), sin === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + sin + ' turnos por cubrir.') : null;
     if (enviado && !MES_TARJETA_ENVIADO) {
+      // v0.20.8: con el panel junto, el aviso va dentro del panel de arriba del mes (lo pinta mesLateral).
+      faltaMes = sin;
+      if (panelJunto()) return;
       if (faltan) c.appendChild(h('div', { clase: 'card estado-mes ok solo-falta', id: 'estado-mes' }, faltan));
       return;
     }
@@ -886,6 +942,40 @@
     return ocup;
   }
 
+  // v0.20.9 (Carlos: «los que suelen trabajar primero, el más descansado, antes y después… después los libres, el más
+  // descansado… una línea, descansa antes del turno tantas horas, descansa después… si es más de un día, libre»):
+  // cuánto descansa cada persona antes y después del turno que se va a cubrir. { id: {antes, despues} } en minutos;
+  // null = más de un día sin turno (libre). En false, la línea de antes («Libre · suele trabajar aquí»).
+  var DESCANSO_LINEA = true;
+  function descansos(t) {
+    function min(hhmm) { var p = String(hhmm || '0:0').split(':'); return Number(p[0]) * 60 + Number(p[1] || 0); }
+    var desde = CU.sumar(t.fecha, -2), hasta = CU.sumar(t.fecha, 2);
+    var cu = CU.construir(datos, desde, hasta), dias = {};
+    for (var i = -2; i <= 2; i++) dias[CU.sumar(t.fecha, i)] = i * 1440;
+    var S = min(t.desde), E = min(t.hasta); if (E <= S) E += 1440;
+    var res = {};
+    cu.turnos.forEach(function (x) {
+      if (!x.trabajador || (t.id && x.id === t.id) || !x.desde || dias[x.fecha] == null) return;
+      var a = dias[x.fecha] + min(x.desde), b = dias[x.fecha] + min(x.hasta); if (b <= a) b += 1440;
+      var id = x.trabajador.slice(1), r = res[id] || (res[id] = { antes: null, despues: null });
+      if (b <= S && S - b < 1440 && (r.antes == null || S - b < r.antes)) r.antes = S - b;
+      if (a >= E && a - E < 1440 && (r.despues == null || a - E < r.despues)) r.despues = a - E;
+    });
+    return res;
+  }
+  function horasTexto(m) { var hh = Math.floor(m / 60), mm = m % 60; return hh + ' h' + (mm ? ' ' + (mm < 10 ? '0' : '') + mm : ''); }
+  function lineaDescanso(d) {
+    d = d || {};
+    if (d.antes == null && d.despues == null) return 'Libre antes y después del turno';
+    var antes = d.antes == null ? 'Libre antes' : d.antes === 0 ? 'Sin descanso antes' : 'Descansa ' + horasTexto(d.antes) + ' antes';
+    var despues = d.despues == null ? 'libre después' : d.despues === 0 ? 'sin descanso después' : horasTexto(d.despues) + ' después';
+    return antes + ' · ' + despues;
+  }
+  function puntosDescanso(d) {
+    var a = d && d.antes != null ? d.antes : 100000, b = d && d.despues != null ? d.despues : 100000;
+    return [Math.min(a, b), a + b];
+  }
+
   // v0.20.5 (Carlos: «pedir confirmación de cada que lo seleccione… día por día»): antes de guardar quién hace un
   // turno, una pregunta por cada día («¿Poner a Pedro el jueves 3, de 7:00 a 19:00, en El Refugio?»), también si se
   // eligió «Todos los jueves» o «Hasta…». Solo se guardan los días con «Sí». Después: «Hecho. Pedro ya lo ve en su
@@ -952,6 +1042,16 @@
       var si = activos.filter(function (x) { return !libres[x.id]; }), no = activos.filter(function (x) { return libres[x.id]; });
       si.sort(function (a, b) { return (deAqui[b.id] ? 1 : 0) - (deAqui[a.id] ? 1 : 0); });
       primeros = si; otros = no;
+      if (DESCANSO_LINEA) {
+        var desc = descansos(t);
+        var orden = function (a, b) { var pa = puntosDescanso(desc[a.id]), pb = puntosDescanso(desc[b.id]); return (pb[0] - pa[0]) || (pb[1] - pa[1]); };
+        var aqui = si.filter(function (x) { return deAqui[x.id]; }).sort(orden), resto = si.filter(function (x) { return !deAqui[x.id]; }).sort(orden);
+        primeros = si = aqui.concat(resto);
+        if (aqui.length) lista.appendChild(h('p', { clase: 'etq', texto: 'Suelen trabajar aquí' }));
+        aqui.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, lineaDescanso(desc[x.id]))); });
+        if (resto.length) lista.appendChild(h('p', { clase: 'etq', texto: aqui.length ? 'Otros libres a esa hora' : 'Libres a esa hora' }));
+        resto.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, lineaDescanso(desc[x.id]))); });
+      } else
       si.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, deAqui[x.id] ? 'Libre · suele trabajar aquí' : 'Libre ese día a esa hora')); });
       if (!si.length) lista.appendChild(h('p', { clase: 'nota', texto: 'Nadie está libre a esa hora.' }));
     } else primeros.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre)); });
@@ -1007,7 +1107,7 @@
     var hoja = h('div', { clase: 'cm-hoja' },
       h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: com.nombre + ' · ' + U.fechaLarga(t.fecha) + ' · ' + t.desde + ' – ' + t.hasta + (t.nombre ? ' · ' + t.nombre : '') }),
       t.sustituye_a ? h('p', { clase: 'nota', style: 'padding:6px 0 0', texto: 'Le tocaba a ' + nombreTra(t.sustituye_a.slice(1)) + (motivoFalta(t) ? ', que ese día no está' + motivoFalta(t).replace(' · ', ' (') + ').' : ', que ese día no trabaja (vacaciones o permiso).') }) : null,
-      err, libres ? h('p', { clase: 'etq', texto: 'Libres a esa hora' }) : primeros.length ? h('p', { clase: 'etq', texto: 'De ' + com.nombre }) : null, lista, verMas, mas, nadie,
+      err, libres ? (DESCANSO_LINEA ? null : h('p', { clase: 'etq', texto: 'Libres a esa hora' })) : primeros.length ? h('p', { clase: 'etq', texto: 'De ' + com.nombre }) : null, lista, verMas, mas, nadie,
       soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta, guardar, quitar);
     U.abrirHoja('¿Quién hace este turno?', hoja);
   }

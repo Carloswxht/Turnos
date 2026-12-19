@@ -924,3 +924,22 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 
 /* v0.20.6 · un poco de aire al final de la lista del mes y de «Hoy»: lo último nunca queda pegado a la barra */
 .hoyl-turnos::after { content: ""; display: block; height: 28px; }
+
+/* v0.20.8 · panel compacto arriba del mes: aviso + «Turnos de siempre» | «Cuadrante» */
+.mes-panel { padding: 0; margin: 0 0 14px; overflow: hidden; border-radius: 16px; box-shadow: 0 0 0 1px var(--linea) inset, 0 1px 2px rgba(16, 24, 40, .04); }
+.mes-panel .mp-falta { margin: 0; padding: 11px 16px; display: flex; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 650; color: #B42318; background: #FEF3F2; border-bottom: 1px solid #FBD5D0; }
+.mes-panel .mp-botones { display: flex; }
+.mes-panel .mp-b { flex: 1; min-width: 0; min-height: 54px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border: 0; background: #fff; font: inherit; font-size: 14.5px; font-weight: 650; color: var(--marca-o); cursor: pointer; }
+.mes-panel .mp-b + .mp-b { border-left: 1px solid var(--linea); }
+.mes-panel .mp-b:active { background: var(--marca-m); }
+.mes-panel .mp-b span { line-height: 1.2; text-align: left; }
+.mes-panel .mp-b .ico { width: 18px; height: 18px; flex: none; }
+/* v0.20.8 · «Turnos de siempre» más ancho y «Cuadrante» más estrecho; los dos se leen enteros */
+.mes-panel .mp-b#turnos-siempre { flex: 1.45; }
+.mes-panel .mp-b#ver-tradicional { flex: 1; }
+.mes-panel .mp-b span { white-space: nowrap; }
+
+/* v0.20.8 · la línea entre turnos, un poco más oscura en toda la app (Carlos: «un poquito más oscura») */
+.hoyl-t, .mesl-t, .mesl.limpia .mesl-t { border-top-color: #CDD1D7; }
+.enc .hoyl-t { border-top-color: #BEC3CA; }
+.ctab-u + .ctab-u { border-top-color: #CDD1D7; }

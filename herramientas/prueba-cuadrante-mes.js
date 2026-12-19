@@ -34,9 +34,20 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await clave('dueno@prueba.es', 'clave-dueno-1');
   const llamadas = [], correos = [];
 
+  // Una sola conexión a la base: las llamadas van de una en una (si no, al recargar la página se mezclan
+  // las de sin cuenta y las de con cuenta dentro de la misma transacción).
+  let cola = Promise.resolve();
+  const enCola = (f) => { const r = cola.then(f, f); cola = r.catch(() => {}); return r; };
   async function supabaseFalso(route) {
     const req = route.request(), url = new URL(req.url()), cuerpo = (() => { try { return req.postDataJSON(); } catch (e) { return null; } })();
     const json = (status, obj) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(obj) });
+    if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+      // Al recargar la página, supabase-js renueva la sesión con el refresh_token («r-<id>»).
+      const r = await db.query(`select auth_id, email from comun.usuarios where auth_id::text = $1`, [String((cuerpo && cuerpo.refresh_token) || '').replace(/^r-/, '')]);
+      if (!r.rows.length) return json(400, { error: 'invalid_grant', error_description: 'Invalid Refresh Token', msg: 'Invalid Refresh Token' });
+      const u = { id: r.rows[0].auth_id, email: r.rows[0].email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} };
+      return json(200, { access_token: jwt(u.id, u.email), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r-' + u.id, user: u });
+    }
     if (url.pathname === '/auth/v1/token') {
       const r = await db.query(`select auth_id, email from comun.usuarios where lower(email) = lower($1) and password_hash = crypt($2, password_hash)`, [cuerpo.email, cuerpo.password]);
       if (!r.rows.length) return json(400, { error: 'invalid_grant', error_description: 'Invalid login credentials', msg: 'Invalid login credentials' });
@@ -47,7 +58,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (url.pathname === '/auth/v1/user') return json(200, { id: subDe(req.headers().authorization), aud: 'authenticated', role: 'authenticated' });
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204 });
     const m = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/);
-    if (m) {
+    if (m) return enCola(async () => {
       const args = cuerpo || Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'apikey')), nombres = Object.keys(args);
       const valores = nombres.map((k) => args[k] === null ? null : Array.isArray(args[k]) && args[k].every((x) => typeof x !== 'object') ? args[k] : typeof args[k] === 'object' ? JSON.stringify(args[k]) : String(args[k]));
       const sql = `select to_jsonb(public.${m[1]}(${nombres.map((k, i) => `${k} => $${i + 1}`).join(', ')})) as r`;
@@ -63,7 +74,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
         await db.query('rollback');
         return json(400, { code: 'P0001', message: e.message, details: null, hint: null });
       }
-    }
+    });
     return json(404, { message: 'no simulado: ' + url.pathname });
   }
 
@@ -221,10 +232,20 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.11: al tocar el turno sin cubrir, primero los libres a esa hora; los ocupados, plegados y con el motivo.
   await d.click('#dia-2026-12-18 .cm-p.x'); await d.waitForTimeout(300);
   res.libres = await d.$$eval('#hoja .opciones .op', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')).join(' | '));
+  // v0.20.9: grupos «Suelen trabajar aquí» / «Otros libres», del más descansado al menos, con la línea del descanso.
+  res.descanso = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
+  res.descansoOk = res.descanso.some((x) => /^Suelen trabajar aquí$|^Libres a esa hora$/i.test(x)) && res.descanso.filter((x) => /Descansa .* h antes|Libre antes|Sin descanso antes/.test(x)).length > 0;
+  if (!res.descansoOk) errores.push('descanso: ' + res.descanso.join(' | '));
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m19-libres.png' });
   await d.click('#ver-ocupados'); await d.waitForTimeout(150);
   res.ocupados = await d.$$eval('#hoja .op[data-id]', (bs) => bs.filter((x) => x.closest('[hidden]') === null && !x.closest('.opciones')).map((x) => x.innerText.replace(/\n/g, ' · ')).join(' | '));
   await d.screenshot({ path: CAP + '/m20-ocupados.png' });
+  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  // v0.20.9: un turno de día, con horas de descanso antes y después.
+  await d.click('#dia-2026-12-16 .cm-p >> nth=0'); await d.waitForTimeout(300);
+  res.descanso16 = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
+  res.tituloLibres = await d.locator('#hoja > .etq, #hoja .etq').allInnerTexts();
+  await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m49-descanso.png' });
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
   // v0.10.5: el cuadrante tradicional (tabla por semanas).
   await accion('ver-tradicional'); await d.waitForSelector('.ct');
@@ -249,6 +270,19 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.siempreArriba = await d.locator('#mes-arriba #turnos-siempre:visible').count();
   res.turnosSinBarraGris = !(await d.locator('#vista .hoyl-barra').count()) && !(await d.locator('#vista button[aria-label="Mes siguiente"]').count());
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m32-barra-turnos.png' });
+  // v0.20.8 · arriba del mes, un panel compacto con el aviso y «Turnos de siempre» | «Cuadrante».
+  res.panelMes = await d.evaluate(() => { const p = document.getElementById('mes-panel'); if (!p) return null; const r = p.getBoundingClientRect(); return { texto: p.innerText.replace(/\n+/g, ' | '), alto: Math.round(r.height), botones: [...p.querySelectorAll('.mp-b')].map((b) => b.id) }; });
+  await d.screenshot({ path: CAP + '/m45-panel-mes.png' });
+  if (await d.locator('#mes-panel #ver-tradicional').count()) { await d.click('#mes-panel #ver-tradicional'); await d.waitForTimeout(300); res.panelCuadrante = await d.locator('.ct .ct-tabla').count(); await d.screenshot({ path: CAP + '/m46-panel-cuadrante.png' }); await d.evaluate(() => { const x = document.querySelector('.ct-cerrar, .ct [aria-label="Cerrar"], .ct .volver'); if (x) x.click(); }); await d.waitForTimeout(300); }
+  // v0.20.8 · línea entre turnos más oscura, y al volver a abrir la app sigue donde estaba.
+  res.lineaTurnos = await d.evaluate(() => { const t = document.querySelectorAll('#vista .mesl-t')[1]; return t ? getComputedStyle(t).borderTopColor : null; });
+  res.anchoBotones = await d.evaluate(() => [...document.querySelectorAll('#mes-panel .mp-b')].map((b) => { const sp = b.querySelector('span'); return { ancho: Math.round(b.getBoundingClientRect().width), cabe: sp.scrollWidth <= sp.clientWidth + 1 }; }));
+  await d.evaluate(() => { const p = document.querySelector('.mesl'); p.scrollTop = 400; });
+  const antesComunidad = await d.locator('#mes-comunidad').innerText().catch(() => '');
+  await d.reload(); await d.waitForTimeout(2500);
+  res.volverDonde = { comunidad: (await d.locator('#mes-comunidad').innerText().catch(() => '')) === antesComunidad && !!antesComunidad,
+    enMes: await d.locator('#vista .mesl').count(), lista: await d.evaluate(() => { const p = document.querySelector('.mesl'); return p ? Math.round(p.scrollTop) : -1; }) };
+  await d.screenshot({ path: CAP + '/m48-vuelve-donde.png' });
   // v0.20.6 · Al bajar hasta el final del mes, lo último no queda tapado por la barra de abajo.
   res.finMes = await d.evaluate(async () => { window.scrollTo(0, 200); window.dispatchEvent(new Event('resize')); window.scrollTo(0, 0); await new Promise((r) => setTimeout(r, 50)); const p = document.querySelector('.mesl'); p.scrollTop = p.scrollHeight; const u = p.lastElementChild.getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { ultimoAbajo: Math.round(u.bottom), barraArriba: Math.round(t.top), panelAbajo: Math.round(p.getBoundingClientRect().bottom) }; });
   await d.waitForTimeout(150); await d.screenshot({ path: CAP + '/m43-fin-mes.png' });
@@ -309,6 +343,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.preguntaEnviado = (await d.locator('#conf-dia').innerText()).replace(/\n+/g, ' | '); await d.click('#conf-si'); await d.waitForTimeout(900);
   res.avisoEnviado = await d.locator('#aviso').innerText();
   await d.screenshot({ path: CAP + '/m42-hecho-enviado.png' });
+  await d.waitForTimeout(2500); await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; window.scrollTo(0, 0); }); res.panelMesEnviado = await d.evaluate(() => { const p = document.getElementById('mes-panel'); return p ? { texto: p.innerText.replace(/\n+/g, ' | '), alto: Math.round(p.getBoundingClientRect().height) } : null; }); res.estadoMesAparte = await d.locator('.estado-mes.solo-falta').count(); await d.screenshot({ path: CAP + '/m47-panel-enviado.png' });
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
   if (await d.locator('#ir-hoy').count()) await d.click('#ir-hoy'); await d.waitForTimeout(500);
   await d.screenshot({ path: CAP + '/m22-hoy.png' });
