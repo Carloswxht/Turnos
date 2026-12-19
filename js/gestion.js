@@ -76,7 +76,7 @@
       t = [['menu', 'Inicio', 'casa']];
       // v0.15: dentro de Turnos, la misma barra con «Inicio» primero y las opciones de Turnos.
       // v0.15.1: y lo mismo en las demás tarjetas, cada una con lo suyo primero y lo que va con ella.
-      var B_MES = ['cuadrante', 'Mes', 'cal'], B_NOV = NOVEDADES ? ['novedades', 'Novedades', 'alerta'] : null,
+      var B_MES = ['cuadrante', 'Mes', 'cal'], B_NOV = NOVEDADES ? ['novedades', 'Novedades', 'alerta', NOVEDADES_ARRIBA && DESPLEGABLE_ARRIBA ? panelNovedades : null] : null,
         B_PER = ['personas', 'Personas', 'user'], B_COM = ['clientes', 'Comunidades', 'edif'];
       // v0.15.2: en Turnos, «Comunidad» y «Mes» abren una lista para elegir (sin la barra gris de la derecha).
       var B_ECOM = ['elegir-com', 'Comunidad', 'edif', elegirComunidad], B_EMES = ['elegir-mes', 'Mes', 'cal', elegirMes];
@@ -115,14 +115,14 @@
     Array.prototype.forEach.call(nav.querySelectorAll('.abierto'), function (b) { b.classList.remove('abierto'); });
     return true;
   }
-  function desplegable(id, titulo, filas) {
+  function desplegable(id, titulo, filas, extra) {
     var abierto = document.getElementById('desplegable');
     var mismo = abierto && abierto.dataset.de === id;
     cerrarDesplegable(); if (mismo) return;
     var nav = $('tabs'), boton = nav.querySelector('[data-p="' + id + '"]');
     var velo = h('div', { id: 'desplegable', clase: 'dp', 'data-de': id, onclick: function (e) { if (e.target === velo) cerrarDesplegable(); } });
     var caja = h('div', { clase: 'dp-caja', role: 'dialog', 'aria-label': titulo },
-      h('div', { clase: 'dp-t' }, h('b', { texto: titulo }),
+      h('div', { clase: 'dp-t' }, h('b', { texto: titulo }), extra || null,
         h('button', { type: 'button', clase: 'dp-x', 'aria-label': 'Cerrar', onclick: cerrarDesplegable }, ic('x', 22))),
       h('div', { clase: 'dp-lista', id: 'elegir-lista' }, filas));
     velo.appendChild(caja);
@@ -182,6 +182,30 @@
     });
     if (!DESPLEGABLE_ARRIBA) { U.abrirHoja('Elija el mes', h('div', { clase: 'lst menu elegir', id: 'elegir-lista', style: 'padding:0' }, filas)); return; }
     desplegable('elegir-mes', 'Mes', filas);
+  }
+
+  function panelNovedades() {
+    if (!datos || !datos.cambios) { ir('novedades'); return; }
+    var hoy = U.hoy(), editar = puede('editar_cuadrante'), todas = novedades();
+    function fila(x) {
+      var n = NOV[novDe(x)];
+      return h('button', { type: 'button', clase: 'dp-f f nov-dp', 'data-id': String(x.id), onclick: function () { cerrarDesplegable(); detalleNovedad(x); } },
+        h('span', { clase: 'dp-ico' }, ic('user', 21)),
+        h('span', { clase: 'dp-txt' }, h('b', { texto: nombreTra(x.trabajador_id) }), h('small', { texto: textoFechas(x) })),
+        h('span', { clase: 'dp-pill ' + n[1], texto: n[0] }));
+    }
+    var orden = function (a, b) { return a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : nombreTra(a.trabajador_id).localeCompare(nombreTra(b.trabajador_id)); };
+    var ahora = todas.filter(function (x) { return x.desde <= hoy && hoy <= x.hasta; }).sort(orden);
+    var prox = todas.filter(function (x) { return x.desde > hoy; }).sort(orden);
+    var filas = [];
+    filas.push(h('p', { clase: 'dp-sec', texto: 'Ahora' }));
+    if (ahora.length) ahora.forEach(function (x) { filas.push(fila(x)); });
+    else filas.push(h('p', { clase: 'dp-vacio', texto: 'Hoy están todos.' }));
+    if (prox.length) { filas.push(h('p', { clase: 'dp-sec', texto: 'Próximas' })); prox.forEach(function (x) { filas.push(fila(x)); }); }
+    filas.push(h('button', { type: 'button', clase: 'dp-hist', id: 'historial-novedades', onclick: function () { cerrarDesplegable(); ir('novedades'); } },
+      ic('reloj', 20), h('span', { texto: 'Historial de novedades' }), h('i', { clase: 'flecha', 'aria-hidden': 'true', texto: '›' })));
+    var nueva = editar ? h('button', { type: 'button', clase: 'dp-nueva', id: 'dp-nueva-novedad', onclick: function () { cerrarDesplegable(); formNovedad(null); } }, ic('mas', 18), 'Nueva novedad') : null;
+    desplegable('novedades', 'Novedades', filas, nueva);
   }
 
   function ir(p) {
@@ -279,6 +303,10 @@
   // En false, como la v0.15.1 (barra gris a la derecha y «Mes · Novedades · Comunidades»).
   var MES_ELEGIR_ABAJO = true;
   var DESPLEGABLE_ARRIBA = true;
+  // v0.20 (Carlos, 19 dic: «Novedades, hazlo también como algo que se despliega hacia arriba, como mes y comunidad»):
+  // el botón Novedades de la barra abre un panel con «+ Nueva novedad» en el título, quién falta ahora y las próximas,
+  // y abajo «Historial de novedades» (la página de siempre, con pendientes y pasadas). En false, va a la página.
+  var NOVEDADES_ARRIBA = true;
   var seccion = null;
   var BORRADOR = true;
   // v0.11 (Carlos, 18 dic: «le toques y aparezcan disponibles los conserjes que en ese momento están disponibles
@@ -1254,7 +1282,7 @@
     return CU.construir(datos, a, b).turnos.filter(function (t) { return t.id && t.sustituye_a === 't' + x.trabajador_id; });
   }
   function pintarNovedades() {
-    vista.appendChild(pestanaSec('Novedades', 'Vacaciones, bajas y permisos'));
+    vista.appendChild(pestanaSec(NOVEDADES_ARRIBA && DESPLEGABLE_ARRIBA ? 'Historial de novedades' : 'Novedades', 'Vacaciones, bajas y permisos'));
     var c = cuerpo();
     if (sinDatos(c)) return;
     var editar = puede('editar_cuadrante'), hoy = U.hoy(), todas = novedades();

@@ -178,6 +178,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await pestana(d, 'personas'); await d.screenshot({ path: CAP + '/m16-personas.png' });
   // v0.12: las vacaciones, en la pestaña Novedades; avisa de los turnos que deja sin cubrir.
   await d.click((await d.locator('#ir-ausencias').count()) ? '#ir-ausencias' : '#tabs [data-p="novedades"]'); await d.waitForTimeout(500);
+  // v0.20: Novedades abre un panel hacia arriba; «Historial de novedades» lleva a la página.
+  if (await d.locator('#desplegable').count()) { res.panelNovedadesVacio = (await d.locator('#desplegable').innerText()).replace(/\n+/g, ' | '); await d.click('#historial-novedades'); await d.waitForTimeout(400); }
   res.pestanaNovedades = await d.$eval('#vista .tit h1', (x) => x.innerText.trim());
   await d.click('#nueva-novedad'); await d.waitForTimeout(200);
   await d.selectOption('#hoja select[name=persona]', { label: 'Ciro Tres' });
@@ -246,7 +248,15 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // Se deja como estaba (la primera comunidad y el mes de antes) para lo que sigue.
   await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(250); await d.locator('#elegir-lista .f').first().click(); await d.waitForTimeout(400);
   await d.click('#tabs [data-p="elegir-mes"]'); await d.waitForTimeout(250); await d.$eval('#elegir-lista .f.on', (x) => x.previousElementSibling.click()); await d.waitForTimeout(900);
-  await d.click('#tabs [data-p="novedades"]'); await d.waitForTimeout(500); res.barraNovedades = await barra();
+  await d.click('#tabs [data-p="novedades"]'); await d.waitForTimeout(500);
+  res.panelNovedades = (await d.locator('#desplegable').innerText().catch(() => 'SIN PANEL')).replace(/\n+/g, ' | ');
+  await d.screenshot({ path: CAP + '/m38-novedades-panel.png' });
+  await d.click('#dp-nueva-novedad'); await d.waitForTimeout(250); res.panelNuevaHoja = await d.$eval('#hoja h3', (x) => x.innerText.trim());
+  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await d.click('#tabs [data-p="novedades"]'); await d.waitForTimeout(400);
+  await d.click('#historial-novedades'); await d.waitForTimeout(500);
+  res.historialTitulo = await d.$eval('#vista .tit h1', (x) => x.innerText.trim()); await d.screenshot({ path: CAP + '/m39-historial.png' });
+  res.barraNovedades = await barra();
   await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
   await d.click('#menu-cuadros [data-m="personas"]'); await d.waitForTimeout(300); res.barraPersonas = await barra(); await d.screenshot({ path: CAP + '/m35-barra-personas.png' });
   await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
