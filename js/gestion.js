@@ -1020,6 +1020,9 @@
     return 'Hecho' + cuantos + '. ' + nombreTra(elegido).split(' ')[0] + ' ya lo ve en su app.';
   }
 
+  var TURNO_CABECERA = true;
+  var ESTA_DE = { 'Vacaciones': 'Está de vacaciones', 'Baja': 'Está de baja', 'Permiso': 'Está de permiso',
+    'Asuntos propios': 'Tiene asuntos propios', 'Formación': 'Está en formación', 'Otra ausencia': 'Está ausente' };
   function elegirPersonaTurno(t, com) {
     var cid = String(com.id).replace(/^c/, '');
     var deAqui = {};
@@ -1104,6 +1107,28 @@
       if (!confirmar('¿Quitar el turno de ' + t.desde + ' a ' + t.hasta + ' del ' + U.fechaLarga(t.fecha) + '? Ese día no saldrá.')) return;
       try { await B.llamar('quitar_turnos_dia_turnos', { p_ids: [t.id] }); await hecho('Turno quitado.'); } catch (e) { alert(B.mensaje(e)); }
     } });
+    // v0.20.10 (Carlos: «primero el título de la comunidad, luego turno a cambiar, el horario del turno, luego abajo el
+    // nombre del conserje y está de baja, está de permiso, y abajo cambiar por»). En false, la cabecera de antes.
+    if (TURNO_CABECERA) {
+      var quien, estado = null, rojo = false;
+      if (t.sustituye_a) {
+        quien = nombreTra(t.sustituye_a.slice(1));
+        var mf = motivoFalta(t).replace(' · ', '');
+        estado = mf ? ESTA_DE[mf] || mf : 'No trabaja ese día';
+      } else if (t.trabajador) quien = nombreTra(t.trabajador.slice(1));
+      else { quien = 'Sin cubrir'; rojo = true; }
+      var cab = h('div', { clase: 'tc-caja' },
+        h('p', { clase: 'tc-hora' }, h('b', { texto: U.mayus(U.fechaLarga(t.fecha)) }),
+          h('span', { texto: CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
+        h('p', { clase: 'tc-quien' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null));
+      hoja = h('div', { clase: 'cm-hoja' },
+        h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab,
+        h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
+        err, lista, verMas, mas, nadie,
+        soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta, guardar, quitar);
+      U.abrirHoja(com.nombre, hoja);
+      return;
+    }
     var hoja = h('div', { clase: 'cm-hoja' },
       h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: com.nombre + ' · ' + U.fechaLarga(t.fecha) + ' · ' + t.desde + ' – ' + t.hasta + (t.nombre ? ' · ' + t.nombre : '') }),
       t.sustituye_a ? h('p', { clase: 'nota', style: 'padding:6px 0 0', texto: 'Le tocaba a ' + nombreTra(t.sustituye_a.slice(1)) + (motivoFalta(t) ? ', que ese día no está' + motivoFalta(t).replace(' · ', ' (') + ').' : ', que ese día no trabaja (vacaciones o permiso).') }) : null,
