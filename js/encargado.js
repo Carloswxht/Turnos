@@ -73,8 +73,11 @@
     // diciembre» (o «Mañana · …», o solo la fecha) y debajo, grande, el nombre de la comunidad.
     var etiqueta = sel === hoy ? 'Hoy' : sel === manana ? 'Mañana' : '';
     var arriba = h('div', { clase: 'enc-fecha' }, etiqueta ? h('b', { texto: etiqueta }) : null, h('span', { texto: U.mayus(U.fechaLarga(sel)) }));
-    cu.appendChild(ENC_FECHA_ARRIBA ? h('div', { clase: 'hoyl-cab enc-cab' }, arriba, tituloEl)
-      : h('div', { clase: 'hoyl-cab' }, tituloEl, h('small', { texto: U.mayus(U.fechaLarga(sel)) })));
+    var cabEl = ENC_FECHA_ARRIBA ? h('div', { clase: 'hoyl-cab enc-cab' }, arriba, tituloEl)
+      : h('div', { clase: 'hoyl-cab' }, tituloEl, h('small', { texto: U.mayus(U.fechaLarga(sel)) }));
+    // v0.26 (diseño premium): la fecha y la comunidad van en la zona oscura de arriba, fuera de la hoja clara.
+    if (document.documentElement.classList.contains('premium')) contenedor.insertBefore(h('div', { clase: 'tit enc-tit' }, cabEl), cu);
+    else cu.appendChild(cabEl);
 
     if (!coms.length) { cu.appendChild(h('div', { clase: 'card vacio', texto: 'No hay comunidades en el cuadrante.' })); }
     else {
