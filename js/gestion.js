@@ -1268,8 +1268,29 @@
   }
   var ESTA_DE = { 'Vacaciones': 'Está de vacaciones', 'Baja': 'Está de baja', 'Permiso': 'Está de permiso',
     'Asuntos propios': 'Tiene asuntos propios', 'Formación': 'Está en formación', 'Otra ausencia': 'Está ausente' };
+  // v0.23 (Carlos, 20 dic: «al frente del nombre una barra… la cantidad de horas que ha trabajado ese mes, para que
+  // también la tenga en cuenta… a veces quiere darle más horas a uno, al otro»): en «¿Quién hace este turno?», junto a
+  // cada nombre, « | 152 h»: las horas que tiene puestas en el mes de ese turno (todas las comunidades, todo el mes).
+  // En false, solo el nombre.
+  var HORAS_MES = true;
+  function minutosHora(x) { var p = String(x || '').split(':'); return (+p[0] || 0) * 60 + (+p[1] || 0); }
+  function horasDelMes(fecha) {
+    var m = fecha.slice(0, 8) + '01', ini = m < datos.desde ? datos.desde : m, fin = finMes(m), r = {};
+    if (fin > datos.hasta) fin = datos.hasta;
+    if (fin < ini) return r;
+    var cu; try { cu = CU.construir(datos, ini, fin); } catch (e) { return r; }
+    cu.turnos.forEach(function (x) {
+      if (!x.trabajador || !x.desde || !x.hasta) return;
+      var d = (minutosHora(x.hasta) - minutosHora(x.desde) + 1440) % 1440 || 1440;
+      var id = String(x.trabajador).replace(/^t/, '');
+      r[id] = (r[id] || 0) + d;
+    });
+    return r;
+  }
+  function textoHoras(min) { var hh = (min || 0) / 60; return (Math.round(hh * 10) / 10).toString().replace('.', ',') + ' h'; }
   function elegirPersonaTurno(t, com) {
     quitarSiguiente();
+    var horasMes = HORAS_MES ? horasDelMes(t.fecha) : null;
     if (AVISAR_CONSERJE) cargarTelefonos();
     var cid = String(com.id).replace(/^c/, '');
     var deAqui = {};
@@ -1282,7 +1303,8 @@
     var lista = h('div', { clase: 'opciones', role: 'radiogroup' });
     function opcion(id, texto, sub) {
       var b = h('button', { type: 'button', clase: 'op' + (String(id) === elegido ? ' on' : ''), role: 'radio', 'aria-checked': String(String(id) === elegido), 'data-id': String(id) },
-        h('i'), h('span', {}, texto, sub ? h('small', { texto: sub }) : null));
+        h('i'), h('span', {}, texto, horasMes && id !== '' && id != null ? h('span', { clase: 'op-horas', texto: ' | ' + textoHoras(horasMes[String(id)]) }) : null,
+          sub ? h('small', { texto: sub }) : null));
       b.addEventListener('click', function () { elegido = String(id); Array.prototype.forEach.call(hoja.querySelectorAll('.op[data-id]'), function (x) { x.classList.toggle('on', x.dataset.id === elegido); x.setAttribute('aria-checked', String(x.dataset.id === elegido)); }); if (AVISAR_CONSERJE) mostrarAvisar(b, id, t, com); rotular(); });
       return b;
     }

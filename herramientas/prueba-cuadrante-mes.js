@@ -169,6 +169,17 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#dia-2026-12-17 .cm-p >> nth=0'); await d.waitForTimeout(200);
   res.soloUnDia = { segVisible: await d.locator('#hoja .seg:visible').count(), queDias: await d.locator('#hoja .etq:has-text("¿Qué días?")').count() };
   await d.screenshot({ path: CAP + '/m44-un-dia.png' });
+  // v0.23: junto a cada nombre, « | N h», las horas que tiene en el mes.
+  res.horasMes = await d.evaluate(() => {
+    const ops = [...document.querySelectorAll('#hoja .op[data-id]')];
+    const con = ops.filter((o) => o.dataset.id !== '').map((o) => (o.querySelector('.op-horas') || {}).textContent || 'SIN');
+    const sin = ops.filter((o) => o.dataset.id === '').map((o) => !!o.querySelector('.op-horas'));
+    const primera = ops.find((o) => o.dataset.id !== '' && o.offsetParent);
+    return { con, sinCubrirConHoras: sin.some(Boolean), primera: primera ? primera.querySelector('span').innerText.split('\n')[0] : '' };
+  });
+  await d.screenshot({ path: CAP + '/m58-horas-mes.png' });
+  if (!res.horasMes.con.length || !res.horasMes.con.every((x) => /^ \| \d+(,\d)? h$/.test(x)) || !res.horasMes.con.some((x) => !/ 0 h$/.test(x)) || res.horasMes.sinCubrirConHoras)
+    errores.push('horasMes: ' + JSON.stringify(res.horasMes));
   // v0.21: el botón va fijo abajo, apagado hasta elegir, y dice a quién pone.
   const boton = () => d.evaluate(() => { const b = document.getElementById('guardar-turno'), r = b.getBoundingClientRect(); return { texto: b.innerText.trim(), apagado: b.disabled, visible: r.bottom <= innerHeight + 1 && r.top > innerHeight / 2 }; });
   res.botonFijo = { antes: await boton() };
