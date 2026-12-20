@@ -79,6 +79,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await ctx.route('https://dorunbacwnkwdatfscri.supabase.co/**', supabaseFalso);
     await ctx.route('https://turnos.autonomialab.es/**', (r) => r.fulfill({ path: path.join(RAIZ, new URL(r.request().url()).pathname) }));
     if (conVoz) await ctx.addInitScript(VOZ_SIMULADA);
+    // v0.26.4: las preguntas son hojas de la app; se aceptan solas salvo en las pruebas que las miran (window.__pregManual).
+    await ctx.addInitScript(() => { setInterval(() => { if (window.__pregManual) return; const b = document.getElementById('preg-si'); if (b && !b.__t) { b.__t = 1; setTimeout(() => b.click(), 120); } }, 100); });
     await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'http://localhost:8768' });
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errores.push(url + ': ' + e.message));

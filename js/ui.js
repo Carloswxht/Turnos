@@ -117,6 +117,28 @@
   function cerrarHoja() { velo.hidden = true; hojaCuerpo.innerHTML = ''; }
   if (velo) velo.addEventListener('click', function (e) { if (e.target === velo) cerrarHoja(); });
 
+  // v0.26.4 · Pregunta de la app (Carlos, 20 dic: «pasa las demás preguntas a la hoja de la app»): en lugar de la
+  // ventana del navegador («turnos.autonomialab.es dice…»), una hoja propia encima de todo, que no pisa la hoja abierta.
+  // o = { titulo, texto, aviso, si, no, peligro }. Devuelve una promesa con true (sí) o false (cancelar o tocar fuera).
+  function preguntar(o) {
+    return new Promise(function (listo) {
+      var viejo = document.getElementById('preg'); if (viejo) viejo.remove();
+      var fin = function (r) { capa.remove(); document.removeEventListener('keydown', tecla); listo(r); };
+      var tecla = function (e) { if (e.key === 'Escape') fin(false); };
+      var capa = h('div', { clase: 'velo velo-preg', id: 'preg' },
+        h('div', { clase: 'hoja salir-preg preg', role: 'alertdialog', 'aria-modal': 'true' },
+          h('div', { clase: 'asa' }),
+          h('h3', { texto: o.titulo }),
+          o.texto ? h('p', { texto: o.texto }) : null,
+          o.aviso ? h('p', { clase: 'preg-aviso', texto: o.aviso }) : null,
+          h('button', { type: 'button', clase: 'btn' + (o.peligro ? ' preg-rojo' : ''), id: 'preg-si', onclick: function () { fin(true); } }, o.si || 'Sí'),
+          h('button', { type: 'button', clase: 'btn sec', id: 'preg-no', onclick: function () { fin(false); } }, o.no || 'Cancelar')));
+      capa.addEventListener('click', function (e) { if (e.target === capa) fin(false); });
+      document.addEventListener('keydown', tecla);
+      document.body.appendChild(capa);
+    });
+  }
+
   function avisar(txt) {
     var a = document.getElementById('aviso'); a.textContent = txt; a.hidden = false;
     clearTimeout(avisar.t); avisar.t = setTimeout(function () { a.hidden = true; }, 3000);
@@ -137,6 +159,6 @@
 
   raiz.TurnosUI = { h: h, ic: ic, hoy: hoy, deClave: deClave, mayus: mayus, diaNombre: diaNombre, diaCorto: diaCorto,
     fechaLarga: fechaLarga, fechaCorta: fechaCorta, fechaBanda: fechaBanda, diaMesC: diaMesC, rangoLargo: rangoLargo, rangoDias: rangoDias,
-    iniciales: iniciales, mapa: mapa, abrirHoja: abrirHoja, cerrarHoja: cerrarHoja, avisar: avisar,
+    iniciales: iniciales, mapa: mapa, abrirHoja: abrirHoja, cerrarHoja: cerrarHoja, preguntar: preguntar, avisar: avisar,
     campo: campo, entrada: entrada, selector: selector, DIAS: DIAS, MESES: MESES };
 })(this);
