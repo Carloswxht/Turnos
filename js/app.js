@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.25';
+  var VERSION = '0.26';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -23,6 +23,13 @@
   // autonomIA Lab»): en el centro de la cabecera, el producto; el logo y el color siguen siendo los de la empresa.
   // Con CABECERA_PRODUCTO = false vuelve el nombre de la empresa.
   var CABECERA_PRODUCTO = true;
+  // v0.26 · Diseño premium (Carlos, 20 dic: «pasa toda la app al diseño premium»): arriba una zona oscura del color de la
+  // empresa con «TURNOS» en mayúsculas pequeñas, el título grande y fino y, debajo, una hoja clara con las esquinas
+  // redondeadas; listas sin tarjetas, pastillas finas y la barra de abajo blanca. Todo en css/turnos.css (bloque «v0.26»)
+  // bajo la clase «premium» de <html>. En false (o con window.TURNOS_SIN_PREMIUM), el diseño de la v0.25.
+  var DISENO_PREMIUM = true;
+  var premium = DISENO_PREMIUM && !window.TURNOS_SIN_PREMIUM;
+  document.documentElement.classList.toggle('premium', premium);
   var partesMarca = { avatar: $('logo'), titulo: CABECERA_PRODUCTO ? null : $('empresa') };
   var marcaDeCuenta = false, marcaEnlace = null;
   function ponerMarca(marca, guardarla) {
@@ -69,6 +76,8 @@
   function colorBarra(enCabecera) {
     var m = document.querySelector('meta[name="theme-color"]'); if (!m) return;
     var c = enCabecera ? getComputedStyle(document.documentElement).getPropertyValue('--azul').trim() : '';
+    // Premium: la barra del móvil, del oscuro de la zona de arriba (también en la entrada).
+    if (premium) c = getComputedStyle(document.documentElement).getPropertyValue('--oscuro').trim() || c;
     m.setAttribute('content', c || '#F3F4F6');
   }
   function limpiarPantalla() {

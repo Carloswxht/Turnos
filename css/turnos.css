@@ -1114,3 +1114,213 @@ button.pend-f:active { background: var(--marca-s); }
 .hi-c { font-size: 14px; color: var(--marca-o, #4B5563); margin-top: 3px; font-weight: 600; }
 .hi-dia { margin: 18px 4px 8px; }
 #historial-mas { margin-top: 16px; }
+
+/* =====================================================================================================
+   v0.26 · Diseño premium (Carlos, 20 dic: «pasa toda la app al diseño premium»; maqueta aprobada el 20 dic).
+   Arriba, zona oscura del color de la empresa (--oscuro, de js/marca.js) con «TURNOS» en mayúsculas pequeñas y el
+   título grande y fino; debajo, una hoja clara con las esquinas redondeadas. Menos cajas y bordes, más aire; sin
+   degradados ni sombras marcadas. Solo con la clase «premium» en <html> (DISENO_PREMIUM en js/app.js).
+   El encargado y el conserje conservan su letra grande (21–22 px o más en lo que leen).
+   ===================================================================================================== */
+.premium { --oscuro: #133063; --hoja: #FAFAF9; --fina: #EDEEF0; --gris-p: #7A808A; --borde-p: color-mix(in srgb, var(--azul) 14%, #E3E6E9); --fondo: #FAFAF9; }
+.premium body { background: var(--hoja); }
+.premium .app { background: var(--hoja); }
+
+/* ---- cabecera: logo en un cuadro fino, «TURNOS» espaciado, la cuenta en un círculo ---- */
+.premium .cab { background: var(--oscuro); margin-bottom: 0; box-shadow: none; padding: calc(16px + env(safe-area-inset-top)) 20px 8px; min-height: 0; }
+.premium .cab .logo { width: 34px; height: 34px; border-radius: 9px; font-size: 15px; font-weight: 600; background: transparent !important; color: #fff !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28) !important; }
+.premium .cab .logo.con-logo { background: #fff !important; }
+.premium .cab .q b#empresa, .premium .cab.producto .q b#empresa { font-size: 13px; font-weight: 500; letter-spacing: 2.4px; text-transform: uppercase; color: rgba(255, 255, 255, .72); text-indent: 2.4px; }
+.premium .cab .q span { display: none !important; }
+.premium .yo { width: 34px; height: 34px; padding: 0; border-radius: 50%; background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); justify-content: center; }
+.premium .yo .ini { width: auto; height: auto; background: none; color: #fff; }
+.premium .yo .ini svg { width: 18px; height: 18px; stroke-width: 1.6; }
+.premium .yo > svg { display: none; }
+.premium .yo:active { background: rgba(255, 255, 255, .12); }
+.premium .hablar { width: 40px; height: 40px; }
+
+/* ---- zona oscura con el título y la hoja clara que sube sobre ella ---- */
+.premium .vista > .tit { background: var(--oscuro); color: #fff; padding: 22px 20px 50px; }
+.premium .vista > .tit small, .premium .tit-mes #mes-comunidad { display: block; font-size: 12.5px; font-weight: 500; letter-spacing: 2.6px; text-transform: uppercase; color: rgba(255, 255, 255, .62); line-height: 1.3; }
+.premium .vista > .tit small button { color: #fff; font-size: 12.5px; letter-spacing: 2.6px; }
+.premium .vista > .tit h1, .premium .tit-mes h1 { font-size: 40px; font-weight: 300; letter-spacing: -1.1px; line-height: 1.08; color: #fff; margin-top: 8px; }
+.premium .tit-mes h1 { font-size: 44px; letter-spacing: -1.2px; }
+.premium .vista > .tit .flechas button { color: #fff; background: rgba(255, 255, 255, .1); box-shadow: none; }
+.premium .vista > .tit ~ .cuerpo { position: relative; margin-top: -26px; border-radius: 26px 26px 0 0; background: var(--hoja); padding-top: 22px; }
+.premium .vista > .tit + .faltan, .premium .vista > .faltan { display: none; }
+/* La etiqueta «Borrador» junto al mes, sobre el oscuro. */
+.premium .tit-mes .mes-pill { background: rgba(255, 255, 255, .14); color: #FFE0A8; box-shadow: none; vertical-align: middle; }
+.premium .tit-mes .mes-pill i { background: #FFC560; }
+
+/* Línea de datos del mes: «58 turnos   7 sin cubrir · San Nicolás 2». */
+.premium .tit.con-datos { flex-wrap: wrap; }
+.premium .p-datos { flex-basis: 100%; margin-top: 20px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .14); display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 22px; row-gap: 6px; font-size: 14.5px; color: rgba(255, 255, 255, .82); }
+.premium .p-datos b { font-weight: 700; color: #fff; }
+.premium .p-datos .faltan { flex: 1; min-width: 0; margin: 0; }
+.premium .p-datos .faltan-boton { all: unset; cursor: pointer; display: inline-flex; align-items: baseline; gap: 6px; color: rgba(255, 255, 255, .82); font-size: 14.5px; max-width: 100%; }
+.premium .p-datos .faltan-boton .fb-t { white-space: normal; }
+.premium .p-datos .faltan-boton b { color: #FFB4B4; }
+.premium .p-datos .faltan-boton .fb-v { display: inline-flex; color: rgba(255, 255, 255, .6); transition: transform .15s; align-self: center; }
+.premium .p-datos .faltan-boton.abierto .fb-v { transform: rotate(180deg); }
+.premium .p-datos .faltan-lista { margin-top: 12px; background: rgba(255, 255, 255, .08); border-radius: 14px; padding: 4px 0; }
+.premium .p-datos .faltan-com { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; color: #fff; background: none; border: 0; text-align: left; }
+.premium .p-datos .faltan-com + .faltan-com { border-top: 1px solid rgba(255, 255, 255, .1); }
+.premium .p-datos .faltan-com b { flex: 1; font-weight: 500; }
+.premium .p-datos .faltan-com span { color: #FFB4B4; font-size: 14px; }
+.premium .p-datos .faltan-com.on b { font-weight: 700; }
+
+/* ---- hoja: tarjetas sin sombra, borde muy fino ---- */
+.premium .card { box-shadow: none; border: 1px solid var(--fina); border-radius: 20px; background: #fff; }
+.premium .btn { border-radius: 999px; font-weight: 600; box-shadow: none; }
+.premium .btn.sec { background: transparent; color: var(--marca); box-shadow: inset 0 0 0 1px var(--borde-p); }
+.premium .pill { font-weight: 600; }
+
+/* Pastillas finas «Turnos de siempre» y «Cuadrante». */
+.premium .mes-panel { background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; margin: 0 0 6px; }
+.premium .mes-panel .mp-botones { gap: 10px; flex-wrap: wrap; }
+.premium .mes-panel .mp-b, .premium .mes-panel .mp-b#turnos-siempre, .premium .mes-panel .mp-b#ver-tradicional { flex: none; min-height: 40px; padding: 8px 18px; border-radius: 999px; background: transparent; border: 1px solid var(--borde-p); color: var(--marca); font-size: 14px; font-weight: 500; }
+.premium .mes-panel .mp-b + .mp-b { border-left: 1px solid var(--borde-p); }
+.premium .mes-panel .mp-b .ico { display: none; }
+.premium .mes-panel .mp-b:active { background: var(--marca-s); }
+.premium .siempre-arriba, .premium .preparar-botones .btn { border-radius: 999px; }
+.premium .enviar-fino { border-radius: 999px; }
+
+/* ---- el mes y «Hoy»: lista sin tarjetas ---- */
+.premium .hoyl.mesl-bloque.sin-barra { background: transparent; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+.premium .mesl-bloque.sin-barra .hoyl-turnos { background: transparent; padding: 0 2px 8px; }
+.premium .mesl.limpia .banda-dia { margin: 0; }
+.premium .mesl.limpia .banda-dia .mesl-f, .premium .mesl.limpia .banda-dia.hoy .mesl-f { background: var(--hoja); border: 0; padding: 22px 0 6px; }
+.premium .mesl.limpia .banda-dia:first-of-type .mesl-f { padding-top: 10px; }
+.premium .mesl.limpia .banda-dia .mesl-f b { font-size: 12px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; color: var(--gris-p); }
+.premium .mesl.limpia .banda-dia.hoy .mesl-f b { color: var(--marca); }
+.premium .mesl.limpia .banda-dia .mesl-t { padding: 17px 30px 17px 0; border-top: 0; border-bottom: 1px solid var(--fina); }
+.premium .mesl.limpia .banda-dia .mesl-t .linea { display: flex; align-items: baseline; gap: 0; }
+.premium .mesl.limpia .banda-dia .mesl-t .hh { flex: none; width: 112px; font-size: 15px; font-weight: 400; color: var(--gris-p); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.premium .mesl.limpia .banda-dia .mesl-t .sep { display: none; }
+.premium .mesl.limpia .banda-dia .mesl-t strong { font-size: 19px; font-weight: 500; color: var(--tinta); letter-spacing: -.015em; }
+.premium .mesl.limpia .banda-dia .mesl-t.x strong { color: #C62828; }
+.premium .mesl.limpia .banda-dia .mesl-t.espera strong { color: var(--av); }
+.premium .mesl.limpia .banda-dia .mesl-t small { padding-left: 112px; color: var(--gris-p); }
+.premium .mesl.limpia .banda-dia .mesl-t .ed, .premium .mesl-t .ed { right: 0; width: 20px; height: 20px; background: none; color: #B3B8BF; }
+.premium .mesl.limpia .banda-dia .mesl-t .ed svg { stroke-width: 1.6; }
+.premium .mesl.limpia .banda-dia .mesl-t:active { background: color-mix(in srgb, var(--azul) 5%, transparent); }
+.premium .hoyl-n.mes-vacio { color: var(--gris-p); }
+
+/* «Hoy» del dueño y la pantalla del encargado: panel blanco fino y la barra de comunidades en pastillas. */
+.premium .hoyl { border: 1px solid var(--fina); box-shadow: none; border-radius: 20px; }
+.premium .hoyl-barra { background: #F3F4F3; border-left: 1px solid var(--fina); }
+.premium .hoyl-barra button { border-top-color: var(--hoja); }
+.premium .hoyl-t { border-top-color: var(--fina); }
+.premium .hoyl-t .hh { font-weight: 500; color: var(--gris-p); }
+.premium .hoyl-t strong { font-weight: 500; }
+.premium .hoyl-cab small { letter-spacing: 1.8px; }
+
+/* Encargado (70 años): la fecha y la comunidad en la zona oscura; la letra de los turnos sigue grande. */
+.premium .vista > .tit.enc-tit { padding-top: 18px; padding-bottom: 48px; }
+.premium .enc-tit .hoyl-cab { padding: 0; }
+.premium .enc-tit .enc-fecha b { color: #fff; font-size: 19px; font-weight: 600; }
+.premium .enc-tit .enc-fecha span { color: rgba(255, 255, 255, .72); font-size: 16px; }
+.premium .enc-tit h2 { color: #fff; font-size: 36px; font-weight: 300; letter-spacing: -.9px; line-height: 1.1; margin-top: 4px; }
+.premium .enc .hoyl-t .hh { font-size: 19.5px; color: #4B5260; }
+.premium .enc .hoyl-t strong { font-size: 23px; font-weight: 500; }
+.premium .enc .hoyl-barra { background: #F3F4F3; border-left: 1px solid var(--fina); }
+.premium .enc .hoyl-barra button { border: 1px solid var(--borde-p); box-shadow: none; border-radius: 14px; }
+.premium .enc .hoyl-barra button.on { background: var(--oscuro); border-color: var(--oscuro); }
+
+/* ---- barras de abajo: blancas, iconos de trazo fino, la elegida con una rayita ---- */
+.premium .tabs, .premium .tabs.barra-marca, .premium .tabs.solo-inicio, .premium .enc-dias { background: #fff; border-top: 1px solid var(--fina); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.premium .tabs button, .premium .tabs.barra-marca button, .premium .tabs.solo-inicio button { color: #8A9099; font-size: 12.5px; font-weight: 500; gap: 3px; position: relative; }
+.premium .tabs i, .premium .tabs.barra-marca i, .premium .tabs.solo-inicio i, .premium .enc-dias i { background: none !important; width: 44px; height: 28px; }
+.premium .tabs svg, .premium .tabs.barra-marca svg, .premium .tabs.solo-inicio svg, .premium .enc-dias svg { width: 24px; height: 24px; stroke-width: 1.6 !important; }
+.premium .tabs .on, .premium .tabs.barra-marca .on, .premium .tabs.solo-inicio .on, .premium .tabs .abierto, .premium .enc-dias .on, .premium .enc-dias .abierto { color: var(--oscuro); font-weight: 600; }
+.premium .tabs .on::after, .premium .tabs .abierto::after, .premium .enc-dias .on::after { content: ''; display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--oscuro); margin-top: 3px; }
+.premium .tabs.barra-marca.con-desplegable .on:not(.abierto) { color: #8A9099; font-weight: 500; }
+.premium .tabs.barra-marca.con-desplegable .on:not(.abierto)::after { display: none; }
+.premium .tabs.barra-marca:not(.solo-inicio) button[data-p="menu"] { border-right-color: var(--fina); }
+.premium .tabs button:active i { background: none !important; }
+.premium .enc-dias button { color: #8A9099; font-size: 14px; }
+.premium .enc-dias button span { font-size: 14px; }
+
+/* Paneles que suben desde la barra (Comunidad, Mes, Novedades) y hojas. */
+.premium .dp-caja, .premium .hoja, .premium .enc-cal-caja { background: var(--hoja); }
+.premium .dp-t b, .premium .hoja h3, .premium .enc-cal-t b { font-weight: 400; letter-spacing: -.02em; }
+.premium .hoja h3 { font-size: 27px; }
+.premium .dp-f { background: #fff; border: 1px solid var(--fina); }
+.premium .dp-f.on { background: #fff; border-color: var(--marca); }
+.premium .dp-ico { box-shadow: none; background: var(--marca-s); }
+.premium .dp-f.on .dp-ico { background: var(--oscuro); }
+
+/* ---- entrar: todo sobre el oscuro de la empresa ---- */
+.premium .entrar { background: var(--oscuro); color: #fff; }
+.premium .entrar .lg { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .28); background: transparent !important; color: #fff !important; border-radius: 22px; }
+.premium .entrar .lg.con-logo { background: #fff !important; }
+.premium .entrar h1 { color: #fff; font-size: 40px; font-weight: 300; letter-spacing: -1.1px; }
+.premium .entrar p.intro, .premium .entrar .pie-entrar { color: rgba(255, 255, 255, .62); }
+.premium .entrar .campo > span { color: rgba(255, 255, 255, .72); }
+.premium .entrar .campo input { background: #fff; border: 0; color: var(--tinta); }
+.premium .entrar .btn { background: #fff; color: var(--oscuro); }
+.premium .entrar .enlace { color: #fff; }
+.premium .entrar .enlace.gris { color: rgba(255, 255, 255, .62); }
+.premium .entrar .error { background: rgba(255, 180, 180, .14); color: #FFD0D0; }
+.premium .entrar .btn-google { border-radius: 999px; border: 0; }
+
+/* ---- conserje: su nombre grande y fino arriba; la tabla con bordes finos y la letra de siempre ---- */
+.premium .conserje .tit h1 { font-size: 38px; }
+.premium .conserje .cuerpo { padding-top: 22px; }
+/* v0.26 · ajustes: el aviso de «sin cubrir» dentro de la línea de datos (sin la caja roja de antes). */
+.premium .p-datos .faltan.faltan-arriba { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+.premium .p-datos .faltan-arriba .fa-arriba { all: unset; cursor: pointer; display: inline-flex; align-items: baseline; gap: 6px; color: rgba(255, 255, 255, .82); font-size: 14.5px; font-weight: 400; line-height: 1.4; }
+.premium .p-datos .faltan-arriba .faltan-lista { border: 0; margin-top: 12px; background: rgba(255, 255, 255, .08); border-radius: 14px; overflow: hidden; }
+.premium .p-datos .faltan-com { background: none; }
+.premium .p-datos .faltan-com b { color: #fff; font-size: 16px; font-weight: 500; }
+.premium .p-datos .faltan-com span { color: #FFB4B4; font-weight: 600; }
+.premium .p-datos .faltan-com .ico { color: rgba(255, 255, 255, .5); }
+.premium .p-datos .faltan-com.on { background: rgba(255, 255, 255, .08); }
+/* Encargado: los tres botones de abajo sin cajas, con su letra de siempre; el elegido oscuro con la rayita. */
+.premium .enc-dias i, .premium .enc-dias .on i, .premium .enc-dias .abierto i, .premium .enc-dias button:active i { background: none !important; border: 0; box-shadow: none; color: inherit; width: 56px; height: 32px; }
+.premium .enc-dias svg { width: 28px; height: 28px; }
+.premium .enc-dias button, .premium .enc-dias button span { font-size: 16px; font-weight: 500; color: #6B7280; }
+.premium .enc-dias .on, .premium .enc-dias .on span, .premium .enc-dias .abierto, .premium .enc-dias .abierto span { color: var(--oscuro); font-weight: 650; }
+.premium .enc-dias .on::after { width: 22px; }
+/* v0.26 · Inicio: «Pendiente» como una lista sobre la hoja y los cuadros con borde fino y el icono de trazo. */
+.premium .pend { background: transparent; border: 0; padding: 0; margin-bottom: 18px; overflow: visible; }
+.premium .pend-tit { font-size: 12px; font-weight: 600; letter-spacing: 1.8px; color: var(--gris-p); padding: 2px 2px 6px; }
+.premium .pend-f { padding: 14px 2px; border-top: 0; border-bottom: 1px solid var(--fina); }
+.premium .pend-ico, .premium .pend-f.mal .pend-ico, .premium .pend-f.av .pend-ico, .premium .pend-f.ok .pend-ico { width: 30px; height: 30px; background: none; border-radius: 0; }
+.premium .pend-ico svg { stroke-width: 1.6; }
+.premium .pend-txt b { font-weight: 600; }
+.premium .menu-cuadros .mc { background: #fff; border: 1px solid var(--fina); box-shadow: none; border-radius: 20px; }
+.premium .menu-cuadros .mc.rojo { border-color: var(--fina); }
+.premium .menu-cuadros .mc-ico { width: 30px; height: 30px; background: none; border-radius: 0; color: var(--marca); }
+.premium .menu-cuadros .mc-ico svg { stroke-width: 1.6; }
+.premium .menu-cuadros .mc-txt b { font-weight: 600; }
+/* Listas de las demás pantallas (Personas, Comunidades, Ajustes, Novedades): sin sombra, líneas muy finas. */
+.premium .lst .f { border-top-color: var(--fina); }
+.premium .ava { background: var(--marca-s); color: var(--marca); font-weight: 600; }
+.premium .seg { background: #F0F1F1; }
+/* «¿Quién hace este turno?»: el turno arriba sin caja y las personas en filas con una línea fina. */
+.premium .tc-caja { border: 0; background: none; border-radius: 0; }
+.premium .tc-hora { background: none; padding: 2px 0 0; display: block; }
+.premium .tc-hora b { display: block; font-size: 12px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; color: var(--marca); }
+.premium .tc-hora span { display: block; font-size: 15px; font-weight: 400; color: var(--gris-p); margin-top: 6px; }
+.premium .tc-quien { padding: 4px 0 2px; }
+.premium .tc-quien b { font-size: 26px; font-weight: 400; letter-spacing: -.02em; }
+.premium .tc-estado { background: none; border: 0; padding: 0; font-weight: 600; }
+.premium .cm-hoja .etq, .premium .hoja .etq { font-size: 12px; font-weight: 600; letter-spacing: 1.8px; color: var(--gris-p); }
+.premium .cm-hoja .etq.tc-por { color: var(--gris-p); font-size: 12px; }
+.premium .cm-hoja .op { box-shadow: none; border-radius: 0; border-bottom: 1px solid var(--fina); padding: 15px 4px; background: transparent; margin: 0; }
+.premium .cm-hoja .op b { font-size: 19px; font-weight: 500; }
+.premium .cm-hoja .op i { border-width: 1.5px; }
+.premium .cm-hoja .op.on { background: var(--marca-s); border-radius: 14px; border-bottom-color: transparent; box-shadow: none; }
+.premium .cm-hoja .op.on i { border: 7px solid var(--oscuro); }
+.premium .tc-pie { background: var(--hoja); }
+/* v0.26 · Conserje: la tabla con bordes muy finos y los días en mayúsculas espaciadas; la letra de las horas sigue grande. */
+.premium .ctab, .premium .ctab-prox { border: 1px solid var(--fina); border-radius: 20px; }
+.premium .ctab-b { background: #F4F5F5; color: var(--gris-p); font-size: 14px; font-weight: 500; letter-spacing: 1.2px; text-transform: uppercase; padding: 11px 18px; }
+.premium .ctab-b b { color: var(--marca); font-size: 14px; font-weight: 700; letter-spacing: 1.4px; }
+.premium .ctab > .ctab-b:not(:first-child), .premium .ctab-t.una, .premium .ctab-f + .ctab-f { border-top-color: var(--fina); }
+.premium .ctab-u .hh { font-weight: 600; font-size: 26px; }
+.premium .ctab-u .c { font-weight: 500; }
+.premium .ctab-u .est { font-weight: 600; }
+.premium .ctab-u .dir .ir-txt { background: none; border: 1px solid var(--borde-p); font-weight: 600; }
+.premium .cons-ver { background: transparent; }

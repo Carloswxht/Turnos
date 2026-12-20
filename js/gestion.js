@@ -599,9 +599,12 @@
     if (FALTAN_ARRIBA && FALTAN_DESPLEGABLE && panelJunto() && BORRADOR && TRES_PESTANAS && MES_LATERAL && !MES_TARJETA_ENVIADO &&
         (ENVIO_POR_COMUNIDAD ? filasMes(mesSel).length > 0 : (datos.meses || []).some(function (m) { return m.mes === mesSel; }))) {
       var cuF = CU.construir(datos, mesSel, fin), sinF = cuF.turnos.filter(function (t) { return t.id && !t.trabajador; }).length;
-      if (sinF) vista.appendChild(avisoFaltan(sinF, cuF, 'fa-arriba', 'estado-mes'));
+      if (sinF && !esPremium()) vista.appendChild(avisoFaltan(sinF, cuF, 'fa-arriba', 'estado-mes'));
     }
-    vista.appendChild(h('div', { clase: 'tit tit-fila' + (ENVIO_POR_COMUNIDAD && mesAbajo() ? ' tit-mes' : '') },
+    // v0.26 (diseño premium): debajo del mes, una sola línea de datos: «58 turnos   7 sin cubrir · San Nicolás 2»
+    // (los turnos, de la comunidad elegida; los sin cubrir, de todas). La línea de «sin cubrir» se despliega como antes.
+    var datosMes = esPremium() && mesAbajo() ? lineaDatosMes(fin) : null;
+    vista.appendChild(h('div', { clase: 'tit tit-fila' + (ENVIO_POR_COMUNIDAD && mesAbajo() ? ' tit-mes' : '') + (datosMes ? ' con-datos' : '') },
       h('div', {}, mesAbajo() ? h('small', { id: 'mes-comunidad', texto: (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })() })
         : (!TRES_PESTANAS || MES_TITULO_LARGO) ? h('small', { texto: TRES_PESTANAS ? 'Turnos de' : 'Cuadrante' }) : null, h('h1', { texto: nombreMes(mesSel) })),
       mesAbajo() ? null : h('div', { clase: 'flechas' },
@@ -612,6 +615,7 @@
           if (pn) pn.scrollTo({ top: d.offsetTop - 8, behavior: 'smooth' }); else d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }) : null,
         h('button', { type: 'button', 'aria-label': 'Mes anterior', onclick: function () { mesSel = otroMes(mesSel, -1); pintar(); } }, ic('izq', 20)),
         h('button', { type: 'button', 'aria-label': 'Mes siguiente', onclick: function () { mesSel = otroMes(mesSel, 1); pintar(); } }, ic('der', 20)))));
+    if (datosMes) vista.lastChild.appendChild(datosMes);
     var c = cuerpo();
     if (sinDatos(c)) return;
     var coms = activas();
@@ -787,13 +791,13 @@
           var esp = p ? '' : textoEsperando(t);
           dia.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'hoyl-t mesl-t cm-p' + (p ? '' : ' x') + (esp ? ' espera' : ''),
             onclick: editar ? function () { elegirPersonaTurno(t, com); } : null },
-            limpia ? h('span', { clase: 'linea' }, h('span', { clase: 'hh', texto: horasT(t).replace(' – ', ' a ') }), h('i', { clase: 'sep', 'aria-hidden': 'true' }),
+            limpia ? h('span', { clase: 'linea' }, h('span', { clase: 'hh', texto: esPremium() ? horasT(t) : horasT(t).replace(' – ', ' a ') }), h('i', { clase: 'sep', 'aria-hidden': 'true' }),
                 h('strong', { texto: p ? p.nombre : esp || 'Sin cubrir' })) : null,
             limpia && t.nombre ? h('small', { texto: t.nombre }) : null,
             limpia ? null : h('span', { clase: 'hh', texto: horasT(t).replace(' – ', ' a ') + (t.nombre ? ' · ' + t.nombre : '') }),
             limpia ? null : h('strong', { texto: p ? p.nombre : esp || 'Sin cubrir' }),
             antes ? h('small', { texto: 'Le tocaba a ' + antes.nombre + motivoFalta(t) }) : null,
-            editar ? h('i', { clase: 'ed', 'aria-hidden': 'true' }, ic('pincel', 15)) : null));
+            editar ? h('i', { clase: 'ed', 'aria-hidden': 'true' }, ic(esPremium() ? 'der' : 'pincel', 15)) : null));
         });
         panel.appendChild(dia);
       })(k);
@@ -879,6 +883,18 @@
     if (!FALTAN_ARRIBA || !con.length) return base + '.';
     return base + ' en ' + (con.length === 1 ? con[0].nombre : con.length + ' comunidades');
   }
+  function esPremium() { return document.documentElement.classList.contains('premium'); }
+  function lineaDatosMes(fin) {
+    var cu = CU.construir(datos, mesSel, fin), cs = activas(), com = porId(cs, comSel) || cs[0];
+    if (!com) return null;
+    var n = cu.turnos.filter(function (t) { return t.id && t.comunidad === 'c' + com.id; }).length;
+    var sin = cu.turnos.filter(function (t) { return t.id && !t.trabajador; }).length;
+    if (!n && !sin) return null;
+    var enviado = ENVIO_POR_COMUNIDAD ? filasMes(mesSel).length > 0 : (datos.meses || []).some(function (m) { return m.mes === mesSel; });
+    return h('div', { clase: 'p-datos', id: 'mes-datos' },
+      n ? h('span', { clase: 'pd-n' }, h('b', { texto: String(n) }), n === 1 ? ' turno' : ' turnos') : null,
+      sin && enviado ? avisoFaltan(sin, cu, 'fa-arriba pd-sin', 'estado-mes') : null);
+  }
   function avisoFaltan(sin, cu, clase, id) {
     var coms = activas(), cuenta = {};
     cu.turnos.forEach(function (t) { if (t.id && !t.trabajador) cuenta[t.comunidad] = (cuenta[t.comunidad] || 0) + 1; });
@@ -892,8 +908,10 @@
       }));
     var boton = h('button', { type: 'button', clase: clase + ' faltan-boton' + (faltanAbierto ? ' abierto' : ''), id: id, 'aria-expanded': String(faltanAbierto), onclick: function () {
       faltanAbierto = !faltanAbierto; lista.hidden = !faltanAbierto; boton.classList.toggle('abierto', faltanAbierto); boton.setAttribute('aria-expanded', String(faltanAbierto));
-    } }, ic('alerta', 18), h('span', { clase: 'fb-t', texto: textoFaltan(sin, con) }), h('i', { clase: 'fb-v', 'aria-hidden': 'true' }, ic('abajo', 16)));
-    return h('div', { clase: 'faltan' + (clase === 'fa-arriba' ? ' faltan-arriba' : '') }, boton, lista);
+    } }, esPremium() ? null : ic('alerta', 18), esPremium()
+        ? h('span', { clase: 'fb-t', 'aria-label': textoFaltan(sin, con) }, h('b', { texto: String(sin) }), ' sin cubrir' + (con.length ? ' · ' + listaNombres(con.map(function (c) { return c.nombre; })) : ''))
+        : h('span', { clase: 'fb-t', texto: textoFaltan(sin, con) }), h('i', { clase: 'fb-v', 'aria-hidden': 'true' }, ic('abajo', 16)));
+    return h('div', { clase: 'faltan' + (/^fa-arriba/.test(clase) ? ' faltan-arriba' : '') }, boton, lista);
   }
   function panelJunto() { return PANEL_MES_JUNTO && MES_LATERAL && TRES_PESTANAS && tarjetaLimpia() && SIEMPRE_ARRIBA; }
   function estadoMes(c) {

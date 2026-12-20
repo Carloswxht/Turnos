@@ -13,6 +13,10 @@
   }
   // Contraste con el blanco (1 a 21). Con menos de 4,5 el texto blanco no se lee bien.
   function contrasteBlanco(hex) { return 1.05 / (luz(hex) + 0.05); }
+  function oscurecer(hex, f) {
+    var n = parseInt(hex.slice(1), 16), r = Math.round((n >> 16 & 255) * f), g = Math.round((n >> 8 & 255) * f), b = Math.round((n & 255) * f);
+    return '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
+  }
   function valido(hex) { return /^#[0-9a-fA-F]{6}$/.test(hex || ''); }
 
   function inicial(nombre) {
@@ -27,6 +31,8 @@
     var legible = contrasteBlanco(color) >= 4.5;
     var raizCss = document.documentElement.style;
     raizCss.setProperty('--azul', legible ? color : AZUL);
+    // v0.26 (diseño premium): el oscuro de la zona de arriba, el color de la empresa oscurecido (sin degradados).
+    raizCss.setProperty('--oscuro', oscurecer(legible ? color : AZUL, 0.6));
     if (partes.avatar) {
       var a = partes.avatar;
       a.innerHTML = '';
