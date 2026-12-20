@@ -283,7 +283,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (!/Turno a cambiar/i.test(res.cabeceraTurno) || !/Cambiar por/i.test(res.cabeceraTurno) || !/Está de vacaciones/.test(res.cabeceraTurno)) errores.push('cabecera: ' + res.cabeceraTurno);
   // v0.20.9: grupos «Suelen trabajar aquí» / «Otros libres», del más descansado al menos, con la línea del descanso.
   res.descanso = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
-  res.descansoOk = res.descanso.some((x) => /^Suelen trabajar aquí$|^Libres a esa hora$/i.test(x)) && res.descanso.filter((x) => /Descansa .* h antes|Libre antes|Sin descanso antes/.test(x)).length > 0;
+  res.descansoOk = res.descanso.some((x) => /^Suelen trabajar aquí$|^Libres a esa hora$/i.test(x)) && res.descanso.filter((x) => /Antes: (libre|\d+ h( \d+)?) – Después: (libre|\d+ h( \d+)?)/.test(x)).length > 0;
   if (!res.descansoOk) errores.push('descanso: ' + res.descanso.join(' | '));
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m19-libres.png' });
   await d.click('#ver-ocupados'); await d.waitForTimeout(150);
