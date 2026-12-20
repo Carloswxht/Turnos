@@ -866,7 +866,15 @@
   // comunidades faltan («Faltan 5 turnos por cubrir en 2 comunidades»). Debajo, el panel solo con «Turnos de siempre» y
   // «Cuadrante». En false, el aviso dentro del panel, como la v0.20.11.
   var FALTAN_ARRIBA = true;
+  // v0.24.3 (Carlos: «el aviso… sin la palabra primera… sin cubrir 7… en el refugio, en panorama 3, así»): «Sin cubrir:
+  // 7 turnos en El Refugio y Panorama III», con el nombre de cada comunidad. En false, «Faltan 7 turnos por cubrir en 2 comunidades».
+  var SIN_CUBRIR_PRIMERO = true;
+  function listaNombres(ns) { return ns.length < 2 ? ns.join('') : ns.slice(0, -1).join(', ') + ' y ' + ns[ns.length - 1]; }
   function textoFaltan(sin, con) {
+    if (SIN_CUBRIR_PRIMERO) {
+      var tx = 'Sin cubrir: ' + sin + (sin === 1 ? ' turno' : ' turnos');
+      return con.length ? tx + ' en ' + listaNombres(con.map(function (c) { return c.nombre; })) : tx;
+    }
     var base = sin === 1 ? 'Falta 1 turno por cubrir' : 'Faltan ' + sin + ' turnos por cubrir';
     if (!FALTAN_ARRIBA || !con.length) return base + '.';
     return base + ' en ' + (con.length === 1 ? con[0].nombre : con.length + ' comunidades');
