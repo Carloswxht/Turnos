@@ -1045,8 +1045,15 @@
     return res;
   }
   function horasTexto(m) { var hh = Math.floor(m / 60), mm = m % 60; return hh + ' h' + (mm ? ' ' + (mm < 10 ? '0' : '') + mm : ''); }
+  // v0.24.1 (Carlos: «antes libre, guion, después libre… si no, antes 8 horas, después 16 horas»): «Antes: libre – Después:
+  // 16 h». Libre = 24 h o más sin turno. En false, la frase de la v0.20.9 («Libre antes y después del turno»).
+  var DESCANSO_CORTO = true;
   function lineaDescanso(d) {
     d = d || {};
+    if (DESCANSO_CORTO) {
+      var lado = function (m) { return m == null ? 'libre' : horasTexto(m); };
+      return 'Antes: ' + lado(d.antes) + ' – Después: ' + lado(d.despues);
+    }
     if (d.antes == null && d.despues == null) return 'Libre antes y después del turno';
     var antes = d.antes == null ? 'Libre antes' : d.antes === 0 ? 'Sin descanso antes' : 'Descansa ' + horasTexto(d.antes) + ' antes';
     var despues = d.despues == null ? 'libre después' : d.despues === 0 ? 'sin descanso después' : horasTexto(d.despues) + ' después';
