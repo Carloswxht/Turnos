@@ -256,6 +256,7 @@
 
   function ir(p) {
     pestana = p; cerrarPerfil(); cerrarDesplegable();
+    if (typeof quitarSiguiente === 'function' && !irADia) quitarSiguiente();
     if (p === 'menu') seccion = null;
     if (BARRA_SECCION && INICIO_ABAJO && !PESTANAS_ABAJO) pintarTabs();
     Array.prototype.forEach.call($('tabs').children, function (b) { b.classList.toggle('on', tabOn(b.dataset.p)); });
@@ -779,7 +780,8 @@
         panel.appendChild(dia);
       })(k);
       Array.prototype.forEach.call(barra.children, function (b) { var on = b.dataset.id === String(comSel); b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-      if (irAHueco) { irAHueco = false; var xs = Array.prototype.map.call(panel.querySelectorAll('.cm-p.x'), function (x) { return x.closest('.mesl-dia'); }).filter(Boolean); var dx = xs.filter(function (d) { return d.id >= 'dia-' + hoy; })[0] || xs[0]; if (dx) setTimeout(function () { panel.scrollTop = dx.offsetTop - (limpia ? 0 : 8); }, 0); }
+      if (irADia) { var dd = $('dia-' + irADia); irADia = null; if (dd) setTimeout(function () { panel.scrollTop = dd.offsetTop - (limpia ? 0 : 8); }, 0); }
+      else if (irAHueco) { irAHueco = false; var xs = Array.prototype.map.call(panel.querySelectorAll('.cm-p.x'), function (x) { return x.closest('.mesl-dia'); }).filter(Boolean); var dx = xs.filter(function (d) { return d.id >= 'dia-' + hoy; })[0] || xs[0]; if (dx) setTimeout(function () { panel.scrollTop = dx.offsetTop - (limpia ? 0 : 8); }, 0); }
       else if (irAHoy) { irAHoy = false; var dh = $('dia-' + hoy); if (dh) panel.scrollTop = dh.offsetTop - (limpia ? 0 : 8); }
       // Sin el botón «Hoy», el mes de hoy abre ya en el día de hoy.
       else if (!MES_BOTON_HOY && mesSel === hoy.slice(0, 8) + '01') setTimeout(function () { var d = $('dia-' + hoy); if (d && d.closest('.mesl') === panel) panel.scrollTop = d.offsetTop - (limpia ? 0 : 8); }, 0);
@@ -1058,6 +1060,114 @@
     return 'Hecho' + cuantos + '. ' + nombreTra(elegido).split(' ')[0] + ' ya lo ve en su app.';
   }
 
+  // v0.21 (Carlos, 20 dic: «haz esos 3 los primeros»): tres ayudas para quien pone los turnos.
+  //  · INICIO_PENDIENTE: arriba de Inicio, «Pendiente» dice qué hay que hacer (huecos, mes sin preparar o sin enviar);
+  //    cada fila lleva directo a lo que toca. Si no hay nada, «Todo al día».
+  //  · SIGUIENTE_HUECO: al guardar un turno, si quedan huecos, un aviso con «Siguiente hueco» abre el próximo.
+  //  · BOTON_FIJO: en «¿Quién hace este turno?», el botón de guardar va fijo abajo y dice «Poner a Ana en este turno»;
+  //    «Quitar este turno» queda al final, más discreto.  En false, cada uno como en la v0.20.13.
+  var INICIO_PENDIENTE = true, SIGUIENTE_HUECO = true, BOTON_FIJO = true, irADia = null;
+  function huecosEntre(desde, hasta) {
+    if (!datos || !datos.dia || !datos.desde) return [];
+    if (desde < datos.desde) desde = datos.desde;
+    if (hasta > datos.hasta) hasta = datos.hasta;
+    if (hasta < desde) return [];
+    var cu; try { cu = CU.construir(datos, desde, hasta); } catch (e) { return []; }
+    var act = {}; activas().forEach(function (c) { act['c' + c.id] = true; });
+    var r = cu.turnos.filter(function (t) { return t.id && !t.trabajador && act[t.comunidad]; });
+    var pos = {}; r.forEach(function (t, i) { pos[t.id] = i; });
+    return r.sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : pos[a.id] - pos[b.id]; });
+  }
+  function cuandoCorto(k) {
+    var hoy = U.hoy();
+    if (k === hoy) return 'Hoy';
+    if (k === CU.sumar(hoy, 1)) return 'Mañana';
+    return U.mayus(U.diaNombre(k)) + ' ' + U.deClave(k).getDate();
+  }
+  function textoHueco(t) { return cuandoCorto(t.fecha) + ' · ' + nombreCom(t.comunidad.slice(1)) + ' · ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta); }
+  function abrirHueco(t) {
+    var com = porId(activas(), t.comunidad.slice(1)); if (!com) return;
+    quitarSiguiente();
+    comSel = com.id; mesSel = t.fecha.slice(0, 8) + '01'; seccion = 'turnos'; irADia = t.fecha;
+    if (pestana === 'cuadrante') pintar(); else ir('cuadrante');
+    if (puede('editar_cuadrante')) elegirPersonaTurno(t, com);
+  }
+  function abrirMes(m, comId) {
+    quitarSiguiente();
+    mesSel = m; seccion = 'turnos'; if (comId) comSel = comId;
+    ir('cuadrante');
+  }
+  // Qué queda por hacer, de hoy a fin del mes que viene.
+  function pendientes() {
+    var hoy = U.hoy(), mes1 = hoy.slice(0, 8) + '01', mes2 = otroMes(mes1, 1), fin1 = finMes(mes1), fin2 = finMes(mes2);
+    var enviado = function (m) { return (datos.meses || []).some(function (x) { return x.mes === m; }); };
+    var preparadas = function (m, f) {
+      var con = {}; (datos.dia || []).forEach(function (d) { if (d.fecha >= m && d.fecha <= f) con[d.comunidad_id] = true; });
+      return con;
+    };
+    var conPuestos = activas().filter(function (c) { return puestosDe(c.id).length; });
+    var filas = [];
+    // Este mes
+    var h1 = huecosEntre(hoy, fin1), prep1 = preparadas(mes1, fin1), hay1 = Object.keys(prep1).length > 0;
+    if (h1.length) filas.push({ id: 'pend-huecos', tono: 'mal', ico: 'alerta', t: (h1.length === 1 ? 'Falta 1 turno por cubrir' : 'Faltan ' + h1.length + ' turnos por cubrir') + ' en ' + nombreMes(mes1).toLowerCase(),
+      s: 'El más cercano: ' + textoHueco(h1[0]), ir: function () { abrirHueco(h1[0]); } });
+    if (BORRADOR && hay1 && !enviado(mes1)) filas.push({ id: 'pend-enviar-1', tono: 'av', ico: 'cal', t: nombreMes(mes1) + ' sin enviar', s: 'Los conserjes aún no lo ven', ir: function () { abrirMes(mes1); } });
+    // El mes que viene
+    var faltanDias = Math.round((U.deClave(mes2) - U.deClave(hoy)) / 864e5);
+    var prep2 = preparadas(mes2, fin2), sinPrep = conPuestos.filter(function (c) { return !prep2[c.id]; });
+    var mesN = nombreMes(mes2);
+    if (sinPrep.length && faltanDias <= 15) filas.push({ id: 'pend-preparar', tono: 'av', ico: 'cal',
+      t: mesN + ' sin preparar' + (sinPrep.length < conPuestos.length ? ' en ' + (sinPrep.length === 1 ? sinPrep[0].nombre : sinPrep.length + ' comunidades') : ''),
+      s: faltanDias === 1 ? 'Empieza mañana' : 'Empieza en ' + faltanDias + ' días', ir: function () { abrirMes(mes2, sinPrep[0].id); } });
+    if (Object.keys(prep2).length) {
+      var h2 = huecosEntre(mes2, fin2), env2 = enviado(mes2);
+      var fh = h2.length ? (h2.length === 1 ? 'falta 1 turno por cubrir' : 'faltan ' + h2.length + ' turnos por cubrir') : '';
+      if (BORRADOR && !env2) filas.push({ id: 'pend-enviar-2', tono: 'av', ico: 'cal', t: mesN + ' en borrador',
+        s: (fh ? U.mayus(fh) + ' · ' : '') + 'Los conserjes aún no lo ven', ir: function () { if (h2.length) abrirHueco(h2[0]); else abrirMes(mes2); } });
+      else if (h2.length) filas.push({ id: 'pend-huecos-2', tono: 'mal', ico: 'alerta', t: U.mayus(fh) + ' en ' + mesN.toLowerCase(),
+        s: 'El primero: ' + textoHueco(h2[0]), ir: function () { abrirHueco(h2[0]); } });
+    }
+    return filas;
+  }
+  function tarjetaPendiente() {
+    var filas = pendientes();
+    var caja = h('div', { clase: 'card pend', id: 'pendiente' }, h('p', { clase: 'pend-tit', texto: 'Pendiente' }));
+    if (!filas.length) {
+      caja.appendChild(h('div', { clase: 'pend-f ok', id: 'pend-al-dia' }, h('span', { clase: 'pend-ico' }, ic('check', 20)),
+        h('span', { clase: 'pend-txt' }, h('b', { texto: 'Todo al día' }), h('small', { texto: 'No hay turnos por cubrir ni meses por preparar.' }))));
+      return caja;
+    }
+    filas.forEach(function (f) {
+      caja.appendChild(h('button', { type: 'button', clase: 'pend-f ' + f.tono, id: f.id, onclick: f.ir },
+        h('span', { clase: 'pend-ico' }, ic(f.ico, 20)),
+        h('span', { clase: 'pend-txt' }, h('b', { texto: f.t }), f.s ? h('small', { texto: f.s }) : null),
+        h('i', { clase: 'pend-v', 'aria-hidden': 'true' }, ic('der', 18))));
+    });
+    return caja;
+  }
+  // Después de guardar: «Siguiente hueco» (primero el siguiente de la misma comunidad; si no, el más cercano).
+  function quitarSiguiente() { var v = document.getElementById('siguiente'); if (v) v.remove(); clearTimeout(quitarSiguiente.t); }
+  function ofrecerSiguiente(texto, t) {
+    quitarSiguiente();
+    var hoy = U.hoy(), m = t.fecha.slice(0, 8) + '01', fin = finMes(m);
+    var hs = huecosEntre(hoy > m ? hoy : m, fin);
+    if (!hs.length) { U.avisar(texto + ' Ya no quedan turnos por cubrir en ' + nombreMes(m).toLowerCase().replace(/ \d{4}$/, '') + '.'); return; }
+    // El que se acaba de dejar sin cubrir no se propone otra vez.
+    var otros = hs.filter(function (x) { return String(x.id) !== String(t.id); });
+    if (!otros.length) return;
+    var mismo = otros.filter(function (x) { return x.comunidad === t.comunidad && x.fecha >= t.fecha; })[0];
+    var sig = mismo || otros[0];
+    var av = $('aviso'); if (av) av.hidden = true;
+    var caja = h('div', { clase: 'siguiente', id: 'siguiente', role: 'status' },
+      h('p', { clase: 'sg-t', texto: texto }),
+      h('div', { clase: 'sg-f' },
+        h('span', { clase: 'sg-n', texto: hs.length === 1 ? 'Queda 1 por cubrir' : 'Quedan ' + hs.length + ' por cubrir' }),
+        h('button', { type: 'button', clase: 'sg-b', id: 'siguiente-hueco', onclick: function () { abrirHueco(sig); } }, 'Siguiente hueco', ic('der', 17))),
+      h('button', { type: 'button', clase: 'sg-x', 'aria-label': 'Cerrar', onclick: quitarSiguiente }, ic('x', 18)));
+    document.body.appendChild(caja);
+    quitarSiguiente.t = setTimeout(quitarSiguiente, 12000);
+  }
+
   var TURNO_CABECERA = true;
   // v0.20.13 (Carlos: «en la tarjetica de cada conserje que va a hacer el turno, colocar llamarlo o mensaje a
   // WhatsApp… hay que avisarle antes de hacer el cambio»): al elegir a alguien en «¿Quién hace este turno?», debajo de
@@ -1114,6 +1224,7 @@
   var ESTA_DE = { 'Vacaciones': 'Está de vacaciones', 'Baja': 'Está de baja', 'Permiso': 'Está de permiso',
     'Asuntos propios': 'Tiene asuntos propios', 'Formación': 'Está en formación', 'Otra ausencia': 'Está ausente' };
   function elegirPersonaTurno(t, com) {
+    quitarSiguiente();
     if (AVISAR_CONSERJE) cargarTelefonos();
     var cid = String(com.id).replace(/^c/, '');
     var deAqui = {};
@@ -1127,7 +1238,7 @@
     function opcion(id, texto, sub) {
       var b = h('button', { type: 'button', clase: 'op' + (String(id) === elegido ? ' on' : ''), role: 'radio', 'aria-checked': String(String(id) === elegido), 'data-id': String(id) },
         h('i'), h('span', {}, texto, sub ? h('small', { texto: sub }) : null));
-      b.addEventListener('click', function () { elegido = String(id); Array.prototype.forEach.call(hoja.querySelectorAll('.op[data-id]'), function (x) { x.classList.toggle('on', x.dataset.id === elegido); x.setAttribute('aria-checked', String(x.dataset.id === elegido)); }); if (AVISAR_CONSERJE) mostrarAvisar(b, id, t, com); });
+      b.addEventListener('click', function () { elegido = String(id); Array.prototype.forEach.call(hoja.querySelectorAll('.op[data-id]'), function (x) { x.classList.toggle('on', x.dataset.id === elegido); x.setAttribute('aria-checked', String(x.dataset.id === elegido)); }); if (AVISAR_CONSERJE) mostrarAvisar(b, id, t, com); rotular(); });
       return b;
     }
     var libres = SOLO_DISPONIBLES ? disponibilidad(t) : null;
@@ -1180,7 +1291,14 @@
         return d.fecha >= t.fecha && d.fecha <= (hasta.value || t.fecha);
       }).map(function (d) { return d.id; }).slice(0, 62);
     }
-    var guardar = h('button', { type: 'button', clase: 'btn', texto: 'Guardar', onclick: async function () {
+    // v0.21: el botón dice qué va a pasar y no se puede tocar hasta elegir a otra persona.
+    function rotular() {
+      if (!guardar || !BOTON_FIJO || !TURNO_CABECERA) return;
+      var igual = elegido === (actual == null ? '' : String(actual));
+      guardar.disabled = igual;
+      guardar.textContent = igual ? 'Elija quién hace este turno' : elegido ? 'Poner a ' + nombreTra(elegido).split(' ')[0] + ' en este turno' : 'Dejar este turno sin cubrir';
+    }
+    var guardar = h('button', { type: 'button', clase: 'btn', id: 'guardar-turno', texto: 'Guardar', onclick: async function () {
       err.hidden = true; guardar.disabled = true;
       try {
         var lst = ids();
@@ -1189,12 +1307,13 @@
           if (!lst.length) { guardar.disabled = false; return; }
         }
         await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: elegido ? Number(elegido) : null });
-        if (CONFIRMAR_CADA_DIA) await hecho(textoHecho(lst, elegido));
-        else await hecho(lst.length === 1 ? 'Turno guardado.' : lst.length + ' turnos guardados.');
+        var txtH = CONFIRMAR_CADA_DIA ? textoHecho(lst, elegido) : lst.length === 1 ? 'Turno guardado.' : lst.length + ' turnos guardados.';
+        await hecho(txtH);
+        if (SIGUIENTE_HUECO && puede('editar_cuadrante')) ofrecerSiguiente(txtH, t);
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
-      guardar.disabled = false;
+      guardar.disabled = false; rotular();
     } });
-    var quitar = h('button', { type: 'button', clase: 'btn peligro', texto: 'Quitar este turno (ese día no se hace)', onclick: async function () {
+    var quitar = h('button', { type: 'button', clase: 'btn peligro' + (BOTON_FIJO && TURNO_CABECERA ? ' tc-quitar' : ''), id: 'quitar-turno', texto: 'Quitar este turno (ese día no se hace)', onclick: async function () {
       if (!confirmar('¿Quitar el turno de ' + t.desde + ' a ' + t.hasta + ' del ' + U.fechaLarga(t.fecha) + '? Ese día no saldrá.')) return;
       try { await B.llamar('quitar_turnos_dia_turnos', { p_ids: [t.id] }); await hecho('Turno quitado.'); } catch (e) { alert(B.mensaje(e)); }
     } });
@@ -1216,7 +1335,9 @@
         h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab,
         h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
         err, lista, verMas, mas, nadie,
-        soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta, guardar, quitar);
+        soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta,
+        BOTON_FIJO ? h('div', { clase: 'tc-pie', id: 'tc-pie' }, guardar) : guardar, quitar);
+      rotular();
       U.abrirHoja(com.nombre, hoja);
       return;
     }
@@ -2238,7 +2359,7 @@
       var sin = 0;
       try {
         var cu = CU.construir(datos, hoy.slice(0, 8) + '01', finMes(hoy.slice(0, 8) + '01'));
-        sin = cu.turnos.filter(function (t) { return t.id && !t.trabajador; }).length;
+        sin = cu.turnos.filter(function (t) { return t.id && !t.trabajador && (!INICIO_PENDIENTE || t.fecha >= hoy); }).length;
       } catch (e) { sin = 0; }
       var act = (datos.trabajadores || []).filter(function (x) { return x.activo; });
       var fuera = {};
@@ -2258,6 +2379,7 @@
     if (!PERFIL_CORTO && puede('gestionar_equipo')) cuadros.push(cuadro('equipo', 'Equipo', 'users', 'Quién entra en la app'));
     if (!PERFIL_CORTO && yo.es_dueno) cuadros.push(cuadro('aspecto', 'Aspecto', 'pincel', 'Nombre, color y logo'));
     if (!PERFIL_CORTO && ctx.verComo) cuadros.push(cuadro('vercomo', 'Ver como…', 'ojo', 'La app de cada rol'));
+    if (INICIO_PENDIENTE && TRES_PESTANAS && veCuadrante() && datos && datos.comunidades && datos.comunidades.length) c.appendChild(tarjetaPendiente());
     var rejilla = h('div', { clase: 'menu-cuadros', id: 'menu-cuadros' }, cuadros);
     if (cuadros.length % 2) rejilla.lastChild.classList.add('ancho');
     if (!PERFIL_CORTO) rejilla.appendChild(cuadro('salir', 'Salir', 'salir', yo.email || '', false, true));

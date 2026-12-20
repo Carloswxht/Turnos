@@ -992,3 +992,34 @@ body.con-dias .cuerpo { padding-bottom: calc(116px + env(safe-area-inset-bottom)
 .avisar .av-nuevo .btn { margin: 0; }
 .op.on + .avisar { margin-top: -10px; }
 .op.on:has(+ .avisar) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+
+/* v0.21 · «Pendiente» en Inicio, «Siguiente hueco» al guardar y el botón fijo de «¿Quién hace este turno?» */
+.pend { padding: 6px 0; margin-bottom: 14px; overflow: hidden; }
+.pend-tit { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gris); padding: 10px 16px 4px; }
+.pend-f { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 16px; background: none; border: 0; border-top: 1px solid #E8EAED; text-align: left; font: inherit; color: inherit; }
+.pend-tit + .pend-f { border-top: 0; }
+button.pend-f:active { background: var(--marca-s); }
+.pend-ico { width: 40px; height: 40px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+.pend-f.mal .pend-ico { background: var(--mal-s); color: var(--mal); }
+.pend-f.av .pend-ico { background: var(--av-s); color: var(--av); }
+.pend-f.ok .pend-ico { background: var(--ok-s); color: var(--ok); }
+.pend-txt { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.pend-txt b { font-size: 17.5px; font-weight: 700; color: #111827; line-height: 1.25; }
+.pend-f.mal .pend-txt b { color: var(--mal); }
+.pend-txt small { font-size: 14.5px; color: #4B5563; line-height: 1.3; }
+.pend-v { color: #9CA3AF; display: flex; flex-shrink: 0; }
+
+.siguiente { position: fixed; left: 12px; right: 12px; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 35; max-width: 536px; margin: 0 auto;
+  background: #111827; color: #fff; border-radius: 18px; padding: 14px 44px 14px 16px; box-shadow: 0 12px 32px rgba(0, 0, 0, .28); animation: dp-velo .16s ease-out; }
+.sg-t { font-size: 15.5px; line-height: 1.35; color: #E5E7EB; }
+.sg-f { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.sg-n { font-size: 16px; font-weight: 700; color: #FCA5A5; }
+.sg-b { display: inline-flex; align-items: center; gap: 6px; background: #fff; color: #111827; border: 0; border-radius: 12px; padding: 11px 14px; font: inherit; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.sg-b:active { transform: scale(.97); }
+.sg-x { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: #9CA3AF; display: flex; align-items: center; justify-content: center; }
+
+.tc-pie { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom)); z-index: 2; margin: 18px -20px 0; padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+  background: #fff; border-top: 1px solid #E5E7EB; box-shadow: 0 -8px 18px rgba(17, 24, 39, .06); }
+.hoja .tc-pie .btn { margin-top: 0; }
+.tc-pie .btn:disabled { background: #E5E7EB; color: #6B7280; opacity: 1; }
+.hoja .btn.tc-quitar { margin-top: 26px; background: none; border: 0; color: var(--mal); font-size: 15px; font-weight: 600; text-decoration: underline; min-height: 0; padding: 10px 0; box-shadow: none; }
