@@ -1258,6 +1258,9 @@
   // mes, en «Pendiente» de Inicio, y al abrirlo, «Dijo que sí» / «Dijo que no». Se guarda en la base (esperas_turnos):
   // solo el dueño y Administración. En false, como la v0.23.
   var ESPERAR_RESPUESTA = true, APUNTAR_SOLO = true, PENDIENTE_CADA_ESPERA = true;
+  // v0.24.2 (Carlos: «muy escandalosa… algo más profesional que vaya con toda la aplicación»): la caja «Esperando respuesta»
+  // sin fondo amarillo, como las demás tarjetas blancas. En false, la caja ámbar de la v0.24.
+  var ESPERA_SOBRIA = true;
   function esperasDe(id) { return ((datos && datos.esperas) || []).filter(function (e) { return String(e.turno_id) === String(id); }); }
   function nombresEspera(es) {
     var n = es.map(function (e) { return nombreTra(e.trabajador_id).split(' ')[0]; });
@@ -1308,7 +1311,7 @@
     if (!ESPERAR_RESPUESTA || t.trabajador || !t.id || !puede('editar_cuadrante')) return null;
     var es = esperasDe(t.id); if (!es.length) return null;
     var err = h('p', { clase: 'error', hidden: true, role: 'alert' });
-    var caja = h('div', { clase: 'esp-caja', id: 'esperas' }, h('p', { clase: 'esp-tit' }, ic('chat', 17), 'Esperando respuesta'), err);
+    var caja = h('div', { clase: 'esp-caja' + (ESPERA_SOBRIA ? ' sobria' : ''), id: 'esperas' }, h('p', { clase: 'esp-tit' }, ic('chat', 17), 'Esperando respuesta'), err);
     es.forEach(function (e) {
       var id = String(e.trabajador_id), nom = nombreTra(id), pila = nom.split(' ')[0];
       var si = h('button', { type: 'button', clase: 'esp-si', 'data-id': id, texto: pila + ' dijo que sí', onclick: async function () {
@@ -1372,7 +1375,7 @@
         } catch (x) { er.textContent = B.mensaje(x); er.hidden = false; des.disabled = false; }
       } });
       var otra = h('button', { type: 'button', clase: 'av-deshacer', id: 'av-reintentar', texto: 'Volver a intentarlo', onclick: function () { apuntarAlSalir(); } });
-      var box = h('div', { clase: 'av-esperar av-esperando', id: 'av-esperando', role: 'status' },
+      var box = h('div', { clase: 'av-esperar av-esperando' + (ESPERA_SOBRIA ? ' sobria' : ''), id: 'av-esperando', role: 'status' },
         h('p', {}, ic('chat', 17), estado === 'error' ? 'No se pudo apuntar la espera' : 'Esperando respuesta de ' + pila),
         h('small', { texto: estado === 'error' ? 'Revise la conexión.' : 'El turno sigue sin cubrir hasta que conteste.' }),
         estado === 'error' ? otra : estado === 'ok' ? des : null, er);
