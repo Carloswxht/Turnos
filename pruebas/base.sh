@@ -81,6 +81,13 @@ for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql dato
 done
 psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_tel -f pruebas/telefonos.test.sql | tail -1
 
+# v0.22: cada comunidad se envía por separado (diciembre existe antes del cambio).
+dropdb --if-exists turnos_envio && createdb turnos_envio
+for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql datos/cambios/2026-12-13-turnos-plataforma.sql datos/cambios/2026-12-13-turnos-enlaces.sql datos/cambios/2026-12-13-turnos-roles.sql datos/cambios/2026-12-13-turnos-cuatro-roles.sql datos/cambios/2026-12-14-turnos-cuadrante-mes.sql; do
+  psql -q -X -v ON_ERROR_STOP=1 -d turnos_envio -f $f
+done
+psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_envio -f pruebas/envio-comunidad.test.sql | tail -1
+
 # La empresa de prueba pasa a ser Timón (como en Supabase), y repetirlo no cambia nada.
 dropdb --if-exists turnos_timon && createdb turnos_timon
 psql -q -X -v ON_ERROR_STOP=1 -d turnos_timon -f pruebas/base-simulada.sql

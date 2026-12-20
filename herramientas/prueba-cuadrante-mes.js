@@ -27,7 +27,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_cmes && createdb turnos_cmes');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -308,8 +308,12 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.setViewportSize({ width: 390, height: 844 });
   await d.click('.ct-cerrar'); res.tradicionalCerrado = !(await d.locator('.ct').count());
   // v0.11 · Borrador: diciembre se preparó después del cambio, así que los conserjes aún no lo ven.
-  await pestana(d, 'cuadrante'); await d.waitForSelector('#estado-mes');
-  res.estadoAntes = (await d.locator('#estado-mes').innerText()).replace(/\n+/g, ' | ');
+  // v0.22: «Borrador» junto al mes y el botón fino «Enviar a los conserjes de <comunidad>», sin tarjeta amarilla.
+  await pestana(d, 'cuadrante'); await d.waitForSelector('#mes-borrador');
+  res.estadoAntes = { titulo: (await d.locator('#vista .tit').innerText()).replace(/\n+/g, ' | '), boton: await d.locator('#enviar-mes').innerText(),
+    sinTarjeta: !(await d.locator('.estado-mes.borr').count()),
+    alto: await d.evaluate(() => Math.round(document.getElementById('enviar-mes').getBoundingClientRect().height)) };
+  if (!res.estadoAntes.sinTarjeta || !/Borrador/.test(res.estadoAntes.titulo) || !/^Enviar a los conserjes de /.test(res.estadoAntes.boton)) errores.push('estadoAntes: ' + JSON.stringify(res.estadoAntes));
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m17-borrador.png' });
   await pestana(d, 'cuadrante'); await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m29-inicio.png' });
   // v0.21: «Pendiente» en Inicio, y cada fila lleva a lo que toca.
@@ -391,7 +395,24 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.waitForSelector('#enviar-mes');
   await d.click('#enviar-mes'); await d.waitForTimeout(900);
   res.avisoEnviar = await d.locator('#aviso').innerText();
-  res.estadoDespues = (await d.locator('#estado-mes').innerText()).replace(/\n+/g, ' | ');
+  res.estadoDespues = { pill: await d.locator('#mes-borrador').count(), boton: await d.locator('#enviar-mes').count() };
+  // v0.22: solo se envía la comunidad elegida; las demás siguen en borrador. Luego se envían también, para lo que sigue.
+  const comPrimera = await d.locator('#mes-comunidad').innerText();
+  res.otrasComunidades = [];
+  const nComs = await (async () => { await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(250); const n = await d.locator('#elegir-lista .f:not([data-acc])').count(); await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(200); return n; })();
+  for (let i = 0; i < nComs; i++) {
+    await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(250);
+    await d.locator('#elegir-lista .f:not([data-acc])').nth(i).click(); await d.waitForTimeout(600);
+    const nom = await d.locator('#mes-comunidad').innerText();
+    if (nom === comPrimera) continue;
+    const borr = await d.locator('#mes-borrador').count(), conTurnos = await d.locator('#vista .banda-dia').count();
+    res.otrasComunidades.push(nom + (!conTurnos ? ': sin turnos' : borr ? ': borrador' : ': enviada'));
+    if (conTurnos && !borr) errores.push('otra comunidad enviada sin enviarla: ' + nom);
+    if (borr) { if (!res.otraBorrador) { res.otraBorrador = true; await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m57-otra-borrador.png' }); } await d.click('#enviar-mes'); await d.waitForTimeout(900); }
+  }
+  if (res.estadoDespues.pill || res.estadoDespues.boton) errores.push('envioComunidad: ' + JSON.stringify([res.estadoDespues, res.otrasComunidades]));
+  await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(250);
+  await d.locator('#elegir-lista .f:not([data-acc])', { hasText: comPrimera }).first().click(); await d.waitForTimeout(600);
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
   await d.screenshot({ path: CAP + '/m18-enviado.png' });
   // v0.20.5: con el mes enviado, el cambio le llega al conserje: «Hecho. Eloy ya lo ve en su app.»

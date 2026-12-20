@@ -209,12 +209,13 @@
     var actual = mesSel || mesHoy;
     var filas = Object.keys(ms).sort().map(function (m) {
       var fin = finMes(m), on = m === actual;
-      var hay = (datos.dia || []).some(function (d) { return d.fecha >= m && d.fecha <= fin; });
-      var enviado = (datos.meses || []).some(function (x) { return x.mes === m; });
+      var porCom = ENVIO_POR_COMUNIDAD && comSel != null;
+      var hay = porCom ? filasMes(m, comSel).length > 0 : (datos.dia || []).some(function (d) { return d.fecha >= m && d.fecha <= fin; });
+      var enviado = porCom ? hay && !filasMes(m, comSel).some(function (d) { return d.borrador; }) : (datos.meses || []).some(function (x) { return x.mes === m; });
       var pill = enviado ? ['Enviado', 'ok'] : hay ? ['Borrador', 'av'] : [m < mesHoy ? 'Sin turnos' : 'Sin preparar', 'g'];
       var sub = '', rojo = false;
       if (hay && m >= datos.desde && fin <= datos.hasta) {
-        try { var sin = CU.construir(datos, m, fin).turnos.filter(function (t) { return t.id && !t.trabajador; }).length; sub = sin ? faltanTexto(sin) : 'Todo cubierto'; rojo = !!sin; } catch (e) { sub = ''; }
+        try { var sin = CU.construir(datos, m, fin).turnos.filter(function (t) { return t.id && !t.trabajador && (!porCom || t.comunidad === 'c' + comSel); }).length; sub = sin ? faltanTexto(sin) : 'Todo cubierto'; rojo = !!sin; } catch (e) { sub = ''; }
       } else if (!hay) sub = m < mesHoy ? '' : 'Aún vacío';
       if (m === mesHoy && !sub) sub = 'Este mes';
       return filaDp(on, 'cal', nombreMes(m), sub, rojo, pill, function () { mesSel = m; cerrarDesplegable(); ir('cuadrante'); }, { 'data-mes': m });
@@ -360,6 +361,21 @@
   var NOVEDADES_DOS_FILAS = true;
   var seccion = null;
   var BORRADOR = true;
+  // v0.22 (Carlos, 20 dic: «se prepara comunidad por comunidad los horarios»): cada comunidad se envía a sus conserjes
+  // por separado. Arriba del mes, «El Refugio» algo más grande, «Enero 2027» algo más pequeño con «Borrador» al lado, y
+  // debajo un botón fino «Enviar a los conserjes de El Refugio». Sin la tarjeta amarilla grande. La base dice qué turnos
+  // están en borrador (cada turno del día trae 'borrador'). En false, como la v0.21 (se envía el mes entero).
+  var ENVIO_POR_COMUNIDAD = true;
+  function filasMes(m, comId) {
+    var f = finMes(m);
+    return (datos.dia || []).filter(function (d) { return d.fecha >= m && d.fecha <= f && (comId == null || String(d.comunidad_id) === String(comId)); });
+  }
+  // Comunidades activas que tienen ese mes en borrador.
+  function borradorEn(m) {
+    var con = {}; filasMes(m).forEach(function (d) { if (d.borrador) con[d.comunidad_id] = true; });
+    return activas().filter(function (c) { return con[c.id]; });
+  }
+  function dondeTexto(cs) { return cs.length === 1 ? cs[0].nombre : cs.length + ' comunidades'; }
   // v0.11 (Carlos, 18 dic: «le toques y aparezcan disponibles los conserjes que en ese momento están disponibles
   // para ese horario»): al tocar un turno, primero quién está libre a esa hora; los ocupados, plegados, con el motivo.
   var SOLO_DISPONIBLES = true;
@@ -580,11 +596,11 @@
     if (mesSel < datos.desde || fin > datos.hasta) { pedir = { desde: CU.sumar(mesSel, -7), hasta: CU.sumar(mesSel, 86) }; recargar(); return; }
     var editar = puede('editar_cuadrante');
     if (FALTAN_ARRIBA && FALTAN_DESPLEGABLE && panelJunto() && BORRADOR && TRES_PESTANAS && MES_LATERAL && !MES_TARJETA_ENVIADO &&
-        (datos.meses || []).some(function (m) { return m.mes === mesSel; })) {
+        (ENVIO_POR_COMUNIDAD ? filasMes(mesSel).length > 0 : (datos.meses || []).some(function (m) { return m.mes === mesSel; }))) {
       var cuF = CU.construir(datos, mesSel, fin), sinF = cuF.turnos.filter(function (t) { return t.id && !t.trabajador; }).length;
       if (sinF) vista.appendChild(avisoFaltan(sinF, cuF, 'fa-arriba', 'estado-mes'));
     }
-    vista.appendChild(h('div', { clase: 'tit tit-fila' },
+    vista.appendChild(h('div', { clase: 'tit tit-fila' + (ENVIO_POR_COMUNIDAD && mesAbajo() ? ' tit-mes' : '') },
       h('div', {}, mesAbajo() ? h('small', { id: 'mes-comunidad', texto: (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })() })
         : (!TRES_PESTANAS || MES_TITULO_LARGO) ? h('small', { texto: TRES_PESTANAS ? 'Turnos de' : 'Cuadrante' }) : null, h('h1', { texto: nombreMes(mesSel) })),
       mesAbajo() ? null : h('div', { clase: 'flechas' },
@@ -877,6 +893,7 @@
     if (!hay) return;
     var cu = CU.construir(datos, mesSel, fin);
     var sin = cu.turnos.filter(function (t) { return t.id && !t.trabajador; }).length;
+    if (ENVIO_POR_COMUNIDAD && panelJunto()) { estadoComunidad(c, cu, sin, mes); return; }
     var enviado = (datos.meses || []).some(function (m) { return m.mes === mesSel; });
     var faltan = sin ? (FALTAN_DESPLEGABLE ? avisoFaltan(sin, cu, 'em-falta', 'faltan-boton') : h('p', { clase: 'em-falta' }, ic('alerta', 17), sin === 1 ? 'Falta 1 turno por cubrir.' : 'Faltan ' + sin + ' turnos por cubrir.')) : null;
     if (enviado && !MES_TARJETA_ENVIADO) {
@@ -904,6 +921,28 @@
         try { await B.llamar('enviar_mes_turnos', { p_mes: mesSel }); await hecho(U.mayus(mes) + ' enviado a los conserjes.'); }
         catch (e) { alert(B.mensaje(e)); b.disabled = false; }
       } }, ic('nav', 20), 'Enviar ' + mes + ' a los conserjes') : null));
+  }
+
+  // v0.22: el estado del mes de la comunidad elegida. Enviada: nada (el aviso de lo que falta va arriba). En borrador:
+  // «Borrador» junto al mes y el botón fino para enviarla.
+  function estadoComunidad(c, cu, sin, mes) {
+    faltaMes = sin;
+    var com = porId(activas(), comSel); if (!com) return;
+    var fs = filasMes(mesSel, com.id);
+    if (!fs.length || !fs.some(function (d) { return d.borrador; })) return;
+    var h1 = vista.querySelector('.tit-fila h1');
+    if (h1 && !h1.querySelector('.mes-pill')) { h1.classList.add('con-pill'); h1.appendChild(h('span', { clase: 'mes-pill', id: 'mes-borrador' }, h('i', { 'aria-hidden': 'true' }), 'Borrador')); }
+    if (!puede('editar_cuadrante')) return;
+    var sinC = cu.turnos.filter(function (t) { return t.id && !t.trabajador && t.comunidad === 'c' + com.id; }).length;
+    c.appendChild(h('button', { type: 'button', clase: 'btn enviar-fino', id: 'enviar-mes', onclick: async function (ev) {
+      var b = ev.currentTarget;
+      var txt = (sinC ? (sinC === 1 ? 'En ' + com.nombre + ' queda 1 turno sin cubrir. ' : 'En ' + com.nombre + ' quedan ' + sinC + ' turnos sin cubrir. ') : '') +
+        '¿Enviar ' + mes + ' de ' + com.nombre + ' a sus conserjes? Desde ahora lo verán en su móvil, y lo que cambie después también. Las demás comunidades siguen como están.';
+      if (!confirmar(txt)) return;
+      b.disabled = true;
+      try { await B.llamar('enviar_mes_comunidad_turnos', { p_mes: mesSel, p_comunidad: com.id }); await hecho(U.mayus(mes) + ' de ' + com.nombre + ' enviado a los conserjes.'); }
+      catch (e) { alert(B.mensaje(e)); b.disabled = false; }
+    } }, ic('nav', 18), h('span', { texto: 'Enviar a los conserjes de ' + com.nombre })));
   }
 
   // Cuadrante tradicional (v0.10.5): como las hojas de siempre. Una tabla por semana: filas = horas de cada turno,
@@ -1053,7 +1092,9 @@
   }
   function textoHecho(lst, elegido) {
     var meses = {}; (datos.dia || []).forEach(function (d) { if (lst.indexOf(d.id) >= 0) meses[d.fecha.slice(0, 8) + '01'] = true; });
-    var borr = Object.keys(meses).filter(function (m) { return !(datos.meses || []).some(function (x) { return x.mes === m; }); });
+    var borr = ENVIO_POR_COMUNIDAD
+      ? Object.keys(meses).filter(function (m) { return (datos.dia || []).some(function (d) { return lst.indexOf(d.id) >= 0 && d.borrador && d.fecha.slice(0, 8) + '01' === m; }); })
+      : Object.keys(meses).filter(function (m) { return !(datos.meses || []).some(function (x) { return x.mes === m; }); });
     var cuantos = lst.length === 1 ? '' : ' (' + lst.length + ' días)';
     if (borr.length) return 'Guardado' + cuantos + '. Los conserjes lo verán cuando envíe ' + nombreMes(borr[0]).toLowerCase().replace(/ \d{4}$/, '') + '.';
     if (!elegido) return 'Hecho' + cuantos + '. El turno queda sin cubrir.';
@@ -1111,7 +1152,9 @@
     var h1 = huecosEntre(hoy, fin1), prep1 = preparadas(mes1, fin1), hay1 = Object.keys(prep1).length > 0;
     if (h1.length) filas.push({ id: 'pend-huecos', tono: 'mal', ico: 'alerta', t: (h1.length === 1 ? 'Falta 1 turno por cubrir' : 'Faltan ' + h1.length + ' turnos por cubrir') + ' en ' + nombreMes(mes1).toLowerCase(),
       s: 'El más cercano: ' + textoHueco(h1[0]), ir: function () { abrirHueco(h1[0]); } });
-    if (BORRADOR && hay1 && !enviado(mes1)) filas.push({ id: 'pend-enviar-1', tono: 'av', ico: 'cal', t: nombreMes(mes1) + ' sin enviar', s: 'Los conserjes aún no lo ven', ir: function () { abrirMes(mes1); } });
+    var b1 = ENVIO_POR_COMUNIDAD ? borradorEn(mes1) : null;
+    if (BORRADOR && ENVIO_POR_COMUNIDAD && b1.length) filas.push({ id: 'pend-enviar-1', tono: 'av', ico: 'cal', t: nombreMes(mes1) + ' sin enviar en ' + dondeTexto(b1), s: 'Sus conserjes aún no lo ven', ir: function () { abrirMes(mes1, b1[0].id); } });
+    else if (BORRADOR && !ENVIO_POR_COMUNIDAD && hay1 && !enviado(mes1)) filas.push({ id: 'pend-enviar-1', tono: 'av', ico: 'cal', t: nombreMes(mes1) + ' sin enviar', s: 'Los conserjes aún no lo ven', ir: function () { abrirMes(mes1); } });
     // El mes que viene
     var faltanDias = Math.round((U.deClave(mes2) - U.deClave(hoy)) / 864e5);
     var prep2 = preparadas(mes2, fin2), sinPrep = conPuestos.filter(function (c) { return !prep2[c.id]; });
@@ -1120,10 +1163,12 @@
       t: mesN + ' sin preparar' + (sinPrep.length < conPuestos.length ? ' en ' + (sinPrep.length === 1 ? sinPrep[0].nombre : sinPrep.length + ' comunidades') : ''),
       s: faltanDias === 1 ? 'Empieza mañana' : 'Empieza en ' + faltanDias + ' días', ir: function () { abrirMes(mes2, sinPrep[0].id); } });
     if (Object.keys(prep2).length) {
-      var h2 = huecosEntre(mes2, fin2), env2 = enviado(mes2);
+      var h2 = huecosEntre(mes2, fin2), b2 = ENVIO_POR_COMUNIDAD ? borradorEn(mes2) : [], env2 = ENVIO_POR_COMUNIDAD ? !b2.length : enviado(mes2);
       var fh = h2.length ? (h2.length === 1 ? 'falta 1 turno por cubrir' : 'faltan ' + h2.length + ' turnos por cubrir') : '';
-      if (BORRADOR && !env2) filas.push({ id: 'pend-enviar-2', tono: 'av', ico: 'cal', t: mesN + ' en borrador',
-        s: (fh ? U.mayus(fh) + ' · ' : '') + 'Los conserjes aún no lo ven', ir: function () { if (h2.length) abrirHueco(h2[0]); else abrirMes(mes2); } });
+      if (BORRADOR && !env2) filas.push({ id: 'pend-enviar-2', tono: 'av', ico: 'cal', t: mesN + ' en borrador' + (b2.length ? ' en ' + dondeTexto(b2) : ''),
+        s: (fh ? U.mayus(fh) + ' · ' : '') + 'Los conserjes aún no lo ven', ir: function () {
+          if (b2.length) { var hb = h2.filter(function (t) { return t.comunidad === 'c' + b2[0].id; })[0]; if (hb) abrirHueco(hb); else abrirMes(mes2, b2[0].id); return; }
+          if (h2.length) abrirHueco(h2[0]); else abrirMes(mes2); } });
       else if (h2.length) filas.push({ id: 'pend-huecos-2', tono: 'mal', ico: 'alerta', t: U.mayus(fh) + ' en ' + mesN.toLowerCase(),
         s: 'El primero: ' + textoHueco(h2[0]), ir: function () { abrirHueco(h2[0]); } });
     }

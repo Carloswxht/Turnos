@@ -1023,3 +1023,14 @@ button.pend-f:active { background: var(--marca-s); }
 .hoja .tc-pie .btn { margin-top: 0; }
 .tc-pie .btn:disabled { background: #E5E7EB; color: #6B7280; opacity: 1; }
 .hoja .btn.tc-quitar { margin-top: 26px; background: none; border: 0; color: var(--mal); font-size: 15px; font-weight: 600; text-decoration: underline; min-height: 0; padding: 10px 0; box-shadow: none; }
+
+/* v0.22 · cada comunidad se envía por separado: la comunidad algo más grande, el mes algo más pequeño con «Borrador»
+   al lado y un botón fino para enviar (sin la tarjeta amarilla). */
+.tit-mes #mes-comunidad { font-size: 22px; font-weight: 700; letter-spacing: -.01em; line-height: 1.2; }
+.tit-mes h1 { font-size: 27px; margin-top: 0; }
+.tit h1.con-pill { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.mes-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0; line-height: 1;
+  color: #92400E; background: #FEF3C7; border: 1px solid #F5D27A; border-radius: 999px; padding: 5px 10px 5px 8px; }
+.mes-pill i { width: 7px; height: 7px; border-radius: 50%; background: #D97706; display: block; }
+.btn.enviar-fino { min-height: 44px; padding: 8px 14px; font-size: 15.5px; border-radius: 12px; margin-bottom: 2px; gap: 8px; }
+.btn.enviar-fino span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
