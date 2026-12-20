@@ -1088,3 +1088,29 @@ button.pend-f:active { background: var(--marca-s); }
 .avisar .av-esperando.sobria p::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #D99A1E; flex: none; }
 .avisar .av-esperando.sobria .av-deshacer { border-color: var(--linea); }
 .avisar .av-esperando.sobria small { color: #5B6270; }
+
+/* v0.25 · «Deshacer» en el aviso de abajo e historial de cambios */
+.sg-f:has(.sg-d) { flex-wrap: wrap; }
+.sg-f:has(.sg-d) .sg-n { flex-basis: 100%; }
+.sg-bs { display: inline-flex; gap: 8px; margin-left: auto; }
+.sg-f:has(.sg-d) .sg-bs { flex: 1; margin-right: -28px; }
+.sg-f:has(.sg-d) .sg-bs > button { flex: 1; justify-content: center; }
+.sg-d { background: transparent; color: #fff; border: 1.5px solid rgba(255, 255, 255, .45); border-radius: 12px; padding: 10px 14px; font: inherit; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.sg-d:active { transform: scale(.97); background: rgba(255, 255, 255, .1); }
+.sg-d:disabled { opacity: .5; }
+.hi-turno { margin-top: 10px; }
+.hi-ult { width: 100%; display: flex; align-items: center; gap: 8px; background: #F9FAFB; border: 1px solid var(--linea); border-radius: 12px; padding: 10px 12px; font: inherit; font-size: 14.5px; color: #374151; text-align: left; }
+.hi-ult span { flex: 1; min-width: 0; }
+.hi-ult small { font-size: 14px; font-weight: 700; color: var(--marca-o, var(--azul)); white-space: nowrap; }
+.hi-ult svg { color: #6B7280; flex-shrink: 0; }
+.hi-lista { border: 1px solid var(--linea); border-top: 0; border-radius: 0 0 12px 12px; margin-top: -6px; padding: 6px 12px 2px; background: #fff; }
+.hi-ult.abierto { border-radius: 12px 12px 0 0; }
+.hi-card { padding: 2px 16px; }
+.hi-f { padding: 12px 0; border-bottom: 1px solid #E5E7EB; }
+.hi-f:last-child { border-bottom: 0; }
+.hi-q { display: flex; justify-content: space-between; gap: 10px; font-size: 14.5px; color: #6B7280; }
+.hi-q b { color: #111827; font-weight: 700; }
+.hi-t { font-size: 16.5px; line-height: 1.38; color: #1F2937; margin-top: 3px; }
+.hi-c { font-size: 14px; color: var(--marca-o, #4B5563); margin-top: 3px; font-weight: 600; }
+.hi-dia { margin: 18px 4px 8px; }
+#historial-mas { margin-top: 16px; }

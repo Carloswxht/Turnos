@@ -300,7 +300,7 @@
     if (!datos) return;
     vista.innerHTML = ''; vista.className = 'vista'; $('fab').hidden = true;
     ({ semana: pintarSemana, cuadrante: pintarCuadrante, horario: pintarHorario, cambios: pintarCambios, novedades: pintarNovedades, 'nueva-novedad': pintarNovedadNueva, clientes: pintarClientes,
-      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes })[pestana]();
+      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial })[pestana]();
   }
 
   function cuerpo() { var c = h('div', { clase: 'cuerpo' }); vista.appendChild(c); return c; }
@@ -1222,22 +1222,28 @@
   }
   // Después de guardar: «Siguiente hueco» (primero el siguiente de la misma comunidad; si no, el más cercano).
   function quitarSiguiente() { var v = document.getElementById('siguiente'); if (v) v.remove(); clearTimeout(quitarSiguiente.t); }
-  function ofrecerSiguiente(texto, t) {
+  // v0.25 (Carlos, 20 dic: «haz la 3»): con «desh», el aviso lleva también «Deshacer» (vuelve a dejar el turno como estaba).
+  function ofrecerSiguiente(texto, t, desh) {
     quitarSiguiente();
     var hoy = U.hoy(), m = t.fecha.slice(0, 8) + '01', fin = finMes(m);
-    var hs = huecosEntre(hoy > m ? hoy : m, fin);
-    if (!hs.length) { U.avisar(texto + ' Ya no quedan turnos por cubrir en ' + nombreMes(m).toLowerCase().replace(/ \d{4}$/, '') + '.'); return; }
+    var hs = SIGUIENTE_HUECO ? huecosEntre(hoy > m ? hoy : m, fin) : [];
+    if (SIGUIENTE_HUECO && !hs.length) texto += ' Ya no quedan turnos por cubrir en ' + nombreMes(m).toLowerCase().replace(/ \d{4}$/, '') + '.';
     // El que se acaba de dejar sin cubrir no se propone otra vez.
     var otros = hs.filter(function (x) { return String(x.id) !== String(t.id); });
-    if (!otros.length) return;
+    if (!otros.length && !desh) { if (!hs.length) U.avisar(texto); return; }
     var mismo = otros.filter(function (x) { return x.comunidad === t.comunidad && x.fecha >= t.fecha; })[0];
     var sig = mismo || otros[0];
     var av = $('aviso'); if (av) av.hidden = true;
+    var bDes = desh ? h('button', { type: 'button', clase: 'sg-d', id: 'deshacer-turno', texto: 'Deshacer', onclick: async function () {
+      bDes.disabled = true;
+      try { await desh(); quitarSiguiente(); } catch (e) { bDes.disabled = false; alert(B.mensaje(e)); }
+    } }) : null;
     var caja = h('div', { clase: 'siguiente', id: 'siguiente', role: 'status' },
       h('p', { clase: 'sg-t', texto: texto }),
       h('div', { clase: 'sg-f' },
-        h('span', { clase: 'sg-n', texto: hs.length === 1 ? 'Queda 1 por cubrir' : 'Quedan ' + hs.length + ' por cubrir' }),
-        h('button', { type: 'button', clase: 'sg-b', id: 'siguiente-hueco', onclick: function () { abrirHueco(sig); } }, 'Siguiente hueco', ic('der', 17))),
+        sig ? h('span', { clase: 'sg-n', texto: hs.length === 1 ? 'Queda 1 por cubrir' : 'Quedan ' + hs.length + ' por cubrir' }) : null,
+        h('span', { clase: 'sg-bs' }, bDes,
+          sig ? h('button', { type: 'button', clase: 'sg-b', id: 'siguiente-hueco', onclick: function () { abrirHueco(sig); } }, 'Siguiente hueco', ic('der', 17)) : null)),
       h('button', { type: 'button', clase: 'sg-x', 'aria-label': 'Cerrar', onclick: quitarSiguiente }, ic('x', 18)));
     document.body.appendChild(caja);
     quitarSiguiente.t = setTimeout(quitarSiguiente, 12000);
@@ -1327,11 +1333,12 @@
         try {
           var lst = [t.id];
           if (CONFIRMAR_CADA_DIA) { lst = await confirmarDias(lst, id, com); if (!lst.length) { si.disabled = false; return; } }
+          var previos = previosDe(lst);
           await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: Number(id) });
           await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'si' }).catch(function () {});
           var txt = CONFIRMAR_CADA_DIA ? textoHecho(lst, id) : 'Turno guardado.';
           await hecho(txt);
-          if (SIGUIENTE_HUECO) ofrecerSiguiente(txt, t);
+          if (SIGUIENTE_HUECO || DESHACER) ofrecerSiguiente(txt, t, deshacerCon(previos));
         } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; si.disabled = false; }
       } });
       var no = h('button', { type: 'button', clase: 'esp-no', 'data-id': id, texto: 'Dijo que no', onclick: async function () {
@@ -1470,6 +1477,150 @@
     return r;
   }
   function textoHoras(min) { var hh = (min || 0) / 60; return (Math.round(hh * 10) / 10).toString().replace('.', ',') + ' h'; }
+  // v0.25 (Carlos, 20 dic: «haz la 1, la 3 y la 4»):
+  //  1 · En «¿Quién hace este turno?» no sale quien ya lo tiene (ni «Sin cubrir» si ya está sin cubrir).
+  //  3 · Después de guardar, «Deshacer» en el aviso de abajo (12 s): deja el turno como estaba.
+  //  4 · Historial de todos los cambios (quién, cuándo y qué había antes): en Inicio y en cada turno.
+  // En false, como la v0.24.3.
+  var QUITAR_ACTUAL = true, DESHACER = true, HISTORIAL = true;
+  // Quién tenía cada turno antes de cambiarlo (tal como está guardado, también si esa persona tiene una novedad).
+  function previosDe(lst) {
+    if (!DESHACER) return null;
+    var r = {}, ok = true;
+    lst.forEach(function (id) {
+      var d = (datos.dia || []).filter(function (x) { return String(x.id) === String(id); })[0];
+      if (!d) ok = false; else r[id] = d.trabajador_id == null ? null : d.trabajador_id;
+    });
+    return ok && lst.length ? r : null;
+  }
+  function deshacerCon(previos) {
+    if (!DESHACER || !previos) return null;
+    return async function () {
+      var grupos = {};
+      Object.keys(previos).forEach(function (id) { var k = previos[id] == null ? '' : String(previos[id]); (grupos[k] = grupos[k] || []).push(Number(id)); });
+      for (var k in grupos) await B.llamar('cambiar_turnos_dia_turnos', { p_ids: grupos[k], p_trabajador: k ? Number(k) : null });
+      await hecho(Object.keys(previos).length === 1 ? 'Deshecho. El turno queda como estaba.' : 'Deshecho. Los turnos quedan como estaban.');
+    };
+  }
+  // ---- Historial
+  var NOV_ART = { vacaciones: 'las vacaciones', baja: 'la baja', permiso: 'el permiso', asuntos_propios: 'los asuntos propios',
+    formacion: 'la formación', otra: 'la ausencia', ausencia: 'la ausencia' };
+  var CAMBIO_TXT = { cubre: 'una sustitución', extra: 'un turno extra', sin_turno: 'un día sin turno', ausencia: 'una ausencia' };
+  function fechaTurno(f) { return f ? U.fechaBanda(f).toLowerCase() : ''; }
+  function rangoNov(d) {
+    if (!d || !d.desde) return '';
+    if (d.sin_fin) return 'desde el ' + U.diaMesC(d.desde) + ', sin fecha de vuelta';
+    return d.desde === d.hasta ? 'el ' + U.diaMesC(d.desde) : 'del ' + U.diaMesC(d.desde) + ' al ' + U.diaMesC(d.hasta);
+  }
+  function mesDe(f) { return f ? nombreMes(f.slice(0, 8) + '01').toLowerCase().replace(/ \d{4}$/, '') : ''; }
+  // La frase de cada cambio (sin quién ni cuándo).
+  function fraseCambio(e) {
+    var d = e.detalle || {}, per = e.persona || 'alguien', horas = d.desde ? d.desde + ' a ' + d.hasta : '';
+    switch (e.que) {
+      case 'turno_persona':
+        return (d.deshace ? 'Deshizo un cambio: ' + (e.persona ? 'volvió a poner a ' + e.persona + ' en' : 'volvió a dejar sin cubrir') : e.persona ? 'Puso a ' + e.persona + ' en' : 'Dejó sin cubrir')
+          + ' el turno del ' + fechaTurno(e.fecha) + ', ' + horas + ' · Antes: ' + (d.antes_nombre || 'sin cubrir');
+      case 'turno_quitado': return 'Quitó el turno del ' + fechaTurno(e.fecha) + ', ' + horas + ' (ese día no se hace)';
+      case 'mes_rellenado': return 'Rellenó ' + mesDe(e.fecha) + ' con los turnos de siempre: ' + (d.turnos === 1 ? '1 turno' : (d.turnos || 0) + ' turnos');
+      case 'mes_enviado': return 'Envió ' + mesDe(e.fecha) + ' a los conserjes';
+      case 'novedad_nueva': return 'Apuntó ' + (NOV_ART[d.novedad] || 'una novedad') + ' de ' + per + ' ' + rangoNov(d);
+      case 'novedad_cambiada':
+        var antes = d.previo || {};
+        return 'Cambió ' + (NOV_ART[d.novedad] || 'la novedad') + ' de ' + per + ': ahora ' + rangoNov(d)
+          + (antes.desde ? ' (antes ' + (antes.novedad && antes.novedad !== d.novedad ? (NOV_ART[antes.novedad] || '') + ' ' : '') + rangoNov(antes) + ')' : '')
+          + (d.persona_antes && d.persona_antes !== e.persona ? ' · Antes era de ' + d.persona_antes : '');
+      case 'novedad_anulada': return 'Anuló ' + (NOV_ART[d.novedad] || 'la novedad') + ' de ' + per + ' (' + rangoNov(d) + ')';
+      case 'cambio_nuevo': return 'Apuntó ' + (CAMBIO_TXT[d.tipo] || 'un cambio') + (e.persona ? ' de ' + per : '') + ' ' + rangoNov(d);
+      case 'cambio_anulado': return 'Anuló ' + (CAMBIO_TXT[d.tipo] || 'un cambio') + (e.persona ? ' de ' + per : '') + ' (' + rangoNov(d) + ')';
+      case 'puesto_nuevo': return 'Añadió un turno de siempre: ' + horas + (d.nombre ? ' · ' + d.nombre : '');
+      case 'puesto_cambiado':
+        if (d.activo === false && d.activo_antes !== false) return 'Quitó el turno de siempre de ' + horas;
+        var qu = [];
+        if (d.horas_antes) qu.push('las horas (antes ' + d.horas_antes + ')');
+        if (d.dias) qu.push('los días');
+        if (d.personas) qu.push('quién lo hace');
+        if (d.activo && d.activo_antes === false) qu.push('lo volvió a poner');
+        return 'Cambió el turno de siempre de ' + horas + (qu.length ? ': ' + (qu.length < 2 ? qu[0] : qu.slice(0, -1).join(', ') + ' y ' + qu[qu.length - 1]) : '');
+      case 'persona_nueva': return 'Añadió a ' + (d.nombre || per);
+      case 'persona_cambiada':
+        var p = [];
+        if (d.nombre_antes) p.push('Cambió el nombre de ' + d.nombre_antes + ' a ' + d.nombre);
+        if (d.activo === false && d.activo_antes) p.push('Dio de baja a ' + d.nombre);
+        if (d.activo && d.activo_antes === false) p.push('Volvió a dar de alta a ' + d.nombre);
+        if (d.telefono) p.push('Cambió el teléfono de ' + d.nombre);
+        return p.join(' · ') || 'Cambió los datos de ' + d.nombre;
+      case 'comunidad_nueva': return 'Añadió la comunidad ' + (d.nombre || e.comunidad || '');
+      case 'comunidad_cambiada':
+        var q = [];
+        if (d.nombre_antes) q.push('Cambió el nombre de ' + d.nombre_antes + ' a ' + d.nombre);
+        if (d.activo === false && d.activo_antes) q.push('Archivó la comunidad ' + d.nombre);
+        if (d.activo && d.activo_antes === false) q.push('Volvió a activar la comunidad ' + d.nombre);
+        if (d.direccion) q.push('Cambió la dirección de ' + d.nombre);
+        return q.join(' · ') || 'Cambió los datos de ' + d.nombre;
+    }
+    return 'Cambio';
+  }
+  function horaDe(ts) { var d = new Date(ts); return d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2); }
+  function diaDe(ts) {
+    var k = CU.clave(new Date(ts)), hoy = U.hoy();
+    if (k === hoy) return 'Hoy';
+    if (k === CU.sumar(hoy, -1)) return 'Ayer';
+    return U.mayus(U.fechaBanda(k)) + (k.slice(0, 4) !== hoy.slice(0, 4) ? ' ' + k.slice(0, 4) : '');
+  }
+  function quienHizo(e) { return e.yo ? 'Usted' : e.quien || 'Desde la base de datos'; }
+  function filaHistorial(e, sinComunidad) {
+    var ctxTxt = !sinComunidad && e.comunidad && /^(turno_|mes_|puesto_)/.test(e.que) ? e.comunidad : '';
+    return h('div', { clase: 'hi-f', 'data-que': e.que },
+      h('p', { clase: 'hi-q' }, h('b', { texto: quienHizo(e) }), h('span', { texto: horaDe(e.cuando) })),
+      h('p', { clase: 'hi-t', texto: fraseCambio(e) }),
+      ctxTxt ? h('p', { clase: 'hi-c', texto: ctxTxt }) : null);
+  }
+  // Debajo de «Turno a cambiar»: quién lo cambió por última vez, y al tocarlo, todos sus cambios.
+  function historialDelTurno(t) {
+    if (!HISTORIAL || !t.id || !puede('editar_cuadrante')) return null;
+    var caja = h('div', { clase: 'hi-turno', id: 'turno-historial', hidden: true });
+    B.llamar('historial_turnos', { p: { turno: Number(t.id), limite: 50 } }).then(function (r) {
+      var es = (r && r.entradas) || []; if (!es.length || !caja.isConnected) return;
+      var u = es[0], lista = h('div', { clase: 'hi-lista', hidden: true }, es.map(function (e) {
+        return h('div', { clase: 'hi-f' }, h('p', { clase: 'hi-q' }, h('b', { texto: quienHizo(e) }), h('span', { texto: diaDe(e.cuando) + ' · ' + horaDe(e.cuando) })), h('p', { clase: 'hi-t', texto: fraseCambio(e) }));
+      }));
+      var b = h('button', { type: 'button', clase: 'hi-ult', id: 'turno-historial-ver', onclick: function () { lista.hidden = !lista.hidden; b.classList.toggle('abierto', !lista.hidden); } },
+        ic('reloj', 16), h('span', { texto: 'Último cambio: ' + quienHizo(u) + ' · ' + diaDe(u.cuando).toLowerCase() + ', ' + horaDe(u.cuando) }),
+        es.length > 1 ? h('small', { texto: 'Ver ' + es.length }) : h('small', { texto: 'Ver' }));
+      caja.appendChild(b); caja.appendChild(lista); caja.hidden = false;
+    }).catch(function () {});
+    return caja;
+  }
+  function pintarHistorial() {
+    vista.appendChild(pestanaSec('Historial de cambios', 'Quién cambió qué y cuándo'));
+    var c = cuerpo();
+    var lista = h('div', { id: 'historial-lista' }), estado = h('p', { clase: 'nota', id: 'historial-estado', texto: 'Cargando…' });
+    var mas = h('button', { type: 'button', clase: 'btn sec', id: 'historial-mas', hidden: true, texto: 'Ver cambios más antiguos' });
+    c.appendChild(lista); c.appendChild(estado); c.appendChild(mas);
+    var ultimo = null, diaPintado = null, tarjeta = null;
+    function cargar() {
+      mas.hidden = true; estado.hidden = false; estado.textContent = 'Cargando…';
+      B.llamar('historial_turnos', { p: { antes: ultimo, limite: 60 } }).then(function (r) {
+        if (pestana !== 'historial') return;
+        var es = (r && r.entradas) || [];
+        estado.hidden = true;
+        if (!es.length && !ultimo) { lista.appendChild(h('div', { clase: 'card vacio', texto: 'Aún no hay cambios apuntados. Desde hoy, cada cambio saldrá aquí.' })); return; }
+        es.forEach(function (e) {
+          var d = diaDe(e.cuando);
+          if (d !== diaPintado) {
+            diaPintado = d;
+            lista.appendChild(h('p', { clase: 'etq hi-dia', texto: d }));
+            tarjeta = h('div', { clase: 'card hi-card' }); lista.appendChild(tarjeta);
+          }
+          tarjeta.appendChild(filaHistorial(e));
+          ultimo = e.id;
+        });
+        mas.hidden = !r.mas;
+      }).catch(function (e) { estado.textContent = B.mensaje(e); mas.hidden = false; mas.textContent = 'Volver a intentarlo'; });
+    }
+    mas.addEventListener('click', function () { mas.textContent = 'Ver cambios más antiguos'; cargar(); });
+    cargar();
+  }
   function elegirPersonaTurno(t, com) {
     quitarSiguiente();
     var horasMes = HORAS_MES ? horasDelMes(t.fecha) : null;
@@ -1481,6 +1632,7 @@
     var actual = t.trabajador ? t.trabajador.slice(1) : (t.sustituye_a ? null : '');
     var elegido = actual == null ? '' : String(actual);
     var activos = datos.trabajadores.filter(function (x) { return x.activo; });
+    if (QUITAR_ACTUAL && actual) activos = activos.filter(function (x) { return String(x.id) !== String(actual); });
     var primeros = activos.filter(function (x) { return deAqui[x.id]; }), otros = activos.filter(function (x) { return !deAqui[x.id]; });
     var lista = h('div', { clase: 'opciones', role: 'radiogroup' });
     function opcion(id, texto, sub) {
@@ -1518,7 +1670,7 @@
       otros.map(function (x) { return opcion(x.id, x.nombre); })) : null;
     var verMas = otros.length && primeros.length ? h('button', { type: 'button', clase: 'op', onclick: function () { mas.hidden = false; verMas.remove(); } }, h('i', { clase: 'mas' }), h('span', {}, 'Otra persona…', h('small', { texto: 'De otra comunidad' }))) : null;
     }
-    var nadie = opcion('', 'Sin cubrir', 'Nadie hace este turno ese día');
+    var nadie = QUITAR_ACTUAL && !actual ? null : opcion('', 'Sin cubrir', 'Nadie hace este turno ese día');
     // Qué días
     var w = CU.diaSemana(t.fecha), fin = finMes(t.fecha.slice(0, 8) + '01');
     var modo = 'dia';
@@ -1555,6 +1707,7 @@
           lst = await confirmarDias(lst, elegido, com);
           if (!lst.length) { guardar.disabled = false; return; }
         }
+        var previos = previosDe(lst);
         await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: elegido ? Number(elegido) : null });
         if (ESPERAR_RESPUESTA && elegido && esperasDe(t.id).length && lst.indexOf(t.id) >= 0) {
           var esElegido = esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === elegido; });
@@ -1562,7 +1715,7 @@
         }
         var txtH = CONFIRMAR_CADA_DIA ? textoHecho(lst, elegido) : lst.length === 1 ? 'Turno guardado.' : lst.length + ' turnos guardados.';
         await hecho(txtH);
-        if (SIGUIENTE_HUECO && puede('editar_cuadrante')) ofrecerSiguiente(txtH, t);
+        if ((SIGUIENTE_HUECO || DESHACER) && puede('editar_cuadrante')) ofrecerSiguiente(txtH, t, deshacerCon(previos));
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
       guardar.disabled = false; rotular();
     } });
@@ -1585,7 +1738,7 @@
           h('span', { texto: CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
         h('p', { clase: 'tc-quien' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null));
       hoja = h('div', { clase: 'cm-hoja' },
-        h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab, cajaEsperas(t, com),
+        h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab, historialDelTurno(t), cajaEsperas(t, com),
         h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
         err, lista, verMas, mas, nadie,
         soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta,
@@ -2624,6 +2777,7 @@
         if (NOVEDADES) cuadros.push(cuadro('novedades', 'Novedades', 'alerta', nFuera ? (nFuera === 1 ? 'Hoy falta 1 persona' : 'Hoy faltan ' + nFuera + ' personas') : 'Hoy están todos'));
         cuadros.push(cuadro('personas', 'Personas', 'user', act.length === 1 ? '1 persona' : act.length + ' personas'));
         cuadros.push(cuadro('clientes', 'Comunidades', 'edif', nCom === 1 ? '1 comunidad' : nCom + ' comunidades'));
+        if (HISTORIAL && puede('editar_cuadrante')) cuadros.push(cuadro('historial', 'Historial de cambios', 'reloj', 'Quién cambió qué y cuándo'));
       } else {
         cuadros.push(cuadro('semana', SEMANA_COMPLETA ? 'Semana' : 'Hoy', 'cal', ''), cuadro('cuadrante', 'Cuadrante', 'grid', sin ? 'Faltan ' + sin + ' por cubrir' : '', !!sin),
           cuadro('cambios', 'Cambios', 'camb', ''), cuadro('clientes', 'Clientes', 'edif', nCom + ' comunidades'), cuadro('personas', 'Personas', 'user', act.length + ' personas'));
