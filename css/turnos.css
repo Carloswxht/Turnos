@@ -1327,3 +1327,9 @@ button.pend-f:active { background: var(--marca-s); }
 
 /* v0.26.2: hoja «Enviar actualización de turnos…» */
 .envio-preg .envio-sin { color: #B42318; font-weight: 600; margin-top: -8px; }
+
+/* v0.26.4: preguntas de la app (en lugar de la ventana del navegador) */
+.velo-preg { z-index: 70; }
+.preg h3 { margin-top: 2px; }
+.preg .preg-aviso { color: #B42318; font-weight: 600; margin-top: -8px; }
+.preg .btn.preg-rojo, .premium .preg .btn.preg-rojo { background: var(--mal); color: #fff; }

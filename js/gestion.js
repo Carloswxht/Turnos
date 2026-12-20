@@ -54,6 +54,10 @@
   function valor(f, n) { var e = f.elements[n]; return e ? e.value.trim() : ''; }
   async function hecho(texto) { U.cerrarHoja(); U.avisar(texto); await recargar(); }
   function confirmar(texto) { return window.confirm(texto); }
+  // v0.26.4 (Carlos, 20 dic: «pasa las demás preguntas a la hoja de la app… sí, hazlo»): cada pregunta sale en una hoja
+  // propia de la app, corta, con el botón claro («Quitar», «Archivar»…; en rojo si quita algo). En false, la ventana de antes.
+  var PREGUNTAS_HOJA = true;
+  function preguntar(o, viejo) { return PREGUNTAS_HOJA ? U.preguntar(o) : Promise.resolve(confirmar(viejo)); }
 
   // v0.20.8 · Al salir de la app y volver, sigue donde estaba (Carlos: «cuando salga de la app y vuelva a ingresar
   // ponlo donde estaba»): si el móvil cierra la página o la app se actualiza sola, se guarda la sección, la comunidad,
@@ -315,7 +319,7 @@
       TRES_PESTANAS ? 'Añada sus comunidades en «Comunidades» y las personas en «Personas». Después, los turnos de cada comunidad.'
         : 'Añada sus clientes en «Clientes» y las personas desde el círculo de arriba. Después, su horario fijo.');
     if (yo.es_dueno) caja.appendChild(h('button', { clase: 'btn suave', style: 'margin-top:14px', texto: 'Cargar el cuadrante de ejemplo', onclick: async function () {
-      if (!confirmar('Se cargarán 5 comunidades, 10 personas y sus turnos de ejemplo. Podrá cambiarlos o archivarlos después. ¿Seguir?')) return;
+      if (!(await preguntar({ titulo: '¿Cargar el cuadrante de ejemplo?', texto: 'Se añaden 5 comunidades, 10 personas y sus turnos. Podrá cambiarlos o archivarlos después.', si: 'Cargar el ejemplo' }, 'Se cargarán 5 comunidades, 10 personas y sus turnos de ejemplo. Podrá cambiarlos o archivarlos después. ¿Seguir?'))) return;
       try { await B.llamar('cargar_ejemplo_turnos'); U.avisar('Ejemplo cargado.'); await recargar(); } catch (e) { alert(B.mensaje(e)); }
     } }));
     c.appendChild(caja);
@@ -944,7 +948,7 @@
         var b = ev.currentTarget;
         var txt = (sin ? (sin === 1 ? 'Queda 1 turno sin cubrir. ' : 'Quedan ' + sin + ' turnos sin cubrir. ') : '') +
           '¿Enviar ' + mes + ' a los conserjes? Desde ahora lo verán en su móvil, y lo que cambie después también.';
-        if (!confirmar(txt)) return;
+        if (!(await preguntar({ titulo: '¿Enviar ' + mes + ' a los conserjes?', texto: 'Desde ahora, cada cambio les llegará automáticamente.', aviso: sin ? (sin === 1 ? 'Queda 1 turno sin cubrir.' : 'Quedan ' + sin + ' turnos sin cubrir.') : '', si: 'Enviar' }, txt))) return;
         b.disabled = true;
         try { await B.llamar('enviar_mes_turnos', { p_mes: mesSel }); await hecho(U.mayus(mes) + ' enviado a los conserjes.'); }
         catch (e) { alert(B.mensaje(e)); b.disabled = false; }
@@ -1751,7 +1755,7 @@
       guardar.disabled = false; rotular();
     } });
     var quitar = h('button', { type: 'button', clase: 'btn peligro' + (BOTON_FIJO && TURNO_CABECERA ? ' tc-quitar' : ''), id: 'quitar-turno', texto: 'Quitar este turno (ese día no se hace)', onclick: async function () {
-      if (!confirmar('¿Quitar el turno de ' + t.desde + ' a ' + t.hasta + ' del ' + U.fechaLarga(t.fecha) + '? Ese día no saldrá.')) return;
+      if (!(await preguntar({ titulo: '¿Quitar este turno?', texto: U.mayus(U.fechaLarga(t.fecha)) + ', de ' + t.desde + ' a ' + t.hasta + '. Ese día no se hará.', si: 'Quitar el turno', peligro: true }, '¿Quitar el turno de ' + t.desde + ' a ' + t.hasta + ' del ' + U.fechaLarga(t.fecha) + '? Ese día no saldrá.'))) return;
       try { await B.llamar('quitar_turnos_dia_turnos', { p_ids: [t.id] }); await hecho('Turno quitado.'); } catch (e) { alert(B.mensaje(e)); }
     } });
     // v0.20.10 (Carlos: «primero el título de la comunidad, luego turno a cambiar, el horario del turno, luego abajo el
@@ -1903,7 +1907,7 @@
       h('button', { type: 'button', texto: 'Fin de semana y festivos', onclick: function () { dias = [6, 7]; pintarDias(); pintarQuien(); } }),
       h('button', { type: 'button', texto: 'Todos', onclick: function () { dias = [1, 2, 3, 4, 5, 6, 7]; pintarDias(); pintarQuien(); } }));
     var dejar = p ? h('button', { type: 'button', clase: 'btn peligro', texto: 'Dejar de usar este turno', onclick: async function () {
-      if (!confirmar('¿Dejar de usar el turno de ' + p.desde + ' a ' + p.hasta + '? Ya no se pondrá en los meses nuevos; lo ya preparado se queda.')) return;
+      if (!(await preguntar({ titulo: '¿Dejar de usar el turno de ' + p.desde + ' a ' + p.hasta + '?', texto: 'No se pondrá en los meses nuevos. Lo ya preparado se queda.', si: 'Dejar de usarlo', peligro: true }, '¿Dejar de usar el turno de ' + p.desde + ' a ' + p.hasta + '? Ya no se pondrá en los meses nuevos; lo ya preparado se queda.'))) return;
       try { await B.llamar('guardar_puesto_turnos', { p: Object.assign({}, p, { comunidad_id: com.id, activo: false }) }); await hecho('Turno quitado de los habituales.'); } catch (e) { alert(B.mensaje(e)); }
     } }) : null;
     var form = formulario([
@@ -2012,7 +2016,7 @@
     var coms = datos.comunidades.filter(function (c) { return c.activo || String(c.id) === String(com); }).map(function (c) { return [c.id, c.nombre]; });
     var tras = [['', 'Nadie: queda sin cubrir']].concat(datos.trabajadores.filter(function (t) { return t.activo || (f && String(t.id) === String(f.trabajador_id)); }).map(function (t) { return [t.id, t.nombre]; }));
     var quitar = f ? h('button', { type: 'button', clase: 'btn peligro', texto: 'Quitar este turno fijo', onclick: async function () {
-      if (!confirmar('¿Quitar este turno fijo del cuadrante? Deja de salir desde hoy.')) return;
+      if (!(await preguntar({ titulo: '¿Quitar este turno fijo?', texto: 'Deja de salir desde hoy.', si: 'Quitar', peligro: true }, '¿Quitar este turno fijo del cuadrante? Deja de salir desde hoy.'))) return;
       try { await B.llamar('quitar_turno_fijo_turnos', { p_id: f.id }); await hecho('Turno quitado.'); } catch (e) { alert(B.mensaje(e)); }
     } }) : null;
     var form = formulario([
@@ -2074,7 +2078,7 @@
       h('p', { style: 'margin:8px 0 4px;font-size:17px;color:var(--tinta2)', texto: i.s }),
       h('span', { clase: 'pill ' + i.cl, texto: i.pill }),
       anulable ? h('button', { type: 'button', clase: 'btn peligro', texto: 'Anular este cambio', onclick: async function () {
-        if (!confirmar('¿Anular este cambio? Vuelve a contar el horario fijo.')) return;
+        if (!(await preguntar({ titulo: '¿Anular este cambio?', texto: 'Vuelve a contar el horario fijo.', si: 'Anular', peligro: true }, '¿Anular este cambio? Vuelve a contar el horario fijo.'))) return;
         try { await B.llamar('anular_cambio_turnos', { p_id: x.id }); await hecho('Cambio anulado.'); } catch (e) { alert(B.mensaje(e)); }
       } }) : null,
       h('button', { type: 'button', clase: 'btn sec', texto: 'Cerrar', onclick: U.cerrarHoja })));
@@ -2198,7 +2202,7 @@
       deja.length && editar ? h('p', { clase: 'nota', texto: 'Toque un turno para elegir quién lo hace.' }) : null,
       editar ? h('button', { type: 'button', clase: 'btn sec', texto: 'Cambiar las fechas', onclick: function () { formNovedad(x); } }) : null,
       editar ? h('button', { type: 'button', clase: 'btn peligro', texto: 'Anular esta novedad', onclick: async function () {
-        if (!confirmar('¿Anular la novedad de ' + nombreTra(x.trabajador_id) + '? Vuelve a contar en sus turnos.')) return;
+        if (!(await preguntar({ titulo: '¿Anular la novedad de ' + nombreTra(x.trabajador_id) + '?', texto: 'Vuelve a contar en sus turnos.', si: 'Anular', peligro: true }, '¿Anular la novedad de ' + nombreTra(x.trabajador_id) + '? Vuelve a contar en sus turnos.'))) return;
         try { await B.llamar('anular_cambio_turnos', { p_id: x.id }); await hecho('Novedad anulada.'); } catch (e) { alert(B.mensaje(e)); }
       } }) : null,
       h('button', { type: 'button', clase: 'btn sec', texto: 'Cerrar', onclick: U.cerrarHoja })));
@@ -2378,7 +2382,7 @@
         }, function () { U.avisar('No he podido saber su ubicación. Dé permiso de ubicación al navegador.'); }, { enableHighAccuracy: true, timeout: 15000 });
       } }, ic('pin', 18), 'Usar mi ubicación'));
     var archivar = x ? h('button', { type: 'button', clase: 'btn ' + (x.activo ? 'peligro' : 'sec'), texto: x.activo ? 'Archivar' : 'Recuperar', onclick: async function () {
-      if (x.activo && !confirmar('Al archivarlo deja de salir en el cuadrante y en las respuestas. No se borra nada. ¿Archivar?')) return;
+      if (x.activo && !(await preguntar({ titulo: '¿Archivar ' + x.nombre + '?', texto: 'Deja de salir en el cuadrante. No se borra nada.', si: 'Archivar', peligro: true }, 'Al archivarlo deja de salir en el cuadrante y en las respuestas. No se borra nada. ¿Archivar?'))) return;
       try { await B.llamar('guardar_comunidad_turnos', { p: { id: x.id, nombre: x.nombre, direccion: x.direccion, alias: x.alias, activo: !x.activo } }); await hecho(x.activo ? 'Archivado.' : 'Recuperado.'); }
       catch (e) { alert(B.mensaje(e)); }
     } }) : null;
@@ -2418,7 +2422,7 @@
     if (AVISAR_CONSERJE && editarTel() && telefonos == null) { cargarTelefonos().then(function () { formPersona(x); }); return; }
     var telAntes = x && telefonos ? (telefonos[String(x.id)] || '') : '';
     var archivar = x ? h('button', { type: 'button', clase: 'btn ' + (x.activo ? 'peligro' : 'sec'), texto: x.activo ? 'Archivar' : 'Recuperar', onclick: async function () {
-      if (x.activo && !confirmar('Al archivarla deja de salir en el cuadrante. No se borra nada. ¿Archivar?')) return;
+      if (x.activo && !(await preguntar({ titulo: '¿Archivar a ' + x.nombre + '?', texto: 'Deja de salir en el cuadrante. No se borra nada.', si: 'Archivar', peligro: true }, 'Al archivarla deja de salir en el cuadrante. No se borra nada. ¿Archivar?'))) return;
       try { await B.llamar('guardar_trabajador_turnos', { p: { id: x.id, nombre: x.nombre, alias: x.alias, activo: !x.activo } }); await hecho(x.activo ? 'Archivada.' : 'Recuperada.'); }
       catch (e) { alert(B.mensaje(e)); }
     } }) : null;
@@ -2706,7 +2710,7 @@
       mostrar();
     });
     quitar.addEventListener('click', async function () {
-      if (!confirmar('¿Quitar el icono? Volverá a salir la «T» de Turnos.')) return;
+      if (!(await preguntar({ titulo: '¿Quitar el icono?', texto: 'Volverá a salir la «T» de Turnos.', si: 'Quitar', peligro: true }, '¿Quitar el icono? Volverá a salir la «T» de Turnos.'))) return;
       err.hidden = true; quitar.disabled = true;
       try { actual = (await B.llamar('guardar_icono_turnos', { p_icono: null })).icono; U.avisar('Icono quitado.'); }
       catch (x) { err.textContent = B.mensaje(x); err.hidden = false; }
@@ -2757,7 +2761,7 @@
     if (opcionesAjustes().length) pm.appendChild(h('button', { type: 'button', clase: 'pm-b', 'data-m': 'ajustes', role: 'menuitem',
       onclick: function () { cerrarPerfil(); ir('ajustes'); } }, ic('ajustes', 20), 'Ajustes'));
     pm.appendChild(h('button', { type: 'button', clase: 'pm-b pm-salir', 'data-m': 'salir', role: 'menuitem',
-      onclick: function () { cerrarPerfil(); if (confirmar('¿Cerrar sesión en este móvil?')) ctx.salir(); } }, ic('salir', 20), 'Cerrar sesión'));
+      onclick: function () { cerrarPerfil(); preguntar({ titulo: '¿Cerrar sesión?', texto: 'Para volver a entrar en este móvil tendrá que acceder otra vez.', si: 'Cerrar sesión', peligro: true }, '¿Cerrar sesión en este móvil?').then(function (ok) { if (ok) ctx.salir(); }); } }, ic('salir', 20), 'Cerrar sesión'));
     var fondo = h('div', { clase: 'perfil-fondo', id: 'perfil-fondo', onclick: cerrarPerfil });
     document.body.appendChild(fondo); document.body.appendChild(pm);
     boton.setAttribute('aria-expanded', 'true');
@@ -2786,7 +2790,7 @@
     function cuadro(id, nombre, icono, sub, rojo, ancho) {
       return h('button', { type: 'button', clase: 'mc' + (rojo ? ' rojo' : '') + (ancho ? ' ancho' : ''), 'data-m': id, onclick: function () {
           if (id === 'vercomo') return elegirVista();
-          if (id === 'salir') { if (confirmar('¿Salir de su cuenta en este móvil?')) ctx.salir(); return; }
+          if (id === 'salir') { preguntar({ titulo: '¿Cerrar sesión?', texto: 'Para volver a entrar en este móvil tendrá que acceder otra vez.', si: 'Cerrar sesión', peligro: true }, '¿Salir de su cuenta en este móvil?').then(function (ok) { if (ok) ctx.salir(); }); return; }
           seccion = id === 'cuadrante' ? 'turnos' : id;
           ir(id); } },
         h('span', { clase: 'mc-ico' }, ic(icono, 26)), h('span', { clase: 'mc-txt' }, h('b', { texto: nombre }), h('small', { texto: sub || '' })));
@@ -2837,7 +2841,7 @@
           U.cerrarHoja(); ir(o[0]); } },
         h('span', { clase: 'ava' }, ic(o[3], 20)), h('div', { clase: 't' }, h('b', { texto: o[1] }), h('span', { texto: o[2] })), ic('der', 18));
     }));
-    lista.appendChild(h('button', { type: 'button', clase: 'f', 'data-m': 'salir', onclick: function () { if (confirmar('¿Salir de su cuenta en este móvil?')) ctx.salir(); } },
+    lista.appendChild(h('button', { type: 'button', clase: 'f', 'data-m': 'salir', onclick: function () { preguntar({ titulo: '¿Cerrar sesión?', texto: 'Para volver a entrar en este móvil tendrá que acceder otra vez.', si: 'Cerrar sesión', peligro: true }, '¿Salir de su cuenta en este móvil?').then(function (ok) { if (ok) ctx.salir(); }); } },
       h('span', { clase: 'ava', style: 'background:var(--mal-s);color:var(--mal)' }, ic('salir', 20)), h('div', { clase: 't' }, h('b', { texto: 'Salir' }), h('span', { texto: yo.email || '' }))));
     // v0.10.16: la versión, al final del menú del perfil (antes arriba, en la cabecera).
     U.abrirHoja(yo.nombre, h('div', {}, h('p', { clase: 'nota', style: 'padding:2px 0 8px', texto: (yo.rol || '') + ' · ' + ((yo.marca && yo.marca.nombre) || '') }), lista,

@@ -85,6 +85,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       geolocation: { latitude: 37.37601, longitude: -5.99852 }, permissions: ['geolocation'] });
     await ctx.route('https://dorunbacwnkwdatfscri.supabase.co/**', supabaseFalso);
     await ctx.addInitScript(() => { window.open = (u) => { window.__abierto = u; }; });
+    // v0.26.4: las preguntas son hojas de la app; se aceptan solas salvo en las pruebas que las miran (window.__pregManual).
+    await ctx.addInitScript(() => { setInterval(() => { if (window.__pregManual) return; const b = document.getElementById('preg-si'); if (b && !b.__t) { b.__t = 1; setTimeout(() => b.click(), 120); } }, 100); });
     if (conVoz) await ctx.addInitScript(VOZ_SIMULADA);
     if (viejas) await ctx.addInitScript(() => { window.TURNOS_PESTANAS_VIEJAS = true; });
     const p = await ctx.newPage();
@@ -258,7 +260,18 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (!/Deshacer/.test(res.deshacerAviso) || /Eloy Cinco/.test(res.antesDeshacer) || !/Eloy Cinco/.test(res.trasDeshacer.turno) || !/Deshecho/.test(res.trasDeshacer.aviso) || res.trasDeshacer.caja)
     errores.push('deshacerTurno: ' + JSON.stringify([res.deshacerAviso, res.antesDeshacer, res.trasDeshacer]));
   await d.click('#dia-2026-12-16 .cm-p >> nth=0'); await d.waitForTimeout(200);
-  await d.click('#hoja button:has-text("Quitar este turno")'); await d.waitForTimeout(800);
+  // v0.26.4: la pregunta sale en una hoja de la app; «Cancelar» deja la hoja del turno abierta.
+  await d.evaluate(() => { window.__pregManual = true; });
+  await d.click('#hoja button:has-text("Quitar este turno")'); await d.waitForSelector('#preg-si');
+  res.pregunta = { titulo: await d.locator('#preg h3').innerText(), texto: await d.locator('#preg p >> nth=0').innerText(), si: await d.locator('#preg-si').innerText(),
+    rojo: await d.$eval('#preg-si', (b) => getComputedStyle(b).backgroundColor), dice: await d.evaluate(() => /autonomialab\.es dice/.test(document.body.innerText)) };
+  await d.screenshot({ path: CAP + '/m67-pregunta.png' });
+  await d.click('#preg-no'); await d.waitForTimeout(300);
+  res.pregunta.trasCancelar = { preg: await d.locator('#preg').count(), hoja: await d.locator('#hoja button:has-text("Quitar este turno")').count() };
+  await d.click('#hoja button:has-text("Quitar este turno")'); await d.waitForSelector('#preg-si'); await d.click('#preg-si'); await d.waitForTimeout(800);
+  await d.evaluate(() => { window.__pregManual = false; });
+  if (!/^¿Quitar este turno\?$/.test(res.pregunta.titulo) || !/Ese día no se hará/.test(res.pregunta.texto) || res.pregunta.si !== 'Quitar el turno' || res.pregunta.rojo !== 'rgb(180, 54, 28)' || res.pregunta.dice || res.pregunta.trasCancelar.preg || !res.pregunta.trasCancelar.hoja)
+    errores.push('pregunta: ' + JSON.stringify(res.pregunta));
   res.dia15y16 = (await d.locator('#dia-2026-12-15').innerText()).replace(/\n+/g, ' | ') + ' // ' + (await d.locator('#dia-2026-12-16').innerText()).replace(/\n+/g, ' | ');
   res.kpis2 = await d.locator('.kpis').count(); res.barraMes = await d.$$eval('.mesl-bloque .hoyl-barra button', (bs) => bs.map((x) => x.innerText + (x.classList.contains('on') ? '*' : '')).join(','));
   await d.screenshot({ path: CAP + '/m7-mes-cambiado.png', fullPage: true });
