@@ -95,6 +95,13 @@ for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql dato
 done
 psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_esperas -f pruebas/esperas.test.sql | tail -1
 
+# v0.25: historial de todos los cambios (dos veces: no rompe).
+dropdb --if-exists turnos_historial && createdb turnos_historial
+for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql datos/cambios/2026-12-13-turnos-plataforma.sql datos/cambios/2026-12-13-turnos-enlaces.sql datos/cambios/2026-12-13-turnos-roles.sql datos/cambios/2026-12-13-turnos-cuatro-roles.sql datos/cambios/2026-12-14-turnos-cuadrante-mes.sql datos/cambios/2026-12-18-turnos-borrador.sql datos/cambios/2026-12-18-turnos-novedades.sql datos/cambios/2026-12-19-turnos-manifiesto.sql datos/cambios/2026-12-19-turnos-icono.sql datos/cambios/2026-12-19-turnos-telefonos.sql datos/cambios/2026-12-20-turnos-envio-comunidad.sql datos/cambios/2026-12-20-turnos-esperas.sql datos/cambios/2026-12-20-turnos-historial.sql datos/cambios/2026-12-20-turnos-historial.sql; do
+  psql -q -X -v ON_ERROR_STOP=1 -d turnos_historial -f $f
+done
+psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_historial -f pruebas/historial.test.sql | tail -1
+
 # La empresa de prueba pasa a ser Timón (como en Supabase), y repetirlo no cambia nada.
 dropdb --if-exists turnos_timon && createdb turnos_timon
 psql -q -X -v ON_ERROR_STOP=1 -d turnos_timon -f pruebas/base-simulada.sql

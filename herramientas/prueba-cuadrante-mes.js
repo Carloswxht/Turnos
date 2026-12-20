@@ -27,7 +27,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_cmes && createdb turnos_cmes');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -234,6 +234,29 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await d.evaluate(() => TurnosUI.cerrarHoja()); await d.waitForTimeout(200);
   }
   if (!/Quedan? \d+ por cubrir/.test(res.siguiente) || !res.siguienteAbre || !res.siguienteAbre.hoja || !/Sin cubrir/.test(res.siguienteAbre.cab) || res.siguienteAbre.aviso) errores.push('siguiente: ' + JSON.stringify([res.siguiente, res.siguienteAbre]));
+  // v0.25: quien ya tiene el turno no sale en la lista; «Deshacer» lo deja como estaba; el turno enseña su último cambio.
+  await d.click('#dia-2026-12-17 .cm-p >> nth=0'); await d.waitForTimeout(300);
+  res.quitarActual = await d.evaluate(() => {
+    const cab = document.querySelector('#hoja .tc-quien b').innerText.trim();
+    const nombres = [...document.querySelectorAll('#hoja .op[data-id]')].filter((o) => o.dataset.id !== '').map((o) => o.querySelector('span').firstChild.textContent.trim());
+    return { cab, enLista: nombres.includes(cab), n: nombres.length, sinCubrir: !!document.querySelector('#hoja .op[data-id=""]') };
+  });
+  await d.waitForSelector('#turno-historial-ver', { timeout: 4000 }).catch(() => {});
+  res.histTurno = await d.locator('#turno-historial-ver').innerText().catch(() => '');
+  if (res.histTurno) { await d.click('#turno-historial-ver'); await d.waitForTimeout(150); res.histTurnoLista = (await d.locator('#turno-historial .hi-lista').innerText()).replace(/\n+/g, ' | '); }
+  await d.screenshot({ path: CAP + '/m63-turno-historial.png' });
+  if (res.quitarActual.enLista || !res.quitarActual.n || !res.quitarActual.sinCubrir || !/^Último cambio: Usted · hoy, \d+:\d\d/.test(res.histTurno) || !/Puso a Eloy Cinco en el turno/.test(res.histTurnoLista || ''))
+    errores.push('quitarActual/histTurno: ' + JSON.stringify([res.quitarActual, res.histTurno, res.histTurnoLista]));
+  await d.locator('#hoja .op[data-id]:visible').filter({ hasNotText: 'Sin cubrir' }).first().click(); await d.waitForTimeout(150);
+  await d.click('#guardar-turno'); await d.waitForTimeout(300);
+  if (await d.locator('#conf-si').count()) await d.click('#conf-si'); await d.waitForTimeout(900);
+  res.deshacerAviso = (await d.locator('#siguiente').innerText().catch(() => '')).replace(/\n+/g, ' | ');
+  res.antesDeshacer = (await d.locator('#dia-2026-12-17 .cm-p >> nth=0').innerText()).replace(/\n+/g, ' | ');
+  await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m64-deshacer.png' });
+  if (await d.locator('#deshacer-turno').count()) { await d.click('#deshacer-turno'); await d.waitForTimeout(1000); }
+  res.trasDeshacer = { turno: (await d.locator('#dia-2026-12-17 .cm-p >> nth=0').innerText()).replace(/\n+/g, ' | '), aviso: await d.locator('#aviso').innerText(), caja: await d.locator('#siguiente').count() };
+  if (!/Deshacer/.test(res.deshacerAviso) || /Eloy Cinco/.test(res.antesDeshacer) || !/Eloy Cinco/.test(res.trasDeshacer.turno) || !/Deshecho/.test(res.trasDeshacer.aviso) || res.trasDeshacer.caja)
+    errores.push('deshacerTurno: ' + JSON.stringify([res.deshacerAviso, res.antesDeshacer, res.trasDeshacer]));
   await d.click('#dia-2026-12-16 .cm-p >> nth=0'); await d.waitForTimeout(200);
   await d.click('#hoja button:has-text("Quitar este turno")'); await d.waitForTimeout(800);
   res.dia15y16 = (await d.locator('#dia-2026-12-15').innerText()).replace(/\n+/g, ' | ') + ' // ' + (await d.locator('#dia-2026-12-16').innerText()).replace(/\n+/g, ' | ');
@@ -571,6 +594,16 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d2.$eval('.hoyl-barra', (b) => { b.scrollTop = b.scrollHeight; }); await d2.locator('.hoyl-barra button').last().click(); await d2.waitForTimeout(150);
   res.ultima = (await d2.locator('.hoyl-cab h2').innerText());
   await d2.screenshot({ path: CAP + '/m10d-muchas-abajo.png' });
+  // v0.25: «Historial de cambios» en Inicio, con quién, cuándo y qué había antes.
+  await pestana(d, 'historial'); await d.waitForSelector('#historial-lista .hi-f', { timeout: 5000 }).catch(() => {});
+  for (let i = 0; i < 10 && await d.locator('#historial-mas:visible').count(); i++) { await d.click('#historial-mas'); await d.waitForTimeout(500); }
+  res.historial = await d.$$eval('#historial-lista .hi-f', (fs) => fs.map((f) => f.innerText.replace(/\n+/g, ' | ')));
+  res.historialDias = await d.$$eval('#historial-lista .hi-dia', (x) => x.map((e) => e.innerText));
+  await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m65-historial.png' });
+  const hx = res.historial.join(' // ');
+  if (!/Rellenó diciembre con los turnos de siempre/.test(hx) || !/Deshizo un cambio: volvió a poner a Eloy Cinco en el turno del/.test(hx) || !/Puso a \S+ \S+ en el turno del/.test(hx) || !/Dejó sin cubrir/.test(hx)
+    || !/Quitó el turno del/.test(hx) || !/Antes: /.test(hx) || !/^Usted/.test(res.historial[0] || '') || !/^hoy$/i.test(res.historialDias[0] || '') || await corta(d))
+    errores.push('historial: ' + JSON.stringify([res.historial.slice(0, 8), res.historialDias]));
   // Encargado (Ver como): preguntar por voz y «Todos los turnos».
   await menu(d, 'vercomo'); await d.waitForTimeout(200);
   await d.click('#hoja [data-vista="encargado"]'); await d.waitForTimeout(800);
