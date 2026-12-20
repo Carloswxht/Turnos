@@ -497,7 +497,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.pestanaInicial = await d.$eval('#vista .tit h1', (x) => x.innerText.trim());
   await pestana(d, 'cuadrante');
   await d.waitForSelector('#enviar-mes');
-  await d.click('#enviar-mes'); await d.waitForTimeout(900);
+  await d.click('#enviar-mes'); await d.waitForSelector('#envio-si'); res.envioHoja = (await d.locator('#hoja h3').innerText()); await d.screenshot({ path: CAP + '/m66-envio-hoja.png' }); await d.click('#envio-si'); await d.waitForTimeout(900);
   res.avisoEnviar = await d.locator('#aviso').innerText();
   res.estadoDespues = { pill: await d.locator('#mes-borrador').count(), boton: await d.locator('#enviar-mes').count() };
   // v0.22: solo se envía la comunidad elegida; las demás siguen en borrador. Luego se envían también, para lo que sigue.
@@ -512,7 +512,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const borr = await d.locator('#mes-borrador').count(), conTurnos = await d.locator('#vista .banda-dia').count();
     res.otrasComunidades.push(nom + (!conTurnos ? ': sin turnos' : borr ? ': borrador' : ': enviada'));
     if (conTurnos && !borr) errores.push('otra comunidad enviada sin enviarla: ' + nom);
-    if (borr) { if (!res.otraBorrador) { res.otraBorrador = true; await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m57-otra-borrador.png' }); } await d.click('#enviar-mes'); await d.waitForTimeout(900); }
+    if (borr) { if (!res.otraBorrador) { res.otraBorrador = true; await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m57-otra-borrador.png' }); } await d.click('#enviar-mes'); await d.waitForSelector('#envio-si'); await d.click('#envio-si'); await d.waitForTimeout(900); }
   }
   if (res.estadoDespues.pill || res.estadoDespues.boton) errores.push('envioComunidad: ' + JSON.stringify([res.estadoDespues, res.otrasComunidades]));
   await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(250);

@@ -953,6 +953,7 @@
 
   // v0.22: el estado del mes de la comunidad elegida. Enviada: nada (el aviso de lo que falta va arriba). En borrador:
   // «Borrador» junto al mes y el botón fino para enviarla.
+  var ENVIO_HOJA = true;   // v0.26.2: en false, la pregunta del navegador de antes
   function estadoComunidad(c, cu, sin, mes) {
     faltaMes = sin;
     var com = porId(activas(), comSel); if (!com) return;
@@ -964,12 +965,24 @@
     var sinC = cu.turnos.filter(function (t) { return t.id && !t.trabajador && t.comunidad === 'c' + com.id; }).length;
     c.appendChild(h('button', { type: 'button', clase: 'btn enviar-fino', id: 'enviar-mes', onclick: async function (ev) {
       var b = ev.currentTarget;
-      var txt = (sinC ? (sinC === 1 ? 'En ' + com.nombre + ' queda 1 turno sin cubrir. ' : 'En ' + com.nombre + ' quedan ' + sinC + ' turnos sin cubrir. ') : '') +
-        '¿Enviar ' + mes + ' de ' + com.nombre + ' a sus conserjes? Desde ahora lo verán en su móvil, y lo que cambie después también. Las demás comunidades siguen como están.';
-      if (!confirmar(txt)) return;
-      b.disabled = true;
-      try { await B.llamar('enviar_mes_comunidad_turnos', { p_mes: mesSel, p_comunidad: com.id }); await hecho(U.mayus(mes) + ' de ' + com.nombre + ' enviado a los conserjes.'); }
-      catch (e) { alert(B.mensaje(e)); b.disabled = false; }
+      async function enviar() {
+        b.disabled = true;
+        try { await B.llamar('enviar_mes_comunidad_turnos', { p_mes: mesSel, p_comunidad: com.id }); await hecho(U.mayus(mes) + ' de ' + com.nombre + ' enviado a los conserjes.'); }
+        catch (e) { alert(B.mensaje(e)); b.disabled = false; }
+      }
+      if (!ENVIO_HOJA) {
+        var txt = (sinC ? (sinC === 1 ? 'En ' + com.nombre + ' queda 1 turno sin cubrir. ' : 'En ' + com.nombre + ' quedan ' + sinC + ' turnos sin cubrir. ') : '') +
+          '¿Enviar ' + mes + ' de ' + com.nombre + ' a sus conserjes? Desde ahora lo verán en su móvil, y lo que cambie después también. Las demás comunidades siguen como están.';
+        if (confirmar(txt)) enviar();
+        return;
+      }
+      // v0.26.2 (Carlos, 20 dic: «Enviar actualización de turnos a los conserjes de… quita el título…»): hoja propia de la app.
+      var caja = h('div', { clase: 'salir-preg envio-preg', id: 'envio-preg' },
+        h('p', { texto: 'Los conserjes de ' + com.nombre + ' verán ' + mes + ' en su móvil. Los cambios que haga después les llegarán al momento. Las demás comunidades no cambian.' }),
+        sinC ? h('p', { clase: 'envio-sin', texto: sinC === 1 ? 'Queda 1 turno sin cubrir.' : 'Quedan ' + sinC + ' turnos sin cubrir.' }) : null,
+        h('button', { type: 'button', clase: 'btn', id: 'envio-si', onclick: function () { U.cerrarHoja(); enviar(); } }, ic('nav', 20), 'Enviar a los conserjes'),
+        h('button', { type: 'button', clase: 'btn sec', id: 'envio-no', onclick: function () { U.cerrarHoja(); } }, 'Cancelar'));
+      U.abrirHoja('Enviar actualización de turnos a los conserjes de ' + com.nombre, caja);
     } }, ic('nav', 18), h('span', { texto: 'Enviar a los conserjes de ' + com.nombre })));
   }
 
