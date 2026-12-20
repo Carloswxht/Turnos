@@ -1062,3 +1062,9 @@ button.pend-f:active { background: var(--marca-s); }
 .esp-caja .esp-b button:disabled { opacity: .6; }
 .esp-caja .esp-otra { margin-top: 8px; width: 100%; min-height: 42px; border-radius: 12px; border: 1.5px solid #1E7B4F; background: #fff; color: #1E7B4F; font: inherit; font-size: 15px; font-weight: 700; }
 .pend-f.av .pend-ico svg { color: var(--av); }
+
+/* v0.24.1 · al tocar «Llamar» o «WhatsApp», la espera se apunta sola: «Esperando respuesta de Ana» con «Deshacer». */
+.avisar .av-esperando p { display: flex; align-items: center; gap: 8px; color: var(--av); }
+.avisar .av-esperando small { margin-bottom: 0; color: var(--tinta-s, #5B6270); }
+.avisar .av-esperando .av-deshacer { margin-top: 10px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #E0C48A; background: #fff; color: var(--tinta); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.avisar .av-esperando .av-deshacer:active { transform: scale(.98); }

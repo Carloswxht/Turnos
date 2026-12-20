@@ -1155,7 +1155,15 @@
     if (h1.length) filas.push({ id: 'pend-huecos', tono: 'mal', ico: 'alerta', t: (h1.length === 1 ? 'Falta 1 turno por cubrir' : 'Faltan ' + h1.length + ' turnos por cubrir') + ' en ' + nombreMes(mes1).toLowerCase(),
       s: 'El más cercano: ' + textoHueco(h1[0]), ir: function () { abrirHueco(h1[0]); } });
     var esp = ESPERAR_RESPUESTA ? turnosEsperando() : [];
-    if (esp.length) filas.push({ id: 'pend-esperas', tono: 'av', ico: 'chat',
+    // v0.24.1: cada turno que espera respuesta, en su fila (hasta 5; si hay más, «Ver los N»).
+    if (esp.length && PENDIENTE_CADA_ESPERA) {
+      esp.slice(0, esp.length > 5 ? 4 : 5).forEach(function (x, i) {
+        var masViejo = x.esperas.reduce(function (m, e) { return !m || e.creado_en < m ? e.creado_en : m; }, null);
+        filas.push({ id: i ? 'pend-espera-' + i : 'pend-esperas', tono: 'av', ico: 'chat', t: 'Esperando respuesta de ' + nombresEspera(x.esperas),
+          s: textoHueco(x.turno) + ' · Le preguntó ' + haceCuanto(masViejo), ir: function () { abrirHueco(x.turno); } });
+      });
+      if (esp.length > 5) filas.push({ id: 'pend-esperas-todas', tono: 'av', ico: 'chat', t: 'Ver los ' + esp.length + ' turnos esperando respuesta', s: 'Del más cercano al más lejano', ir: function () { hojaEsperando(esp); } });
+    } else if (esp.length) filas.push({ id: 'pend-esperas', tono: 'av', ico: 'chat',
       t: 'Esperando respuesta: ' + (esp.length === 1 ? '1 turno' : esp.length + ' turnos'),
       s: esp.length === 1 ? nombresEspera(esp[0].esperas) + ' · ' + textoHueco(esp[0].turno) : 'El primero: ' + textoHueco(esp[0].turno),
       ir: function () { if (esp.length === 1) abrirHueco(esp[0].turno); else hojaEsperando(esp); } });
@@ -1242,7 +1250,7 @@
   // «¿Apunto que espera la respuesta de Ana?». El turno sigue sin cubrir, pero sale en ámbar «Esperando a Ana» en el
   // mes, en «Pendiente» de Inicio, y al abrirlo, «Dijo que sí» / «Dijo que no». Se guarda en la base (esperas_turnos):
   // solo el dueño y Administración. En false, como la v0.23.
-  var ESPERAR_RESPUESTA = true;
+  var ESPERAR_RESPUESTA = true, APUNTAR_SOLO = true, PENDIENTE_CADA_ESPERA = true;
   function esperasDe(id) { return ((datos && datos.esperas) || []).filter(function (e) { return String(e.turno_id) === String(id); }); }
   function nombresEspera(es) {
     var n = es.map(function (e) { return nombreTra(e.trabajador_id).split(' ')[0]; });
@@ -1334,10 +1342,47 @@
     if (!id) return;
     var caja = h('div', { clase: 'avisar', id: 'avisar' });
     b.insertAdjacentElement('afterend', caja);
-    // v0.24: después de llamar o escribir, «¿Apunto que espera la respuesta de Ana?».
+    // v0.24.1 (Carlos: «cuando envío el WhatsApp ya me salgo de la aplicación… la pregunta ya no la estoy viendo»): al
+    // tocar «Llamar» o «WhatsApp» se apunta sola la espera, antes de salir, y queda «Esperando respuesta de Ana» con
+    // «Deshacer». En false (APUNTAR_SOLO), la pregunta «¿Apunto…?» de la v0.24.
     function yaEspera() { return esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === String(id); }); }
+    function sePuedeEsperar() { return ESPERAR_RESPUESTA && t.id && !t.trabajador && t.fecha >= U.hoy() && caja.isConnected; }
+    async function refrescarEsperas() {
+      datos.esperas = await B.llamar('esperas_turnos').catch(function () { return datos.esperas || []; }) || [];
+      if (pestana !== 'preguntar') { var y = window.scrollY; pintar(); window.scrollTo(0, y); }
+    }
+    function cajaEsperando(estado) {
+      var v = document.getElementById('av-esperando'); if (v) v.remove();
+      var pila = nombreTra(id).split(' ')[0];
+      var er = h('p', { clase: 'err', hidden: true });
+      var des = h('button', { type: 'button', clase: 'av-deshacer', id: 'av-deshacer', texto: 'Deshacer', onclick: async function () {
+        des.disabled = true; er.hidden = true;
+        try {
+          await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'anulada' });
+          var w = document.getElementById('av-esperando'); if (w) w.remove();
+          U.avisar('Quitado: ya no espera la respuesta de ' + pila + '.');
+          await refrescarEsperas();
+        } catch (x) { er.textContent = B.mensaje(x); er.hidden = false; des.disabled = false; }
+      } });
+      var otra = h('button', { type: 'button', clase: 'av-deshacer', id: 'av-reintentar', texto: 'Volver a intentarlo', onclick: function () { apuntarAlSalir(); } });
+      var box = h('div', { clase: 'av-esperar av-esperando', id: 'av-esperando', role: 'status' },
+        h('p', {}, ic('chat', 17), estado === 'error' ? 'No se pudo apuntar la espera' : 'Esperando respuesta de ' + pila),
+        h('small', { texto: estado === 'error' ? 'Revise la conexión.' : 'El turno sigue sin cubrir hasta que conteste.' }),
+        estado === 'error' ? otra : estado === 'ok' ? des : null, er);
+      caja.appendChild(box);
+      return box;
+    }
+    function apuntarAlSalir() {
+      if (!sePuedeEsperar()) return;
+      if (yaEspera()) { cajaEsperando('ok'); return; }
+      cajaEsperando('guardando');
+      B.llamar('esperar_respuesta_turnos', { p_turno: Number(t.id), p_trabajador: Number(id) })
+        .then(function () { if (caja.isConnected) cajaEsperando('ok'); return refrescarEsperas(); })
+        .catch(function () { if (caja.isConnected) cajaEsperando('error'); });
+    }
     function preguntarEspera() {
-      if (!ESPERAR_RESPUESTA || !t.id || t.trabajador || t.fecha < U.hoy() || yaEspera() || document.getElementById('av-esperar') || !caja.isConnected) return;
+      if (APUNTAR_SOLO) return;
+      if (!sePuedeEsperar() || yaEspera() || document.getElementById('av-esperar')) return;
       var pila = nombreTra(id).split(' ')[0];
       var er = h('p', { clase: 'err', hidden: true });
       var si = h('button', { type: 'button', clase: 'btn', id: 'av-esperar-si', texto: 'Sí, apuntar', onclick: async function () {
@@ -1352,6 +1397,7 @@
       caja.appendChild(pregunta);
       setTimeout(function () { try { pregunta.scrollIntoView({ block: 'end', behavior: 'smooth' }); } catch (x) {} }, 50);
     }
+    function alContactar() { if (APUNTAR_SOLO) apuntarAlSalir(); else setTimeout(preguntarEspera, 400); }
     function pintarCaja() {
       caja.innerHTML = '';
       var tel = telefonos && telefonos[String(id)], nom = nombreTra(id), pila = nom.split(' ')[0];
@@ -1359,9 +1405,9 @@
         var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '?';
         caja.appendChild(h('p', { clase: 'av-t', texto: 'Avísele antes de guardar' }));
         caja.appendChild(h('div', { clase: 'av-b' },
-          h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel, onclick: function () { setTimeout(preguntarEspera, 400); } }, ic('tel', 19), 'Llamar'),
-          h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', onclick: function () { setTimeout(preguntarEspera, 400); } }, ic('chat', 19), 'WhatsApp')));
-        if (yaEspera()) caja.appendChild(h('p', { clase: 'av-ya', id: 'av-ya' }, ic('chat', 15), 'Ya espera su respuesta'));
+          h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel, onclick: alContactar }, ic('tel', 19), 'Llamar'),
+          h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', onclick: alContactar }, ic('chat', 19), 'WhatsApp')));
+        if (yaEspera() && sePuedeEsperar()) { if (APUNTAR_SOLO) cajaEsperando('ok'); else caja.appendChild(h('p', { clase: 'av-ya', id: 'av-ya' }, ic('chat', 15), 'Ya espera su respuesta')); }
         return;
       }
       var abrir = h('button', { type: 'button', clase: 'av-anadir', id: 'av-anadir', onclick: function () {

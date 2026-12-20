@@ -333,22 +333,27 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       await d.click('[data-prueba="hueco"]'); await d.waitForTimeout(300);
       await d.locator('#hoja .op[data-id]', { hasText: nombre }).first().click(); await d.waitForSelector('#av-wa');
       await d.evaluate(() => document.getElementById('av-wa').addEventListener('click', (e) => e.preventDefault()));
-      await d.click('#av-wa'); await d.waitForSelector('#av-esperar');
+      await d.click('#av-wa'); await d.waitForSelector('#av-esperando #av-deshacer');
     };
     await abrirWa('Ana Uno');
-    res.esperarPregunta = (await d.locator('#av-esperar').innerText()).replace(/\n+/g, ' | ');
-    await d.locator('#av-esperar').scrollIntoViewIfNeeded(); await d.screenshot({ path: CAP + '/m59-esperar.png' });
-    await d.click('#av-esperar-si'); await d.waitForTimeout(900);
+    res.esperarPregunta = (await d.locator('#av-esperando').innerText()).replace(/\n+/g, ' | ');
+    await d.locator('#av-esperando').scrollIntoViewIfNeeded(); await d.screenshot({ path: CAP + '/m59-esperar.png' });
+    // «Deshacer» la quita; al volver a tocar WhatsApp se apunta otra vez.
+    await d.click('#av-deshacer'); await d.waitForTimeout(700);
+    res.deshacer = await d.locator('#av-esperando').count();
+    await d.click('#av-wa'); await d.waitForSelector('#av-esperando #av-deshacer');
+    if (res.deshacer) errores.push('deshacer: sigue la caja');
+    await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(600);
     await huecoFuturo();
     res.esperandoMes = await d.evaluate((id) => Array.from(document.querySelectorAll('#' + id + ' .mesl-t.espera')).map((x) => x.innerText.replace(/\n+/g, ' ')), diaHueco);
     await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
     await d.evaluate((id) => document.getElementById(id).scrollIntoView(), diaHueco); await d.screenshot({ path: CAP + '/m60-esperando-mes.png' });
-    if (!/¿Apunto que espera la respuesta de Ana\?/.test(res.esperarPregunta) || !res.esperandoMes.some((x) => /Esperando a Ana/.test(x))) errores.push('esperar: ' + JSON.stringify([res.esperarPregunta, res.esperandoMes]));
+    if (!/Esperando respuesta de Ana/.test(res.esperarPregunta) || !res.esperandoMes.some((x) => /Esperando a Ana/.test(x))) errores.push('esperar: ' + JSON.stringify([res.esperarPregunta, res.esperandoMes]));
     // «Pendiente» en Inicio, y su fila abre el turno con la caja «Esperando respuesta».
     await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(400);
     res.pendEsperas = (await d.locator('#pend-esperas').count()) ? (await d.locator('#pend-esperas').innerText()).replace(/\n+/g, ' | ') : null;
     await d.screenshot({ path: CAP + '/m61-pendiente-esperando.png' });
-    if (!res.pendEsperas || !/Esperando respuesta: 1 turno/.test(res.pendEsperas) || !/Ana/.test(res.pendEsperas)) errores.push('pendEsperas: ' + res.pendEsperas);
+    if (!res.pendEsperas || !/Esperando respuesta de Ana/.test(res.pendEsperas) || !/Le preguntó/.test(res.pendEsperas)) errores.push('pendEsperas: ' + res.pendEsperas);
     if (res.pendEsperas) {
       await d.click('#pend-esperas'); await d.waitForSelector('#esperas');
       res.cajaEsperas = (await d.locator('#esperas').innerText()).replace(/\n+/g, ' | ');
@@ -363,7 +368,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       res.trasNoMes = await d.evaluate((id) => document.querySelectorAll('#' + id + ' .mesl-t.espera').length, diaHueco);
       if (res.trasNoMes) errores.push('trasNoMes: sigue en ámbar');
       // Otra vez, y ahora «Dijo que sí»: con la pregunta de siempre, Ana queda en el turno y la espera se cierra.
-      await abrirWa('Ana Uno'); await d.click('#av-esperar-si'); await d.waitForTimeout(900);
+      await abrirWa('Ana Uno'); await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(600);
       await huecoFuturo(); await d.click('[data-prueba="hueco"]'); await d.waitForSelector('#esperas');
       await d.click('#esperas .esp-si'); await d.waitForSelector('#conf-si'); await d.click('#conf-si'); await d.waitForTimeout(1200);
       res.trasSi = await d.evaluate((id) => Array.from(document.querySelectorAll('#' + id + ' .mesl-t')).map((x) => x.innerText.replace(/\n+/g, ' ')), diaHueco);
