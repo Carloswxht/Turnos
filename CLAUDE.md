@@ -205,6 +205,20 @@ Las bases comunes están en `PLATAFORMA.md` (copia tal cual de la maestra de `Ca
 - 12 dic 2026: **v0.1, prototipo de la Fase 1** (pantalla del encargado con datos de ejemplo, sin base ni IA). Probado con 20 preguntas automáticas y en Chromium a 390 px sin errores.
 - 12 dic 2026: alta en el repositorio: `PLATAFORMA.md` v16 copiado tal cual de la maestra, este `CLAUDE.md` y `.gitignore` de secretos.
 
+## Ideas para el dueño (20 dic 2026; análisis pedido por Carlos, sin decidir: no hacer nada sin su «sí»)
+Carlos: «dime para el dueño qué otras aplicacioncitas podemos poner». El dueño no hace los cuadrantes (eso es Administración): quiere saber cómo va el negocio sin llamar, ganar más y quedar bien ante las comunidades. Hoy casi nada de la app es para él. Ideas, de más a menos valor:
+1. **Horas del mes, por comunidad y por persona** (recomendada para empezar): «El Refugio: 360 h en diciembre» (para facturar y demostrar el servicio) y «Ana: 160 h» (para la nómina), con PDF/Excel para la gestoría. Sin cambios en la base: se calcula como las horas de la v0.23 (`CU.construir`).
+2. **Rentabilidad por comunidad:** lo que paga cada comunidad al mes y lo que cuesta la hora del conserje → «El Refugio le deja 600 €/mes; San Nicolás 2 le cuesta dinero». Toca la base (precio de cada comunidad y coste por hora). La que más «enamora» al dueño.
+3. **Informe mensual para cada comunidad:** PDF con el logo y los colores de la empresa para el presidente («Servicio de diciembre: 100 % de los turnos cubiertos, 372 horas»). Imagen ante las comunidades y ayuda a renovar. Reutiliza la 1.
+4. **Fichaje del conserje (registro de jornada, obligatorio en España):** «Entro» / «Salgo» desde su app con hora y sitio; el dueño ve quién ha llegado. Ojo: «control de horario» es un producto futuro aparte en las bases: decidir con Carlos si va dentro de Turnos.
+5. **Partes e incidencias:** el conserje apunta con foto («Fuga de agua en el portal 2»); el dueño lo ve y lo pasa a la comunidad. Ojo: se parece a la «bitácora», otro producto futuro de las bases.
+6. **Vacaciones pedidas desde la app:** el conserje pide días, el dueño o Administración aprueban con un toque, saldo de días que le quedan; al aprobar se apunta sola la novedad.
+7. **Contratos de las comunidades:** fecha de renovación, cuota, presidente y su teléfono; aviso «El contrato de Panorama III vence en 30 días».
+8. **Avisos al móvil:** al dueño «Turno sin cubrir mañana»; al conserje «Mañana trabaja en El Refugio a las 7:00» (ya apuntada antes).
+9. **Pregúntele a Turnos (voz con IA):** «¿Cuántas horas ha hecho Luis este mes?», «¿qué comunidad tiene más huecos?». Es la Fase 2 pendiente (Edge Function con Claude Haiku 5.5; Carlos pone la clave en Supabase).
+- Cuidado: nunca datos de salud (motivo de la baja, reconocimientos médicos); absentismo solo en cifras de toda la empresa, no rankings de personas (revisar con el asesor). Algunas podrían ir solo en los planes Profesional y Empresa.
+- Orden recomendado: 1 → 3 → 2.
+
 ## Pendiente
 - **Bases v24 (logo del cliente, obligatorio):** el dueño debe poder subir su logo desde su panel (hoy solo se pega una dirección `https`; el icono de la app sí se sube desde la v0.18). Seguir el punto 2 de las bases: almacén `logos-turnos`, Edge Function `subir-logo-turnos` (PNG/JPG/WebP, máx. 2 MB, recortado a 512 px), y usarlo en cabecera, entrada, icono y correos. **Proponer a Carlos en una línea y hacerlo con su «sí»** («Logo v24: el dueño aún no puede subirlo. ¿Lo hago?»). Se puede aprovechar `archivos-turnos` (v0.18).
 - **Bases v22 (calidad) y v23 (fallos aprendidos F1–F3):** sin revisar contra Turnos; proponérselo a Carlos.
