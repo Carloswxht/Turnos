@@ -27,7 +27,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_cmes && createdb turnos_cmes');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -308,6 +308,71 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (res.avisar.llamar !== 'tel:612345678' || !/^https:\/\/wa\.me\/34612345678\?text=Hola Ana, ¿puede hacer el turno del miércoles 16 de diciembre, de 23:00 a 7:00, en Edificio Sur\?$/.test(res.avisar.wa)
     || !/no es válido/.test(res.telMalo) || res.avisarOtro.cajas !== 1 || res.avisarOtro.anadir !== 1) errores.push('avisar: ' + JSON.stringify([res.telMalo, res.avisar, res.avisarOtro]));
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  // v0.24: «Esperando respuesta». Un turno sin cubrir de hoy en adelante: WhatsApp a Ana → «¿Apunto que espera…?» →
+  // sale en ámbar en el mes y en «Pendiente»; «Dijo que no» lo quita; otra vez y «Dijo que sí» la pone en el turno.
+  const huecoFuturo = async () => d.evaluate(() => {
+    const hoy = new Date().toISOString().slice(0, 10);
+    const xs = Array.from(document.querySelectorAll('.mesl-t.cm-p.x')).filter((x) => (x.closest('.mesl-dia') || {}).id >= 'dia-' + hoy);
+    if (!xs.length) return null;
+    xs[0].setAttribute('data-prueba', 'hueco'); return xs[0].closest('.mesl-dia').id;
+  });
+  const elegirComHueco = async () => {
+    for (let i = 0; i < 6; i++) {
+      const dd = await huecoFuturo(); if (dd) return dd;
+      await d.click('#tabs [data-p="elegir-com"]'); await d.waitForTimeout(250);
+      const filas = d.locator('#elegir-lista .f:not([data-acc])'); const n = await filas.count();
+      if (i >= n) { await d.click('.dp-x'); return null; }
+      await filas.nth(i).click(); await d.waitForTimeout(350);
+    }
+    return null;
+  };
+  const diaHueco = await elegirComHueco();
+  if (!diaHueco) errores.push('esperas: no hay huecos de hoy en adelante');
+  else {
+    const abrirWa = async (nombre) => {
+      await d.click('[data-prueba="hueco"]'); await d.waitForTimeout(300);
+      await d.locator('#hoja .op[data-id]', { hasText: nombre }).first().click(); await d.waitForSelector('#av-wa');
+      await d.evaluate(() => document.getElementById('av-wa').addEventListener('click', (e) => e.preventDefault()));
+      await d.click('#av-wa'); await d.waitForSelector('#av-esperar');
+    };
+    await abrirWa('Ana Uno');
+    res.esperarPregunta = (await d.locator('#av-esperar').innerText()).replace(/\n+/g, ' | ');
+    await d.locator('#av-esperar').scrollIntoViewIfNeeded(); await d.screenshot({ path: CAP + '/m59-esperar.png' });
+    await d.click('#av-esperar-si'); await d.waitForTimeout(900);
+    await huecoFuturo();
+    res.esperandoMes = await d.evaluate((id) => Array.from(document.querySelectorAll('#' + id + ' .mesl-t.espera')).map((x) => x.innerText.replace(/\n+/g, ' ')), diaHueco);
+    await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
+    await d.evaluate((id) => document.getElementById(id).scrollIntoView(), diaHueco); await d.screenshot({ path: CAP + '/m60-esperando-mes.png' });
+    if (!/¿Apunto que espera la respuesta de Ana\?/.test(res.esperarPregunta) || !res.esperandoMes.some((x) => /Esperando a Ana/.test(x))) errores.push('esperar: ' + JSON.stringify([res.esperarPregunta, res.esperandoMes]));
+    // «Pendiente» en Inicio, y su fila abre el turno con la caja «Esperando respuesta».
+    await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(400);
+    res.pendEsperas = (await d.locator('#pend-esperas').count()) ? (await d.locator('#pend-esperas').innerText()).replace(/\n+/g, ' | ') : null;
+    await d.screenshot({ path: CAP + '/m61-pendiente-esperando.png' });
+    if (!res.pendEsperas || !/Esperando respuesta: 1 turno/.test(res.pendEsperas) || !/Ana/.test(res.pendEsperas)) errores.push('pendEsperas: ' + res.pendEsperas);
+    if (res.pendEsperas) {
+      await d.click('#pend-esperas'); await d.waitForSelector('#esperas');
+      res.cajaEsperas = (await d.locator('#esperas').innerText()).replace(/\n+/g, ' | ');
+      await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m62-caja-esperas.png' });
+      if (!/Esperando respuesta/i.test(res.cajaEsperas) || !/Ana dijo que sí/.test(res.cajaEsperas) || !/Dijo que no/.test(res.cajaEsperas) || !/Escribirle otra vez/.test(res.cajaEsperas)) errores.push('cajaEsperas: ' + res.cajaEsperas);
+      // «Dijo que no»: la caja desaparece y se puede elegir a otra persona.
+      await d.click('#esperas .esp-no'); await d.waitForTimeout(1200);
+      res.trasNo = { hoja: await d.locator('#velo').isVisible(), caja: await d.locator('#esperas').count() };
+      if (!res.trasNo.hoja || res.trasNo.caja) errores.push('trasNo: ' + JSON.stringify(res.trasNo));
+      await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(300);
+      await huecoFuturo();
+      res.trasNoMes = await d.evaluate((id) => document.querySelectorAll('#' + id + ' .mesl-t.espera').length, diaHueco);
+      if (res.trasNoMes) errores.push('trasNoMes: sigue en ámbar');
+      // Otra vez, y ahora «Dijo que sí»: con la pregunta de siempre, Ana queda en el turno y la espera se cierra.
+      await abrirWa('Ana Uno'); await d.click('#av-esperar-si'); await d.waitForTimeout(900);
+      await huecoFuturo(); await d.click('[data-prueba="hueco"]'); await d.waitForSelector('#esperas');
+      await d.click('#esperas .esp-si'); await d.waitForSelector('#conf-si'); await d.click('#conf-si'); await d.waitForTimeout(1200);
+      res.trasSi = await d.evaluate((id) => Array.from(document.querySelectorAll('#' + id + ' .mesl-t')).map((x) => x.innerText.replace(/\n+/g, ' ')), diaHueco);
+      await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(400);
+      res.trasSiPend = await d.locator('#pend-esperas').count();
+      if (!res.trasSi.some((x) => /Ana Uno/.test(x)) || res.trasSiPend) errores.push('trasSi: ' + JSON.stringify([res.trasSi, res.trasSiPend]));
+      await pestana(d, 'cuadrante');
+    }
+  }
   // v0.10.5: el cuadrante tradicional (tabla por semanas).
   await accion('ver-tradicional'); await d.waitForSelector('.ct');
   res.tradicional = { semanas: await d.locator('.ct .ct-tabla').count(), filas: await d.locator('.ct .ct-tabla').first().locator('tbody tr').count(),

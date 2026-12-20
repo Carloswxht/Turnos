@@ -1037,3 +1037,28 @@ button.pend-f:active { background: var(--marca-s); }
 
 /* v0.23 · horas del mes junto a cada nombre al elegir quién hace un turno. */
 .op .op-horas { font-weight: 500; color: var(--gris); white-space: nowrap; }
+
+/* v0.24 · «Esperando respuesta»: el turno sigue sin cubrir, pero en ámbar con a quién se ha preguntado. */
+.hoyl-t.espera strong, .hoyl-t.x.espera strong, .mesl-t.espera strong { color: var(--av) !important; }
+.avisar .av-ya { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 14.5px; font-weight: 700; color: var(--av); }
+.avisar .av-esperar { scroll-margin-bottom: 110px; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--av-s); border: 1px solid #F1D39C; }
+.avisar .av-esperar p { margin: 0; font-size: 17px; font-weight: 700; color: var(--tinta); }
+.avisar .av-esperar small { display: block; margin: 3px 0 10px; font-size: 14px; color: var(--av); }
+.avisar .av-esperar-b { display: flex; gap: 10px; }
+.avisar .av-esperar-b .btn { margin: 0; min-height: 48px; font-size: 16px; }
+.avisar .av-esperar-b .btn:first-child { flex: 2; } .avisar .av-esperar-b .btn:last-child { flex: 1; }
+.esp-caja { margin: 10px 0 4px; padding: 12px 14px; border-radius: 16px; background: var(--av-s); border: 1px solid #F1D39C; }
+.esp-caja .esp-tit { display: flex; align-items: center; gap: 7px; margin: 0 0 6px; font-size: 13.5px; font-weight: 700; color: var(--av); text-transform: uppercase; letter-spacing: .05em; }
+.esp-caja .esp-p { padding: 8px 0; border-top: 1px solid #F1D39C; }
+.esp-caja .esp-p:first-of-type { border-top: 0; }
+.esp-caja .esp-n { margin: 0 0 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.esp-caja .esp-n b { font-size: 19px; color: var(--tinta); }
+.esp-caja .esp-n small { font-size: 13.5px; color: var(--av); white-space: nowrap; }
+.esp-caja .esp-b { display: flex; gap: 8px; }
+.esp-caja .esp-b button { flex: 1; min-height: 48px; border-radius: 13px; font: inherit; font-size: 15.5px; font-weight: 700; }
+.esp-caja .esp-si { flex: 1.5 !important; background: var(--ok); color: #fff; border: 1.5px solid var(--ok); }
+.esp-caja .esp-no { background: #fff; color: var(--mal); border: 1.5px solid #E7B5A7; }
+.esp-caja .esp-b button:active { transform: scale(.98); }
+.esp-caja .esp-b button:disabled { opacity: .6; }
+.esp-caja .esp-otra { margin-top: 8px; width: 100%; min-height: 42px; border-radius: 12px; border: 1.5px solid #1E7B4F; background: #fff; color: #1E7B4F; font: inherit; font-size: 15px; font-weight: 700; }
+.pend-f.av .pend-ico svg { color: var(--av); }

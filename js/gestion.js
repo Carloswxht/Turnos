@@ -283,6 +283,7 @@
         if (pedir) { desde = pedir.desde; hasta = pedir.hasta; pedir = null; }
         datos = await B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta });
         datos.desde = desde; datos.hasta = hasta;
+        if (ESPERAR_RESPUESTA && puede('editar_cuadrante')) datos.esperas = await B.llamar('esperas_turnos').catch(function () { return []; }) || [];
         if (datos.marca) ctx.ponerMarca(datos.marca);
       }
       if (pestana === 'preguntar') ctx.voz.mostrar('Preguntar'); else pintar();
@@ -783,13 +784,14 @@
             fest ? h('span', { clase: 'pill av', texto: fest }) : w >= 6 ? h('span', { clase: 'pill g', texto: w === 6 ? 'Sábado' : 'Domingo' }) : null));
         ts.forEach(function (t) {
           var p = t.trabajador ? porId(cu.trabajadores, t.trabajador) : null, antes = t.sustituye_a ? porId(cu.trabajadores, t.sustituye_a) : null;
-          dia.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'hoyl-t mesl-t cm-p' + (p ? '' : ' x'),
+          var esp = p ? '' : textoEsperando(t);
+          dia.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'hoyl-t mesl-t cm-p' + (p ? '' : ' x') + (esp ? ' espera' : ''),
             onclick: editar ? function () { elegirPersonaTurno(t, com); } : null },
             limpia ? h('span', { clase: 'linea' }, h('span', { clase: 'hh', texto: horasT(t).replace(' – ', ' a ') }), h('i', { clase: 'sep', 'aria-hidden': 'true' }),
-                h('strong', { texto: p ? p.nombre : 'Sin cubrir' })) : null,
+                h('strong', { texto: p ? p.nombre : esp || 'Sin cubrir' })) : null,
             limpia && t.nombre ? h('small', { texto: t.nombre }) : null,
             limpia ? null : h('span', { clase: 'hh', texto: horasT(t).replace(' – ', ' a ') + (t.nombre ? ' · ' + t.nombre : '') }),
-            limpia ? null : h('strong', { texto: p ? p.nombre : 'Sin cubrir' }),
+            limpia ? null : h('strong', { texto: p ? p.nombre : esp || 'Sin cubrir' }),
             antes ? h('small', { texto: 'Le tocaba a ' + antes.nombre + motivoFalta(t) }) : null,
             editar ? h('i', { clase: 'ed', 'aria-hidden': 'true' }, ic('pincel', 15)) : null));
         });
@@ -1152,6 +1154,11 @@
     var h1 = huecosEntre(hoy, fin1), prep1 = preparadas(mes1, fin1), hay1 = Object.keys(prep1).length > 0;
     if (h1.length) filas.push({ id: 'pend-huecos', tono: 'mal', ico: 'alerta', t: (h1.length === 1 ? 'Falta 1 turno por cubrir' : 'Faltan ' + h1.length + ' turnos por cubrir') + ' en ' + nombreMes(mes1).toLowerCase(),
       s: 'El más cercano: ' + textoHueco(h1[0]), ir: function () { abrirHueco(h1[0]); } });
+    var esp = ESPERAR_RESPUESTA ? turnosEsperando() : [];
+    if (esp.length) filas.push({ id: 'pend-esperas', tono: 'av', ico: 'chat',
+      t: 'Esperando respuesta: ' + (esp.length === 1 ? '1 turno' : esp.length + ' turnos'),
+      s: esp.length === 1 ? nombresEspera(esp[0].esperas) + ' · ' + textoHueco(esp[0].turno) : 'El primero: ' + textoHueco(esp[0].turno),
+      ir: function () { if (esp.length === 1) abrirHueco(esp[0].turno); else hojaEsperando(esp); } });
     var b1 = ENVIO_POR_COMUNIDAD ? borradorEn(mes1) : null;
     if (BORRADOR && ENVIO_POR_COMUNIDAD && b1.length) filas.push({ id: 'pend-enviar-1', tono: 'av', ico: 'cal', t: nombreMes(mes1) + ' sin enviar en ' + dondeTexto(b1), s: 'Sus conserjes aún no lo ven', ir: function () { abrirMes(mes1, b1[0].id); } });
     else if (BORRADOR && !ENVIO_POR_COMUNIDAD && hay1 && !enviado(mes1)) filas.push({ id: 'pend-enviar-1', tono: 'av', ico: 'cal', t: nombreMes(mes1) + ' sin enviar', s: 'Los conserjes aún no lo ven', ir: function () { abrirMes(mes1); } });
@@ -1230,11 +1237,121 @@
     if (/^[6789][0-9]{8}$/.test(d)) return '34' + d;
     return d;
   }
+  // v0.24 (Carlos, 20 dic: «cuando se va a cubrir un turno y se pregunta por WhatsApp a alguien, todavía no guardamos ese
+  // cambio hasta que nos confirme… ¿cómo sabemos qué contestación está pendiente?»): después de «Llamar» o «WhatsApp»,
+  // «¿Apunto que espera la respuesta de Ana?». El turno sigue sin cubrir, pero sale en ámbar «Esperando a Ana» en el
+  // mes, en «Pendiente» de Inicio, y al abrirlo, «Dijo que sí» / «Dijo que no». Se guarda en la base (esperas_turnos):
+  // solo el dueño y Administración. En false, como la v0.23.
+  var ESPERAR_RESPUESTA = true;
+  function esperasDe(id) { return ((datos && datos.esperas) || []).filter(function (e) { return String(e.turno_id) === String(id); }); }
+  function nombresEspera(es) {
+    var n = es.map(function (e) { return nombreTra(e.trabajador_id).split(' ')[0]; });
+    return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' y ' + n[n.length - 1];
+  }
+  function textoEsperando(t) {
+    if (!ESPERAR_RESPUESTA || !t || !t.id) return '';
+    var es = esperasDe(t.id); return es.length ? 'Esperando a ' + nombresEspera(es) : '';
+  }
+  function haceCuanto(ts) {
+    var m = Math.max(0, Math.round((Date.now() - new Date(ts).getTime()) / 60000));
+    if (m < 2) return 'ahora mismo';
+    if (m < 60) return 'hace ' + m + ' min';
+    var hh = Math.round(m / 60); if (hh < 24) return 'hace ' + hh + ' h';
+    var d = Math.round(hh / 24); return d === 1 ? 'hace 1 día' : 'hace ' + d + ' días';
+  }
+  // Los turnos sin cubrir que esperan respuesta, del más cercano al más lejano.
+  function turnosEsperando() {
+    var es = (datos && datos.esperas) || []; if (!es.length || !datos.desde) return [];
+    var hoy = U.hoy(), ultimo = es.reduce(function (m, e) { return e.fecha > m ? e.fecha : m; }, hoy);
+    var desde = hoy < datos.desde ? datos.desde : hoy, hasta = ultimo > datos.hasta ? datos.hasta : ultimo;
+    if (hasta < desde) return [];
+    var cu; try { cu = CU.construir(datos, desde, hasta); } catch (e) { return []; }
+    var act = {}; activas().forEach(function (c) { act['c' + c.id] = true; });
+    var r = cu.turnos.filter(function (t) { return t.id && !t.trabajador && act[t.comunidad] && esperasDe(t.id).length; });
+    var pos = {}; r.forEach(function (t, i) { pos[t.id] = i; });
+    r.sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : pos[a.id] - pos[b.id]; });
+    return r.map(function (t) { return { turno: t, esperas: esperasDe(t.id) }; });
+  }
+  function hojaEsperando(lst) {
+    var caja = h('div', { clase: 'card lst', style: 'box-shadow:0 0 0 1px var(--linea)' });
+    lst.forEach(function (x) {
+      var masViejo = x.esperas.reduce(function (m, e) { return !m || e.creado_en < m ? e.creado_en : m; }, null);
+      caja.appendChild(h('button', { type: 'button', clase: 'f esp-f', onclick: function () { U.cerrarHoja(); abrirHueco(x.turno); } },
+        h('div', { clase: 't' }, h('b', { texto: 'Esperando a ' + nombresEspera(x.esperas) }),
+          h('span', { texto: textoHueco(x.turno) + ' · Le preguntó ' + haceCuanto(masViejo) })), ic('der', 18)));
+    });
+    U.abrirHoja('Esperando respuesta', h('div', {},
+      h('p', { clase: 'nota', style: 'padding:2px 0 10px', texto: 'Turnos que siguen sin cubrir mientras le contestan. Toque uno para apuntar la respuesta.' }), caja));
+  }
+  async function apuntarEspera(t, id) {
+    var nom = nombreTra(id).split(' ')[0];
+    await B.llamar('esperar_respuesta_turnos', { p_turno: Number(t.id), p_trabajador: Number(id) });
+    await hecho('Apuntado: espera la respuesta de ' + nom + '.');
+  }
+  // La caja de arriba de «¿Quién hace este turno?» cuando se espera la respuesta de alguien.
+  function cajaEsperas(t, com) {
+    if (!ESPERAR_RESPUESTA || t.trabajador || !t.id || !puede('editar_cuadrante')) return null;
+    var es = esperasDe(t.id); if (!es.length) return null;
+    var err = h('p', { clase: 'error', hidden: true, role: 'alert' });
+    var caja = h('div', { clase: 'esp-caja', id: 'esperas' }, h('p', { clase: 'esp-tit' }, ic('chat', 17), 'Esperando respuesta'), err);
+    es.forEach(function (e) {
+      var id = String(e.trabajador_id), nom = nombreTra(id), pila = nom.split(' ')[0];
+      var si = h('button', { type: 'button', clase: 'esp-si', 'data-id': id, texto: pila + ' dijo que sí', onclick: async function () {
+        err.hidden = true; si.disabled = true;
+        try {
+          var lst = [t.id];
+          if (CONFIRMAR_CADA_DIA) { lst = await confirmarDias(lst, id, com); if (!lst.length) { si.disabled = false; return; } }
+          await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: Number(id) });
+          await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'si' }).catch(function () {});
+          var txt = CONFIRMAR_CADA_DIA ? textoHecho(lst, id) : 'Turno guardado.';
+          await hecho(txt);
+          if (SIGUIENTE_HUECO) ofrecerSiguiente(txt, t);
+        } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; si.disabled = false; }
+      } });
+      var no = h('button', { type: 'button', clase: 'esp-no', 'data-id': id, texto: 'Dijo que no', onclick: async function () {
+        err.hidden = true; no.disabled = true;
+        try {
+          await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'no' });
+          U.avisar(pila + ' no puede. Elija a otra persona.');
+          await recargar();
+          elegirPersonaTurno(t, com);
+        } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; no.disabled = false; }
+      } });
+      var otra = h('button', { type: 'button', clase: 'esp-otra', texto: 'Escribirle otra vez', hidden: true, onclick: function () {
+        var tel = telefonos && telefonos[id]; if (!tel) return;
+        var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '?';
+        window.open('https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
+      } });
+      (telefonos ? Promise.resolve(telefonos) : cargarTelefonos()).then(function (r) { if (r && r[id]) otra.hidden = false; });
+      caja.appendChild(h('div', { clase: 'esp-p' },
+        h('p', { clase: 'esp-n' }, h('b', { texto: nom }), h('small', { texto: 'Le preguntó ' + haceCuanto(e.creado_en) })),
+        h('div', { clase: 'esp-b' }, si, no), otra));
+    });
+    return caja;
+  }
   function mostrarAvisar(b, id, t, com) {
     var viejo = document.getElementById('avisar'); if (viejo) viejo.remove();
     if (!id) return;
     var caja = h('div', { clase: 'avisar', id: 'avisar' });
     b.insertAdjacentElement('afterend', caja);
+    // v0.24: después de llamar o escribir, «¿Apunto que espera la respuesta de Ana?».
+    function yaEspera() { return esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === String(id); }); }
+    function preguntarEspera() {
+      if (!ESPERAR_RESPUESTA || !t.id || t.trabajador || t.fecha < U.hoy() || yaEspera() || document.getElementById('av-esperar') || !caja.isConnected) return;
+      var pila = nombreTra(id).split(' ')[0];
+      var er = h('p', { clase: 'err', hidden: true });
+      var si = h('button', { type: 'button', clase: 'btn', id: 'av-esperar-si', texto: 'Sí, apuntar', onclick: async function () {
+        si.disabled = true; er.hidden = true;
+        try { await apuntarEspera(t, id); } catch (x) { er.textContent = B.mensaje(x); er.hidden = false; si.disabled = false; }
+      } });
+      var no = h('button', { type: 'button', clase: 'btn sec', id: 'av-esperar-no', texto: 'No', onclick: function () { pregunta.remove(); } });
+      var pregunta = h('div', { clase: 'av-esperar', id: 'av-esperar' },
+        h('p', { texto: '¿Apunto que espera la respuesta de ' + pila + '?' }),
+        h('small', { texto: 'El turno sigue sin cubrir hasta que conteste.' }),
+        h('div', { clase: 'av-esperar-b' }, si, no), er);
+      caja.appendChild(pregunta);
+      setTimeout(function () { try { pregunta.scrollIntoView({ block: 'end', behavior: 'smooth' }); } catch (x) {} }, 50);
+    }
     function pintarCaja() {
       caja.innerHTML = '';
       var tel = telefonos && telefonos[String(id)], nom = nombreTra(id), pila = nom.split(' ')[0];
@@ -1242,8 +1359,9 @@
         var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '?';
         caja.appendChild(h('p', { clase: 'av-t', texto: 'Avísele antes de guardar' }));
         caja.appendChild(h('div', { clase: 'av-b' },
-          h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel }, ic('tel', 19), 'Llamar'),
-          h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, ic('chat', 19), 'WhatsApp')));
+          h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel, onclick: function () { setTimeout(preguntarEspera, 400); } }, ic('tel', 19), 'Llamar'),
+          h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', onclick: function () { setTimeout(preguntarEspera, 400); } }, ic('chat', 19), 'WhatsApp')));
+        if (yaEspera()) caja.appendChild(h('p', { clase: 'av-ya', id: 'av-ya' }, ic('chat', 15), 'Ya espera su respuesta'));
         return;
       }
       var abrir = h('button', { type: 'button', clase: 'av-anadir', id: 'av-anadir', onclick: function () {
@@ -1374,6 +1492,10 @@
           if (!lst.length) { guardar.disabled = false; return; }
         }
         await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: elegido ? Number(elegido) : null });
+        if (ESPERAR_RESPUESTA && elegido && esperasDe(t.id).length && lst.indexOf(t.id) >= 0) {
+          var esElegido = esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === elegido; });
+          await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: esElegido ? Number(elegido) : null, p_estado: esElegido ? 'si' : 'cubierto' }).catch(function () {});
+        }
         var txtH = CONFIRMAR_CADA_DIA ? textoHecho(lst, elegido) : lst.length === 1 ? 'Turno guardado.' : lst.length + ' turnos guardados.';
         await hecho(txtH);
         if (SIGUIENTE_HUECO && puede('editar_cuadrante')) ofrecerSiguiente(txtH, t);
@@ -1399,7 +1521,7 @@
           h('span', { texto: CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
         h('p', { clase: 'tc-quien' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null));
       hoja = h('div', { clase: 'cm-hoja' },
-        h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab,
+        h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab, cajaEsperas(t, com),
         h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
         err, lista, verMas, mas, nadie,
         soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta,
@@ -1411,7 +1533,7 @@
     var hoja = h('div', { clase: 'cm-hoja' },
       h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: com.nombre + ' · ' + U.fechaLarga(t.fecha) + ' · ' + t.desde + ' – ' + t.hasta + (t.nombre ? ' · ' + t.nombre : '') }),
       t.sustituye_a ? h('p', { clase: 'nota', style: 'padding:6px 0 0', texto: 'Le tocaba a ' + nombreTra(t.sustituye_a.slice(1)) + (motivoFalta(t) ? ', que ese día no está' + motivoFalta(t).replace(' · ', ' (') + ').' : ', que ese día no trabaja (vacaciones o permiso).') }) : null,
-      err, libres ? (DESCANSO_LINEA ? null : h('p', { clase: 'etq', texto: 'Libres a esa hora' })) : primeros.length ? h('p', { clase: 'etq', texto: 'De ' + com.nombre }) : null, lista, verMas, mas, nadie,
+      cajaEsperas(t, com), err, libres ? (DESCANSO_LINEA ? null : h('p', { clase: 'etq', texto: 'Libres a esa hora' })) : primeros.length ? h('p', { clase: 'etq', texto: 'De ' + com.nombre }) : null, lista, verMas, mas, nadie,
       soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta, guardar, quitar);
     U.abrirHoja('¿Quién hace este turno?', hoja);
   }
