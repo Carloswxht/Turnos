@@ -976,13 +976,13 @@
         if (confirmar(txt)) enviar();
         return;
       }
-      // v0.26.2 (Carlos, 20 dic: «Enviar actualización de turnos a los conserjes de… quita el título…»): hoja propia de la app.
+      // v0.26.2 (Carlos, 20 dic: «Enviar actualización de turnos a los conserjes de… quita el título…»): hoja propia de la app. v0.26.3: más corta («más corto y claro… que adelante es automático»).
       var caja = h('div', { clase: 'salir-preg envio-preg', id: 'envio-preg' },
-        h('p', { texto: 'Los conserjes de ' + com.nombre + ' verán ' + mes + ' en su móvil. Los cambios que haga después les llegarán al momento. Las demás comunidades no cambian.' }),
+        h('p', { texto: 'Desde ahora, cada cambio les llegará automáticamente.' }),
         sinC ? h('p', { clase: 'envio-sin', texto: sinC === 1 ? 'Queda 1 turno sin cubrir.' : 'Quedan ' + sinC + ' turnos sin cubrir.' }) : null,
-        h('button', { type: 'button', clase: 'btn', id: 'envio-si', onclick: function () { U.cerrarHoja(); enviar(); } }, ic('nav', 20), 'Enviar a los conserjes'),
+        h('button', { type: 'button', clase: 'btn', id: 'envio-si', onclick: function () { U.cerrarHoja(); enviar(); } }, ic('nav', 20), 'Enviar'),
         h('button', { type: 'button', clase: 'btn sec', id: 'envio-no', onclick: function () { U.cerrarHoja(); } }, 'Cancelar'));
-      U.abrirHoja('Enviar actualización de turnos a los conserjes de ' + com.nombre, caja);
+      U.abrirHoja('¿Enviar ' + mes + ' a los conserjes de ' + com.nombre + '?', caja);
     } }, ic('nav', 18), h('span', { texto: 'Enviar a los conserjes de ' + com.nombre })));
   }
 
