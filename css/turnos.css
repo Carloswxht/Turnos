@@ -1324,3 +1324,6 @@ button.pend-f:active { background: var(--marca-s); }
 .premium .ctab-u .est { font-weight: 600; }
 .premium .ctab-u .dir .ir-txt { background: none; border: 0; padding: 0; font-weight: 600; }
 .premium .cons-ver { background: transparent; }
+
+/* v0.26.2: hoja «Enviar actualización de turnos…» */
+.envio-preg .envio-sin { color: #B42318; font-weight: 600; margin-top: -8px; }
