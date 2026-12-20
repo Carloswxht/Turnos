@@ -509,7 +509,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (await d.locator('.faltan-arriba #estado-mes').count()) {
     await d.click('.faltan-arriba #estado-mes'); await d.waitForTimeout(200);
     res.faltanArriba = await d.evaluate(() => { const a = document.querySelector('.faltan-arriba'), t = document.querySelector('#vista .tit'); return { texto: a.innerText.split('\n')[0], encima: !!(a && t && (a.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING)), enPanel: !!document.querySelector('#mes-panel .mp-falta') }; });
-    if (!res.faltanArriba.encima || res.faltanArriba.enPanel || !/ en /.test(res.faltanArriba.texto)) errores.push('faltanArriba: ' + JSON.stringify(res.faltanArriba));
+    if (!res.faltanArriba.encima || res.faltanArriba.enPanel || !/^Sin cubrir: \d+ turnos? en /.test(res.faltanArriba.texto)) errores.push('faltanArriba: ' + JSON.stringify(res.faltanArriba));
     res.faltanLista = await d.$$eval('#faltan-lista .faltan-com', (bs) => bs.filter((b) => b.offsetParent).map((b) => b.innerText.replace(/\n/g, ' · ')));
     await d.screenshot({ path: CAP + '/m50-faltan.png' });
     const nom = await d.locator('#faltan-lista .faltan-com b').first().innerText();

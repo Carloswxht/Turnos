@@ -1068,3 +1068,23 @@ button.pend-f:active { background: var(--marca-s); }
 .avisar .av-esperando small { margin-bottom: 0; color: var(--tinta-s, #5B6270); }
 .avisar .av-esperando .av-deshacer { margin-top: 10px; min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid #E0C48A; background: #fff; color: var(--tinta); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .avisar .av-esperando .av-deshacer:active { transform: scale(.98); }
+
+/* v0.24.2 · «Esperando respuesta» sobria: tarjeta blanca como las demás, el ámbar solo en un punto. */
+.esp-caja.sobria { margin: 18px 0 4px; padding: 0; border: 0; background: none; border-radius: 0; }
+.esp-caja.sobria .esp-tit { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--gris, #5B6270); letter-spacing: .08em; }
+.esp-caja.sobria .esp-tit svg { display: none; }
+.esp-caja.sobria .esp-tit::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #D99A1E; flex: none; }
+.esp-caja.sobria .esp-p { padding: 14px 16px; border: 1.5px solid var(--linea); border-radius: 16px; background: #fff; }
+.esp-caja.sobria .esp-p + .esp-p { margin-top: 10px; }
+.esp-caja.sobria .esp-n { flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: 12px; }
+.esp-caja.sobria .esp-n b { font-size: 21px; }
+.esp-caja.sobria .esp-n small { color: var(--gris, #5B6270); font-size: 14.5px; }
+.esp-caja.sobria .esp-si { background: var(--marca); border-color: var(--marca); }
+.esp-caja.sobria .esp-no { background: #fff; color: var(--tinta, #15171A); border: 1.5px solid var(--linea); }
+.esp-caja.sobria .esp-otra { margin-top: 6px; min-height: 44px; border: 0; background: none; color: var(--marca-o); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.avisar .av-esperando.sobria { background: #fff; border: 1.5px solid var(--linea); }
+.avisar .av-esperando.sobria p { color: var(--tinta, #15171A); }
+.avisar .av-esperando.sobria p svg { display: none; }
+.avisar .av-esperando.sobria p::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #D99A1E; flex: none; }
+.avisar .av-esperando.sobria .av-deshacer { border-color: var(--linea); }
+.avisar .av-esperando.sobria small { color: #5B6270; }
