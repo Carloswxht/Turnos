@@ -241,6 +241,27 @@ Carlos: «dime para el dueño qué otras aplicacioncitas podemos poner». El due
 - Cuidado: nunca datos de salud (motivo de la baja, reconocimientos médicos); absentismo solo en cifras de toda la empresa, no rankings de personas (revisar con el asesor). Algunas podrían ir solo en los planes Profesional y Empresa.
 - Orden recomendado: 1 → 3 → 2.
 
+## Plan de opciones por empresa (21 dic 2026; Carlos: «maximizar lo que podemos hacer por esa empresa… y lo que no, dejarlo planteado, estructurado… para habilitárselo a las empresas correctas»)
+Regla: cada cosa es una **opción de cada empresa, apagada por defecto**, que se enciende según lo que quiera cada una. Si la opción está apagada, no se ve y su dato no se pide ni se guarda. Ninguna opción sirve para ocultar ni falsear horas o pagos. Hacer cada punto solo con el «sí» de Carlos.
+**A · Logística y servicio (para todas las empresas; prioridad ahora):**
+1. Más informes del mes, sin cambios en la base: % de turnos cubiertos mes a mes, sustituciones (quién cubrió a quién), rapidez para cubrir huecos (de `esperas_turnos` y del historial) y reparto de carga entre personas.
+2. Mejoras del análisis de la v0.21: saltar por semanas en el mes, «Llamar/WhatsApp» también en un turno ya puesto, días pasados en gris.
+3. Avisos al móvil: al conserje «Mañana trabaja en… a las 7:00»; al dueño y a Administración «Turno sin cubrir mañana» (necesita avisos push y una Edge Function).
+4. Contratos de las comunidades: fecha de renovación, presidente y su teléfono, aviso a 30 días (sin precio).
+5. Vacaciones pedidas desde la app (aprobar con un toque; se apunta sola la novedad).
+6. Partes e incidencias con foto (ojo: se parece a la «bitácora» de las bases).
+7. Voz con IA (Fase 2) y que el motor entienda los nombres de mes.
+- Orden recomendado: 1 → 2 → 3.
+**B · Planteadas y apagadas, para las empresas que las quieran:**
+1. Coste estimado por horas: precio por hora de cada persona, solo el dueño lo ve y lo cambia; «Coste estimado», no nómina. Base: columna nueva.
+2. Facturación y rentabilidad por comunidad: lo que paga cada comunidad y lo que cuesta (con el 1).
+3. Descansos: aviso al poner a alguien sin 12 h de descanso entre turnos o sin día y medio a la semana, e informe del mes.
+4. Pluses: horas de noche, festivo y domingo de cada persona (el importe, con el 1).
+5. Jornada contratada de cada persona: horas por encima del contrato y horas extra.
+6. Saldo de vacaciones de cada persona.
+7. Registro de jornada (entrar y salir desde la app del conserje). Ojo: «control de horario» es un producto futuro de las bases; decidir con Carlos si va dentro de Turnos.
+- Cómo se enciende: un interruptor por empresa en la base (en `ajustes_turnos`) y en su ficha de `/plataforma/`; la web solo enseña lo encendido y cada función de la base lo comprueba.
+
 ## Pendiente
 - **Bases v24 (logo del cliente, obligatorio):** el dueño debe poder subir su logo desde su panel (hoy solo se pega una dirección `https`; el icono de la app sí se sube desde la v0.18). Seguir el punto 2 de las bases: almacén `logos-turnos`, Edge Function `subir-logo-turnos` (PNG/JPG/WebP, máx. 2 MB, recortado a 512 px), y usarlo en cabecera, entrada, icono y correos. **Proponer a Carlos en una línea y hacerlo con su «sí»** («Logo v24: el dueño aún no puede subirlo. ¿Lo hago?»). Se puede aprovechar `archivos-turnos` (v0.18).
 - **Bases v22 (calidad) y v23 (fallos aprendidos F1–F3):** sin revisar contra Turnos; proponérselo a Carlos.
@@ -271,6 +292,7 @@ Carlos: «dime para el dueño qué otras aplicacioncitas podemos poner». El due
 - **App abierta con código viejo (Turnos, 19 dic):** una web de páginas fijas abierta en una pestaña o instalada no se recarga sola; si el móvil la mantiene en memoria horas o días, sigue con la versión vieja aunque se hayan publicado otras (Carlos veía pantallas de hace varias versiones). Regla: cada app mira la versión publicada al volver a primer plano y cada pocos minutos (petición sin copia, `cache: 'no-store'`) y se recarga sola una vez por versión, nunca con un formulario abierto. Prueba: `herramientas/prueba-actualizar.js` de Turnos. Ojo: la primera vez, la app vieja que ya está abierta no sabe actualizarse; hay que avisar al usuario de que la cierre y la abra una vez (o esperar a que el móvil la cierre solo). Conviene ponerlo en cada app cuanto antes, para que no vuelva a hacer falta.
 
 ## Dónde lo dejamos (21 dic 2026)
+- **Plan de opciones por empresa** apuntado (21 dic, apartado propio): A, logística para todas (empezar por más informes del mes, sin base); B, opciones apagadas (coste por horas, rentabilidad, descansos, pluses, jornada contratada, vacaciones, registro de jornada) para las empresas que las quieran. Nada hecho aún: cada punto con el «sí» de Carlos.
 - **Publicada: v0.29.1 («Informes del mes» sin la línea del total ni la nota)** (PR #98, fusionado con el «fusiona» de Carlos). Informes que se pueden añadir (21 dic, sin decidir): pluses de noche/festivo, descansos, cubiertos mes a mes, sustituciones, rapidez para cubrir huecos, reparto de carga; con datos de la empresa, facturación y rentabilidad. Descansos y pluses son opcionales: se ofrecen a cada empresa según convenga.
 - **Publicada: v0.29 (fondo en el botón elegido del encargado; «Informes del mes» con pestañas Comunidades | Personas)** (PR #97, fusionado con el «Sí, haz las dos pestañas y fusiona» de Carlos). Sin cambios en la base.
 - **Publicado y comprobado en la web: v0.28 (informe mensual en PDF para cada comunidad)** (PR #95 fusionado con el «Fusiona» de Carlos; `index.html` con `informe-pdf.js?v=0.28`, `js/informe-pdf.js` con `TurnosPDF` y `js/gestion.js` con `INFORME_PDF = true`, status 200). Falta que Carlos lo pruebe en su móvil (descargar y compartir por WhatsApp). Sin cambios en la base. Siguiente idea recomendada para el dueño: la 2 (rentabilidad por comunidad; toca la base), con su «sí».
