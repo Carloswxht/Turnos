@@ -1387,3 +1387,14 @@ button.pend-f:active { background: var(--marca-s); }
 .hm-seg { margin: 0 0 14px; }
 .hm-seg button { font-size: 16px; padding: 11px 4px; }
 .hm-ayuda { font-size: 14px; color: var(--gris, #6B7280); margin: 0 2px 10px; }
+
+/* v0.30 · Informes del mes: pestaña «Servicio» y barras de reparto */
+.hm-bar { display: block; height: 4px; border-radius: 2px; background: var(--marca-m, #E7ECF3); margin-top: 7px; overflow: hidden; }
+.hm-bar i { display: block; height: 100%; border-radius: 2px; background: var(--oscuro, #1F4E99); }
+.hm-kpi { padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 4px; }
+.hm-kpi-n { font-size: 40px; font-weight: 300; letter-spacing: -1px; line-height: 1.05; color: var(--oscuro, #15171A); }
+.hm-kpi-n.mal { color: var(--oscuro, #15171A); }
+.hm-kpi span { font-size: 16px; color: #3A3F47; } .hm-kpi small { font-size: 14px; color: var(--gris, #6B7280); } .hm-kpi small.mal { color: #C62828; }
+.hm-mesf.on .hm-n b { color: var(--oscuro, #1F4E99); }
+.hm-sus-tot { font-size: 15.5px; color: #3A3F47; margin: 0; padding: 12px 0 12px; border-bottom: 1px solid #EDEEF0; }
+#horas-per .hm-h, #ser-meses .hm-h { min-width: 66px; text-align: right; }
