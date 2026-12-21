@@ -1427,3 +1427,40 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .inf-zona .inf-df b { font-weight: 500; color: var(--texto, #15171A); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inf-zona .inf-df.x b { color: #C62828; }
 .inf-zona #horas-descargar { margin-bottom: 6px; }
+
+/* v0.32.1 · «Enviar por WhatsApp» y «Descargar PDF» en la misma línea (Carlos, 21 dic). */
+.inf-zona .inf-acc { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.inf-zona .inf-acc .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; font-size: 15px; white-space: nowrap; gap: 6px; }
+.inf-zona .inf-acc #inf-estado { flex-basis: 100%; margin: 0; }
+.inf-zona .inf-acc #inf-compartir { flex-grow: 1.4; }
+.inf-zona .inf-acc #inf-compartir + #inf-descargar svg { display: none; }
+
+/* v0.32.2 · informe de una comunidad: primero la opción de los nombres y una línea con las cifras del mes. */
+.inf-zona .inf-op1 { margin: 0 0 12px; }
+.inf-zona .inf-linea { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 2px 0 18px; font-size: 17px; color: var(--texto, #15171A); font-variant-numeric: tabular-nums; }
+.inf-zona .inf-linea b { font-weight: 600; }
+.inf-zona .inf-linea .mal { color: #C62828; }
+.inf-zona .inf-sep { width: 1px; height: 18px; background: #C9CDD3; display: inline-block; }
+
+/* v0.33 · la comunidad y el mes se eligen arriba, tocando su nombre (con una flechita) */
+.filtros { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+.filtro { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; }
+.filtro .filtro-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.filtro .filtro-ch { display: inline-flex; flex: none; opacity: .8; }
+.filtro:active { opacity: .7; }
+.filtros h1 { margin: 0; }
+.filtro-com { font-size: 17px; font-weight: 600; color: var(--marca-o); border: 1px solid var(--borde, #D9DDE2); border-radius: 999px; padding: 6px 12px 6px 14px; min-height: 36px; }
+.filtro-com.fijo { border-color: transparent; padding-left: 0; }
+.filtro-mes { font-size: inherit; font-weight: inherit; letter-spacing: inherit; line-height: inherit; }
+.filtro-tipo { font-size: 15px; font-weight: 600; color: var(--marca-o); border: 1px solid var(--borde, #D9DDE2); border-radius: 999px; padding: 6px 12px 6px 14px; min-height: 36px; margin-top: 4px; }
+.premium .filtros .filtro-com { display: inline-flex; font-size: 12.5px; font-weight: 600; letter-spacing: 2.4px; text-transform: uppercase; color: rgba(255, 255, 255, .86); border-color: rgba(255, 255, 255, .32); padding: 7px 10px 7px 14px; }
+.premium .filtros .filtro-com.fijo { color: rgba(255, 255, 255, .62); border-color: transparent; padding-left: 0; }
+.premium .filtros h1 { margin-top: 4px; }
+.premium .filtros .filtro-mes { color: #fff; }
+.premium .filtros .filtro-mes .filtro-ch { opacity: .7; }
+.premium .filtros .filtro-mes .filtro-ch svg { width: 26px; height: 26px; stroke-width: 1.6; }
+.premium .filtros .filtro-tipo { color: #fff; border-color: rgba(255, 255, 255, .32); font-size: 14px; }
+.premium .tit-mes h1.con-pill .filtro-mes { vertical-align: middle; }
+.premium .tit-mes #mes-comunidad.filtro { display: inline-flex; color: rgba(255, 255, 255, .86); letter-spacing: 2.4px; font-weight: 600; }
+.tit-mes #mes-comunidad.filtro:not(.fijo) { font-size: 17px; }
+.premium .tit-mes #mes-comunidad.filtro { font-size: 12.5px; }

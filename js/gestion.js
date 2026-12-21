@@ -123,11 +123,16 @@
         B_PER = ['personas', 'Personas', 'user'], B_COM = ['clientes', 'Comunidades', 'edif'];
       // v0.15.2: en Turnos, «Comunidad» y «Mes» abren una lista para elegir (sin la barra gris de la derecha).
       var B_ECOM = ['elegir-com', 'Comunidad', 'edif', elegirComunidad], B_EMES = ['elegir-mes', 'Mes', 'cal', elegirMes];
+      // v0.33: con los filtros arriba, la barra de abajo solo lleva adónde ir (igual en todas las secciones).
+      var NAV = [['cuadrante', 'Turnos', 'cal', function () { seccion = 'turnos'; ir('cuadrante'); }], B_NOV,
+        ['personas', 'Personas', 'user', function () { seccion = 'personas'; ir('personas'); }],
+        inicioDueno() && HORAS_DUENO ? ['horas', 'Informes', 'inf', function () { seccion = 'horas'; if (informesBarra()) { infTipo = 'resumen'; infCom = null; horasMesSel = null; } ir('horas'); }] : null];
       var SECCIONES = { turnos: mesAbajo(true) ? (MES_ANTES_COMUNIDAD ? [B_EMES, B_ECOM, B_NOV] : [B_ECOM, B_EMES, B_NOV]) : [B_MES, B_NOV, B_COM], novedades: [B_NOV, B_PER, B_MES], personas: [B_PER, B_NOV, B_COM], clientes: [B_COM, B_MES, B_PER] };
       // v0.32: en «Informes del mes», «Informes · Mes · Comunidad» (la comunidad, apagada en los informes de toda la empresa).
       if (informesBarra()) SECCIONES.horas = [['inf-tipo', 'Informes', 'inf', elegirInforme], ['inf-mes', 'Mes', 'cal', elegirMesInforme],
         ['inf-com', 'Comunidad', 'edif', elegirComInforme, !INF_TIPOS[infTipo][3]]];
-      if (BARRA_SECCION && TRES_PESTANAS && pestana !== 'menu' && SECCIONES[seccion] && (seccion === 'turnos' || BARRA_TODAS))
+      if (filtrosArriba()) { if (pestana !== 'menu' && seccion) t = t.concat(NAV); }
+      else if (BARRA_SECCION && TRES_PESTANAS && pestana !== 'menu' && SECCIONES[seccion] && (seccion === 'turnos' || BARRA_TODAS))
         t = t.concat(SECCIONES[seccion]);
       t = t.filter(Boolean);
     }
@@ -146,6 +151,17 @@
   function tabOn(id) {
     return id === pestana || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
       || (id === 'elegir-mes' && (pestana === 'cuadrante' || pestana === 'horario')) || (id === 'inf-tipo' && pestana === 'horas');
+  }
+  // v0.33 (Carlos, 21 dic: «que se toque esa franja y pueda cambiar la comunidad… el mes»; «Hazlo así»): la comunidad
+  // y el mes se eligen arriba, en la franja de color, tocando su nombre (con una flechita); la lista sube desde abajo
+  // como antes. La barra de abajo solo lleva adónde ir: Inicio · Turnos · Novedades · Personas · Informes (el dueño).
+  // En Informes, igual: comunidad, mes y tipo de informe arriba. En false, «Mes · Comunidad» en la barra (v0.32).
+  var FILTROS_ARRIBA = true;
+  function filtrosArriba() { return FILTROS_ARRIBA && !window.TURNOS_FILTROS_ABAJO && MES_ELEGIR_ABAJO && BARRA_SECCION && TRES_PESTANAS && INICIO_ABAJO && !PESTANAS_ABAJO; }
+  function filtroBoton(id, texto, etiqueta, alTocar, clase, apagado) {
+    if (apagado) return h('span', { id: id, clase: 'filtro ' + (clase || '') + ' fijo', texto: texto });
+    return h('button', { type: 'button', id: id, clase: 'filtro ' + (clase || ''), 'aria-label': etiqueta + ': ' + texto, 'aria-haspopup': 'dialog',
+      onclick: function (ev) { ev.stopPropagation(); alTocar(); } }, h('span', { clase: 'filtro-t', texto: texto }), h('i', { clase: 'filtro-ch', 'aria-hidden': 'true' }, ic('abajo', 18)));
   }
   // v0.15.2: ¿el mes se elige desde la barra de abajo (Comunidad · Mes), sin la barra gris de la derecha?
   function mesAbajo(enBarra) {
@@ -615,7 +631,10 @@
     // (los turnos, de la comunidad elegida; los sin cubrir, de todas). La línea de «sin cubrir» se despliega como antes.
     var datosMes = esPremium() && mesAbajo() ? lineaDatosMes(fin) : null;
     vista.appendChild(h('div', { clase: 'tit tit-fila' + (ENVIO_POR_COMUNIDAD && mesAbajo() ? ' tit-mes' : '') + (datosMes ? ' con-datos' : '') },
-      h('div', {}, mesAbajo() ? h('small', { id: 'mes-comunidad', texto: (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })() })
+      filtrosArriba() ? h('div', { clase: 'filtros' },
+          filtroBoton('mes-comunidad', (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })(), 'Cambiar la comunidad', elegirComunidad, 'filtro-com'),
+          h('h1', {}, filtroBoton('mes-elegir', nombreMes(mesSel), 'Cambiar el mes', elegirMes, 'filtro-mes')))
+      : h('div', {}, mesAbajo() ? h('small', { id: 'mes-comunidad', texto: (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })() })
         : (!TRES_PESTANAS || MES_TITULO_LARGO) ? h('small', { texto: TRES_PESTANAS ? 'Turnos de' : 'Cuadrante' }) : null, h('h1', { texto: nombreMes(mesSel) })),
       mesAbajo() ? null : h('div', { clase: 'flechas' },
         TRES_PESTANAS && MES_BOTON_HOY ? h('button', { type: 'button', clase: 'ir-hoy', id: 'ir-hoy', texto: 'Hoy', onclick: function () {
@@ -1532,6 +1551,8 @@
     personas: ['Horas por persona', 'Para la nómina · Excel para la gestoría', 'user', false],
     sust: ['Sustituciones', 'Turnos que hizo otra persona que la habitual', 'camb', true] };
   var infTipo = 'resumen', infCom = null, infPinta = 0;
+  // v0.32.2: informe de una comunidad más corto (en false, con la tarjeta del resumen y «Mes a mes», como la v0.32.1).
+  var INF_COM_CORTO = true;
   function infMesActual() { return horasMesSel || U.hoy().slice(0, 8) + '01'; }
   function infComActual() { var c = infCom != null && datos && porId(datos.comunidades || [], infCom); return c && c.activo !== false ? c : null; }
   function elegirInforme() {
@@ -1590,6 +1611,14 @@
     var m = infMesActual(), com = INF_TIPOS[infTipo][3] ? infComActual() : null, yoPinto = ++infPinta;
     var titulo = infTipo === 'personas' ? 'Horas por persona' : infTipo === 'sust' ? 'Sustituciones' : com ? com.nombre : 'Resumen';
     var nm = nombreMes(m);
+    if (filtrosArriba()) {
+      // v0.33: arriba, la comunidad, el mes y el tipo de informe, cada uno se toca para cambiarlo.
+      var conCom = INF_TIPOS[infTipo][3];
+      vista.appendChild(h('div', { clase: 'tit tit-fila tit-mes tit-inf' }, h('div', { clase: 'filtros' },
+        filtroBoton('inf-f-com', conCom ? (com ? com.nombre : 'Todas las comunidades') : 'Toda la empresa', 'Cambiar la comunidad', elegirComInforme, 'filtro-com', !conCom),
+        h('h1', {}, filtroBoton('inf-f-mes', nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear()), 'Cambiar el mes', elegirMesInforme, 'filtro-mes')),
+        filtroBoton('inf-f-tipo', INF_TIPOS[infTipo][0], 'Cambiar el informe', elegirInforme, 'filtro-tipo'))));
+    } else
     vista.appendChild(pestanaSec(titulo, 'Informes · ' + nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear())));
     var c = cuerpo();
     var zona = h('div', { id: 'horas-zona', clase: 'inf-zona' }, h('p', { clase: 'nota', texto: 'Cargando…' }));
@@ -1648,14 +1677,26 @@
       var puedeCompartir = !!(navigator.canShare && typeof File === 'function');
       var ck = h('input', { type: 'checkbox', name: 'nombres', id: 'inf-nombres' }); ck.checked = informeNombres;
       ck.addEventListener('change', function () { informeNombres = ck.checked; pintarDetalle(); });
+      // v0.32.2 (Carlos, 21 dic): primero «Poner el nombre de cada conserje», sin la frase de debajo; sin la tarjeta del
+      // resumen ni «Mes a mes»: el nombre del mes y en una línea «94 % | 344 h | 51 turnos | 3 sin cubrir».
+      if (INF_COM_CORTO) zona.appendChild(h('label', { clase: 'opcion inf-op inf-op1' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' })), ck));
       zona.appendChild(h('div', { clase: 'inf-acc' },
         puedeCompartir ? h('button', { type: 'button', clase: 'btn', id: 'inf-compartir', onclick: function () { hacerInforme(d, m, com, r, true, estado); } }, ic('chat', 18), ' Enviar por WhatsApp') : null,
         h('button', { type: 'button', clase: 'btn' + (puedeCompartir ? ' sec' : ''), id: 'inf-descargar', onclick: function () { hacerInforme(d, m, com, r, false, estado); } }, ic('abajo', 18), ' Descargar PDF'),
         estado));
-      zona.appendChild(kpiServicio(q.n, q.sinN, q.min, q.sinMin));
-      zona.appendChild(h('label', { clase: 'opcion inf-op' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' }), h('span', { texto: 'Si no, cada turno dice «Cubierto» o «Sin cubrir».' })), ck));
-      zona.appendChild(h('p', { clase: 'etq', texto: 'Mes a mes' }));
-      zona.appendChild(tarjetaMesAMes(d, m, com.id));
+      if (INF_COM_CORTO) {
+        var tq = q.n + q.sinN, pq = pctCubiertos(q.n, q.sinN), sep = function () { return h('i', { clase: 'inf-sep', 'aria-hidden': 'true' }); };
+        zona.appendChild(h('p', { clase: 'etq', texto: MESES_T[U.deClave(m).getMonth()] }));
+        zona.appendChild(h('p', { clase: 'inf-linea', id: 'inf-linea' },
+          h('b', { texto: (pq == null ? 0 : pq) + ' %' }), sep(), h('span', { texto: horasCortas(q.min) }), sep(),
+          h('span', { texto: tq === 1 ? '1 turno' : tq + ' turnos' }), sep(),
+          h('span', { clase: q.sinN ? 'mal' : '', texto: q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir' })));
+      } else {
+        zona.appendChild(kpiServicio(q.n, q.sinN, q.min, q.sinMin));
+        zona.appendChild(h('label', { clase: 'opcion inf-op' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' }), h('span', { texto: 'Si no, cada turno dice «Cubierto» o «Sin cubrir».' })), ck));
+        zona.appendChild(h('p', { clase: 'etq', texto: 'Mes a mes' }));
+        zona.appendChild(tarjetaMesAMes(d, m, com.id));
+      }
       var info = datosInforme(d, m, com, r);
       zona.appendChild(h('p', { clase: 'etq', texto: 'Detalle del mes' }));
       if (info.previstos) zona.appendChild(h('p', { clase: 'nota inf-prev', texto: info.previstos }));
