@@ -446,12 +446,13 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.horasTarjeta = (await d.locator('#menu-cuadros [data-m="horas"]').count()) ? (await d.locator('#menu-cuadros [data-m="horas"]').innerText()).replace(/\n+/g, ' | ') : null;
   if (!res.horasTarjeta || !/Informes del mes/.test(res.horasTarjeta)) errores.push('horasTarjeta: ' + res.horasTarjeta);
   else {
-    await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#horas-total, #horas-vacio');
+    await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#horas-pestanas, #horas-vacio');
     const leerHoras = () => d.evaluate(() => {
       const n = (t) => parseFloat(String(t).replace(' h', '').replace(',', '.')) || 0;
       const suma = (sel) => [...document.querySelectorAll(sel + ' .hm-h')].reduce((a, x) => a + n(x.textContent), 0);
-      const tot = document.querySelector('#horas-total b');
-      return { mes: document.getElementById('horas-mes').textContent, total: tot ? n(tot.textContent) : null,
+      // v0.29.1: sin la línea del total; el total es la suma de las comunidades.
+      return { mes: document.getElementById('horas-mes').textContent, total: Math.round(suma('#horas-com') * 10) / 10,
+        sinTotal: !document.getElementById('horas-total'), sinNota: ![...document.querySelectorAll('#horas-zona .nota')].some((x) => /Cuenta los turnos/.test(x.textContent)),
         sumaCom: Math.round(suma('#horas-com') * 10) / 10, sumaPer: Math.round(suma('#horas-per') * 10) / 10,
         nCom: document.querySelectorAll('#horas-com .hm-f').length, nPer: document.querySelectorAll('#horas-per .hm-f').length,
         texto: (document.getElementById('horas-total') || {}).innerText || '' };
@@ -466,7 +467,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m71-horas-personas.png' });
     if (!(res.horasPest.antes.com && !res.horasPest.antes.per && res.horasPest.antes.on === 'Comunidades' && res.horasPest.per.per && !res.horasPest.per.com && res.horasPest.per.on === 'Personas'))
       errores.push('horasPest: ' + JSON.stringify(res.horasPest));
-    if (!res.horas.total || !res.horas.nCom || !res.horas.nPer || Math.abs(res.horas.sumaCom - res.horas.total) > 0.2 || Math.abs(res.horas.sumaPer - res.horas.total) > 0.2) errores.push('horas: ' + JSON.stringify(res.horas));
+    if (!res.horas.sinTotal || !res.horas.sinNota || !res.horas.total || !res.horas.nCom || !res.horas.nPer || Math.abs(res.horas.sumaCom - res.horas.total) > 0.2 || Math.abs(res.horas.sumaPer - res.horas.total) > 0.2) errores.push('horas: ' + JSON.stringify(res.horas));
     await d.click('#horas-descargar'); await d.waitForTimeout(300);
     res.horasExcel = await d.evaluate(() => { const x = window.TURNOS_ULTIMA_DESCARGA; return x && { nombre: x.nombre, lineas: x.texto.split('\r\n').slice(0, 4), bom: x.texto.charCodeAt(0) === 0xfeff }; });
     if (!res.horasExcel || !res.horasExcel.bom || !/^horas-.*\.csv$/.test(res.horasExcel.nombre) || res.horasExcel.lineas[2] !== 'Comunidad;Horas;Turnos;Sin cubrir') errores.push('horasExcel: ' + JSON.stringify(res.horasExcel));
@@ -514,10 +515,10 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       if (!(+res.informeLogo.paginas >= 2) || res.informeLogo.pct !== '99 %' || !res.informeLogo.tildes) errores.push('informeLogo: ' + JSON.stringify(res.informeLogo));
       try { execSync('pdftoppm -png -r 70 ' + JSON.stringify(CAP + '/m75-informe-logo.pdf') + ' ' + JSON.stringify(CAP + '/m75-informe-logo')); } catch (e) { /* */ }
     } else errores.push('informe: sin comunidades que tocar');
-    await d.click('#horas-adelante'); await d.waitForSelector('#horas-total, #horas-vacio'); await d.waitForTimeout(300);
+    await d.click('#horas-adelante'); await d.waitForSelector('#horas-pestanas, #horas-vacio'); await d.waitForTimeout(300);
     res.horasSiguiente = await leerHoras();
     if (res.horasSiguiente.mes === res.horas.mes) errores.push('horasSiguiente: ' + JSON.stringify(res.horasSiguiente));
-    await d.click('#horas-atras'); await d.waitForSelector('#horas-total, #horas-vacio');
+    await d.click('#horas-atras'); await d.waitForSelector('#horas-pestanas, #horas-vacio');
     await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
   }
   await d.click('[data-m="pendiente"]'); await d.waitForSelector('#pendiente');
