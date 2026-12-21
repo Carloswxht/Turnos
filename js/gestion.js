@@ -1239,9 +1239,14 @@
     }
     return filas;
   }
+  // v0.26.5 (Carlos, 21 dic: «la página principal del dueño… que los pendientes estén dentro de una tarjeta»):
+  // el dueño ve «Pendiente» en una tarjeta blanca y debajo «Su empresa» con los cuadros. Administración sigue igual.
+  // En «Ver como» Administración, la de Administración. En false, todos como Administración.
+  var INICIO_DUENO = true;
+  function inicioDueno() { return INICIO_DUENO && !!yo.es_dueno; }
   function tarjetaPendiente() {
     var filas = pendientes();
-    var caja = h('div', { clase: 'card pend', id: 'pendiente' }, h('p', { clase: 'pend-tit', texto: 'Pendiente' }));
+    var caja = h('div', { clase: 'card pend' + (inicioDueno() ? ' pend-caja' : ''), id: 'pendiente' }, h('p', { clase: 'pend-tit', texto: 'Pendiente' }));
     if (!filas.length) {
       caja.appendChild(h('div', { clase: 'pend-f ok', id: 'pend-al-dia' }, h('span', { clase: 'pend-ico' }, ic('check', 20)),
         h('span', { clase: 'pend-txt' }, h('b', { texto: 'Todo al día' }), h('small', { texto: 'No hay turnos por cubrir ni meses por preparar.' }))));
@@ -2822,6 +2827,7 @@
     if (!PERFIL_CORTO && yo.es_dueno) cuadros.push(cuadro('aspecto', 'Aspecto', 'pincel', 'Nombre, color y logo'));
     if (!PERFIL_CORTO && ctx.verComo) cuadros.push(cuadro('vercomo', 'Ver como…', 'ojo', 'La app de cada rol'));
     if (INICIO_PENDIENTE && TRES_PESTANAS && veCuadrante() && datos && datos.comunidades && datos.comunidades.length) c.appendChild(tarjetaPendiente());
+    if (inicioDueno() && cuadros.length) c.appendChild(h('p', { clase: 'ini-sec', id: 'ini-empresa', texto: 'Su empresa' }));
     var rejilla = h('div', { clase: 'menu-cuadros', id: 'menu-cuadros' }, cuadros);
     if (cuadros.length % 2) rejilla.lastChild.classList.add('ancho');
     if (!PERFIL_CORTO) rejilla.appendChild(cuadro('salir', 'Salir', 'salir', yo.email || '', false, true));

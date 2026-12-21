@@ -436,6 +436,10 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.21: «Pendiente» en Inicio, y cada fila lleva a lo que toca.
   res.pendiente = await d.$$eval('#pendiente .pend-f', (bs) => bs.map((b) => b.id + ': ' + b.innerText.replace(/\n/g, ' · ')));
   if (!res.pendiente.length || !(await d.locator('#pendiente').evaluate((p) => { const m = document.getElementById('menu-cuadros'); return !!(p.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING); }))) errores.push('pendiente: ' + JSON.stringify(res.pendiente));
+  res.inicioDueno = { caja: await d.locator('#pendiente.pend-caja').count(), empresa: await d.locator('#ini-empresa').count(), fondo: await d.$eval('#pendiente', (p) => getComputedStyle(p).backgroundColor) };
+  await d.evaluate(() => window.scrollTo(0, 0));
+  await d.screenshot({ path: CAP + '/m68-inicio-dueno.png' });
+  if (!res.inicioDueno.caja || !res.inicioDueno.empresa || res.inicioDueno.fondo !== 'rgb(255, 255, 255)') errores.push('inicioDueno: ' + JSON.stringify(res.inicioDueno));
   const filaP = (await d.locator('#pend-huecos').count()) ? '#pend-huecos' : (await d.locator('#pend-enviar-1').count()) ? '#pend-enviar-1' : '#pendiente .pend-f';
   await d.locator(filaP).first().click(); await d.waitForTimeout(500);
   res.pendienteAbre = { fila: filaP, hoja: await d.locator('#velo').isVisible(), barra: await d.$$eval('#tabs button.on', (b) => b.map((x) => x.dataset.p).join(',')) };

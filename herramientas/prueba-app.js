@@ -327,6 +327,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.administracion = { cabecera: await ad.locator('#quien').innerText(), pestanas: await ad.$$eval('#tabs button', (bs) => bs.map((x) => x.innerText.trim())),
     menu: await ad.$$eval('#menu-cuadros [data-m]', (bs) => bs.map((x) => x.dataset.m)), perfil: perfilAd, nuevoCambio: nuevoCambioAd };
   await ad.screenshot({ path: CAP + '/d0-administracion-menu.png' });
+  res.administracion.sinCajaDueno = { caja: await ad.locator('#pendiente.pend-caja').count(), empresa: await ad.locator('#ini-empresa').count() };
+  if (res.administracion.sinCajaDueno.caja || res.administracion.sinCajaDueno.empresa) errores.push('administracion con el Inicio del dueño: ' + JSON.stringify(res.administracion.sinCajaDueno));
   await ad.screenshot({ path: CAP + '/d1-administracion-cambios.png' });
   await pestana(ad, 'preguntar'); await ad.screenshot({ path: CAP + '/d2-administracion-preguntar.png' });
 

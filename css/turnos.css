@@ -1333,3 +1333,10 @@ button.pend-f:active { background: var(--marca-s); }
 .preg h3 { margin-top: 2px; }
 .preg .preg-aviso { color: #B42318; font-weight: 600; margin-top: -8px; }
 .preg .btn.preg-rojo, .premium .preg .btn.preg-rojo { background: var(--mal); color: #fff; }
+
+/* v0.26.5 · Inicio del dueño: «Pendiente» dentro de una tarjeta y «Su empresa» encima de los cuadros. */
+.pend.pend-caja, .premium .pend.pend-caja { background: #fff; border: 1px solid var(--fina, #E6E8EB); border-radius: 20px; padding: 6px 16px 4px; margin-bottom: 22px; overflow: hidden; box-shadow: none; }
+.premium .pend.pend-caja .pend-tit { padding: 12px 0 4px; }
+.premium .pend.pend-caja .pend-f { padding: 14px 0; }
+.premium .pend.pend-caja .pend-f:last-child { border-bottom: 0; }
+.ini-sec { font-size: 12px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase; color: var(--gris-p, #7A808A); margin: 0 2px 10px; }
