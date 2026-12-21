@@ -458,7 +458,14 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     });
     res.horas = await leerHoras();
     await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m70-horas.png' });
-    await d.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await d.screenshot({ path: CAP + '/m71-horas-personas.png' });
+    // v0.29: pestañas Comunidades | Personas; abre en Comunidades y la descarga va en Personas.
+    const pest = () => d.evaluate(() => ({ com: !document.getElementById('horas-pan-com').hidden, per: !document.getElementById('horas-pan-per').hidden,
+      on: (document.querySelector('#horas-pestanas .on') || {}).textContent }));
+    res.horasPest = { antes: await pest() };
+    await d.click('#horas-tab-per'); res.horasPest.per = await pest();
+    await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m71-horas-personas.png' });
+    if (!(res.horasPest.antes.com && !res.horasPest.antes.per && res.horasPest.antes.on === 'Comunidades' && res.horasPest.per.per && !res.horasPest.per.com && res.horasPest.per.on === 'Personas'))
+      errores.push('horasPest: ' + JSON.stringify(res.horasPest));
     if (!res.horas.total || !res.horas.nCom || !res.horas.nPer || Math.abs(res.horas.sumaCom - res.horas.total) > 0.2 || Math.abs(res.horas.sumaPer - res.horas.total) > 0.2) errores.push('horas: ' + JSON.stringify(res.horas));
     await d.click('#horas-descargar'); await d.waitForTimeout(300);
     res.horasExcel = await d.evaluate(() => { const x = window.TURNOS_ULTIMA_DESCARGA; return x && { nombre: x.nombre, lineas: x.texto.split('\r\n').slice(0, 4), bom: x.texto.charCodeAt(0) === 0xfeff }; });
@@ -471,6 +478,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       let texto = ''; try { texto = execSync('pdftotext -layout ' + JSON.stringify(CAP + '/' + fich) + ' -', { encoding: 'utf8' }); } catch (e) { texto = 'ERROR ' + e.message; }
       return { nombre: x.nombre, tamano: x.tamano, texto };
     };
+    await d.click('#horas-tab-com');
     if (await d.locator('#horas-com .hm-b').count()) {
       const nomCom = await d.locator('#horas-com .hm-b .hm-n b').first().innerText();
       const horasCom = await d.locator('#horas-com .hm-b .hm-h').first().innerText();
