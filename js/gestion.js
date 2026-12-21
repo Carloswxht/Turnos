@@ -1489,8 +1489,12 @@
     });
     var hoy = U.hoy(), mesMin = MESES_T[U.deClave(m).getMonth()].toLowerCase(), anio = U.deClave(m).getFullYear();
     var previstos = '';
-    if (hoy >= m && hoy < fin) previstos = 'Del ' + U.deClave(hoy).getDate() + ' al ' + U.deClave(fin).getDate() + ' de ' + mesMin + ', turnos previstos en el cuadrante.';
-    else if (hoy < m) previstos = 'Turnos previstos en el cuadrante: el mes aún no ha empezado.';
+    if (hoy >= m && hoy < fin) previstos = INF_PREVISTOS_CLARO
+      ? U.mayus(mesMin) + ' aún no ha terminado: los turnos del ' + U.deClave(hoy).getDate() + ' al ' + U.deClave(fin).getDate() + ' todavía no se han hecho; son los que hay previstos en el cuadrante.'
+      : 'Del ' + U.deClave(hoy).getDate() + ' al ' + U.deClave(fin).getDate() + ' de ' + mesMin + ', turnos previstos en el cuadrante.';
+    else if (hoy < m) previstos = INF_PREVISTOS_CLARO
+      ? U.mayus(mesMin) + ' aún no ha empezado: todos los turnos son los que hay previstos en el cuadrante.'
+      : 'Turnos previstos en el cuadrante: el mes aún no ha empezado.';
     var hd = U.deClave(hoy), dd = function (n) { return (n < 10 ? '0' : '') + n; };
     var marca = yo.marca || {};
     var color = (getComputedStyle(document.documentElement).getPropertyValue('--marca') || '').trim() || marca.color || '#1F4E99';
@@ -1552,6 +1556,8 @@
     sust: ['Sustituciones', 'Turnos que hizo otra persona que la habitual', 'camb', true] };
   var infTipo = 'resumen', infCom = null, infPinta = 0;
   // v0.32.2: informe de una comunidad más corto (en false, con la tarjeta del resumen y «Mes a mes», como la v0.32.1).
+  // v0.33.2 · Carlos (21 dic): la línea «Del 21 al 31…, turnos previstos» no se entendía; ahora lo dice claro (en false, la frase de antes).
+  var INF_PREVISTOS_CLARO = true;
   var INF_COM_CORTO = true;
   function infMesActual() { return horasMesSel || U.hoy().slice(0, 8) + '01'; }
   function infComActual() { var c = infCom != null && datos && porId(datos.comunidades || [], infCom); return c && c.activo !== false ? c : null; }
