@@ -1427,3 +1427,10 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .inf-zona .inf-df b { font-weight: 500; color: var(--texto, #15171A); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inf-zona .inf-df.x b { color: #C62828; }
 .inf-zona #horas-descargar { margin-bottom: 6px; }
+
+/* v0.32.1 · «Enviar por WhatsApp» y «Descargar PDF» en la misma línea (Carlos, 21 dic). */
+.inf-zona .inf-acc { flex-direction: row; flex-wrap: wrap; gap: 8px; }
+.inf-zona .inf-acc .btn { flex: 1 1 0; min-width: 0; padding-left: 8px; padding-right: 8px; font-size: 15px; white-space: nowrap; gap: 6px; }
+.inf-zona .inf-acc #inf-estado { flex-basis: 100%; margin: 0; }
+.inf-zona .inf-acc #inf-compartir { flex-grow: 1.4; }
+.inf-zona .inf-acc #inf-compartir + #inf-descargar svg { display: none; }
