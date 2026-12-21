@@ -1264,6 +1264,11 @@
   // arriba»): debajo del mes y del total, las pestañas «Comunidades» (abre primero; cada una con su informe en PDF) y
   // «Personas» (con la descarga para la gestoría). Se recuerda la elegida al cambiar de mes. En false, la lista de antes.
   var HORAS_PESTANAS = true;
+  // v0.29.1 (Carlos, 21 dic: «quitar cuenta los turnos puestos en el cuadrante… cada que abra a leer eso no tiene sentido…
+  // quita también lo que hay abajo de diciembre, el total de horas, el total de turnos y los turnos sin cubrir»): sin la
+  // línea del total ni la nota del final. Cada comunidad sigue con sus horas, sus turnos y sus sin cubrir en rojo, y el
+  // total del mes sigue en la tarjeta de Inicio. En true, vuelven.
+  var HORAS_TOTAL_ARRIBA = false, HORAS_NOTA = false;
   var horasMesSel = null, horasCache = {}, horasPestana = 'com';
   function minTurno(x) {
     var d = x.desde, hh = x.hasta;
@@ -1317,7 +1322,7 @@
       var coms = (d.comunidades || []).filter(function (x) { return x.activo !== false && r.com[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
       var pers = (d.trabajadores || []).filter(function (x) { return r.per[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
       if (!coms.length) { zona.appendChild(h('div', { clase: 'card vacio', id: 'horas-vacio', texto: 'No hay turnos en ' + nombreMes(m).toLowerCase() + '.' })); return; }
-      zona.appendChild(h('p', { clase: 'hm-total', id: 'horas-total' }, h('b', { texto: horasCortas(r.total) }), ' en total · ' + (r.n === 1 ? '1 turno' : r.n + ' turnos'),
+      if (HORAS_TOTAL_ARRIBA) zona.appendChild(h('p', { clase: 'hm-total', id: 'horas-total' }, h('b', { texto: horasCortas(r.total) }), ' en total · ' + (r.n === 1 ? '1 turno' : r.n + ' turnos'),
         r.sinN ? h('span', { clase: 'hm-sin', texto: ' · ' + (r.sinN === 1 ? '1 sin cubrir' : r.sinN + ' sin cubrir') }) : null));
       function fila(nombre, min, sub, rojo) {
         return h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nombre }), sub ? h('small', { clase: rojo ? 'mal' : '', texto: sub }) : null), h('span', { clase: 'hm-h', texto: horasCortas(min) }));
@@ -1354,7 +1359,7 @@
         panCom.hidden = cual !== 'com'; panPer.hidden = cual !== 'per';
       }
       zona.appendChild(h('div', { clase: 'seg hm-seg', role: 'tablist', id: 'horas-pestanas' }, bCom, bPer));
-      zona.appendChild(panCom); zona.appendChild(panPer); zona.appendChild(nota);
+      zona.appendChild(panCom); zona.appendChild(panPer); if (HORAS_NOTA) zona.appendChild(nota);
       verPestana(horasPestana);
     }).catch(function (e) { zona.innerHTML = ''; zona.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) })); });
   }
