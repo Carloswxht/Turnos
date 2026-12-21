@@ -1269,6 +1269,11 @@
   // línea del total ni la nota del final. Cada comunidad sigue con sus horas, sus turnos y sus sin cubrir en rojo, y el
   // total del mes sigue en la tarjeta de Inicio. En true, vuelven.
   var HORAS_TOTAL_ARRIBA = false, HORAS_NOTA = false;
+  // v0.30 (Carlos, 21 dic: «empieza con más informes del mes»; plan A1): tercera pestaña «Servicio» con el % de turnos
+  // cubiertos del mes, cómo ha ido mes a mes (hasta 6 meses) y las sustituciones (turnos que hizo otra persona que la
+  // habitual de ese turno, y quién cubrió más). En «Personas», una barra con el reparto de horas. Sin cambios en la base.
+  // En false, como la v0.29.1.
+  var HORAS_SERVICIO = true, HORAS_BARRAS = true;
   var horasMesSel = null, horasCache = {}, horasPestana = 'com';
   function minTurno(x) {
     var d = x.desde, hh = x.hasta;
@@ -1293,6 +1298,25 @@
     });
     return r;
   }
+  // Sustituciones de un mes: turnos puestos con otra persona que la habitual de ese turno ese día (festivo = domingo).
+  function resumenSustituciones(d, m) {
+    var fin = finMes(m), r = { n: 0, min: 0, per: {}, com: {} };
+    var porP = {}; (d.puestos || []).forEach(function (p) { porP[p.id] = p; });
+    var fest = {}; (d.festivos || []).forEach(function (f) { fest[f.fecha] = true; });
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { return r; }
+    cu.turnos.forEach(function (x) {
+      if (x.fecha < m || x.fecha > fin || !x.trabajador) return;
+      var p = x.puesto && porP[x.puesto]; if (!p) return;
+      var hab = (p.personas || {})[String(fest[x.fecha] ? 7 : CU.diaSemana(x.fecha))];
+      var quien = String(x.trabajador).replace(/^t/, '');
+      if (hab == null || String(hab) === quien) return;
+      var mi = minTurno(x); r.n++; r.min += mi;
+      var rp = r.per[quien] = r.per[quien] || { n: 0, min: 0 }; rp.n++; rp.min += mi;
+      var c = String(x.comunidad).replace(/^c/, ''); r.com[c] = (r.com[c] || 0) + 1;
+    });
+    return r;
+  }
+  function pctCubiertos(n, sin) { var t = n + sin; if (!t) return null; var p = Math.round(n * 100 / t); return sin && p === 100 ? 99 : p; }
   function horasCortas(min) { return textoHoras(min).replace(',0 h', ' h'); }
   function datosDelMes(m) {
     if (datos && datos.desde && datos.desde <= m && finMes(m) <= datos.hasta) return Promise.resolve(datos);
@@ -1334,9 +1358,12 @@
         f.appendChild(h('i', { clase: 'hm-v', 'aria-hidden': 'true' }, ic('der', 18)));
         return h('button', { type: 'button', clase: 'hm-b', id: 'horas-inf-' + x.id, 'aria-label': 'Informe de ' + x.nombre, onclick: function () { hojaInforme(d, m, x, r); } }, f);
       }));
+      var maxPer = 0; pers.forEach(function (x) { maxPer = Math.max(maxPer, r.per[x.id].min); });
       var tarjPer = h('div', { clase: 'card hm-card', id: 'horas-per' }, pers.map(function (x) {
         var q = r.per[x.id];
-        return fila(x.nombre, q.min, q.n === 1 ? '1 turno' : q.n + ' turnos');
+        var f = fila(x.nombre, q.min, q.n === 1 ? '1 turno' : q.n + ' turnos');
+        if (HORAS_BARRAS && maxPer) f.querySelector('.hm-n').appendChild(h('span', { clase: 'hm-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(3, Math.round(q.min * 100 / maxPer)) + '%' })));
+        return f;
       }));
       var descargar = h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)');
       var nota = h('p', { clase: 'nota', texto: 'Cuenta los turnos puestos en el cuadrante de todo el mes, también los días que faltan.' });
@@ -1352,16 +1379,63 @@
       var panPer = h('div', { id: 'horas-pan-per', role: 'tabpanel' }, tarjPer, descargar);
       var bCom = h('button', { type: 'button', role: 'tab', id: 'horas-tab-com', texto: 'Comunidades', onclick: function () { verPestana('com'); } });
       var bPer = h('button', { type: 'button', role: 'tab', id: 'horas-tab-per', texto: 'Personas', onclick: function () { verPestana('per'); } });
+      var panSer = HORAS_SERVICIO ? panelServicio(d, m, r, pers) : null;
+      var bSer = HORAS_SERVICIO ? h('button', { type: 'button', role: 'tab', id: 'horas-tab-ser', texto: 'Servicio', onclick: function () { verPestana('ser'); } }) : null;
       function verPestana(cual) {
+        if (cual === 'ser' && !panSer) cual = 'com';
         horasPestana = cual;
-        bCom.className = cual === 'com' ? 'on' : ''; bPer.className = cual === 'per' ? 'on' : '';
-        bCom.setAttribute('aria-selected', String(cual === 'com')); bPer.setAttribute('aria-selected', String(cual === 'per'));
-        panCom.hidden = cual !== 'com'; panPer.hidden = cual !== 'per';
+        [['com', bCom, panCom], ['per', bPer, panPer], ['ser', bSer, panSer]].forEach(function (x) {
+          if (!x[1]) return;
+          x[1].className = cual === x[0] ? 'on' : ''; x[1].setAttribute('aria-selected', String(cual === x[0])); x[2].hidden = cual !== x[0];
+        });
       }
-      zona.appendChild(h('div', { clase: 'seg hm-seg', role: 'tablist', id: 'horas-pestanas' }, bCom, bPer));
-      zona.appendChild(panCom); zona.appendChild(panPer); if (HORAS_NOTA) zona.appendChild(nota);
+      zona.appendChild(h('div', { clase: 'seg hm-seg', role: 'tablist', id: 'horas-pestanas' }, bCom, bPer, bSer));
+      zona.appendChild(panCom); zona.appendChild(panPer); if (panSer) zona.appendChild(panSer); if (HORAS_NOTA) zona.appendChild(nota);
       verPestana(horasPestana);
     }).catch(function (e) { zona.innerHTML = ''; zona.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) })); });
+  }
+  // Pestaña «Servicio»: % cubiertos del mes, mes a mes (hasta 6 meses con turnos) y sustituciones.
+  function panelServicio(d, m, r, pers) {
+    var pan = h('div', { id: 'horas-pan-ser', role: 'tabpanel' });
+    var pct = pctCubiertos(r.n, r.sinN), tot = r.n + r.sinN;
+    pan.appendChild(h('div', { clase: 'card hm-card hm-kpi', id: 'ser-cubiertos' },
+      h('b', { clase: 'hm-kpi-n' + (r.sinN ? ' mal' : ''), texto: pct + ' %' }),
+      h('span', { texto: 'de turnos cubiertos · ' + r.n + ' de ' + (tot === 1 ? '1 turno' : tot + ' turnos') }),
+      r.sinN ? h('small', { clase: 'mal', texto: (r.sinN === 1 ? '1 sin cubrir' : r.sinN + ' sin cubrir') + ' (' + horasCortas(r.sinMin) + ')' }) : h('small', { texto: 'Todos los turnos tienen persona.' })));
+    // Mes a mes
+    pan.appendChild(h('p', { clase: 'etq', texto: 'Mes a mes' }));
+    var tMes = h('div', { clase: 'card hm-card', id: 'ser-meses' }, h('p', { clase: 'nota', texto: 'Cargando…' }));
+    pan.appendChild(tMes);
+    var hoyM = U.hoy().slice(0, 8) + '01', minM = otroMes(hoyM, -12), meses = [];
+    for (var i = 5; i >= 0; i--) { var mm = otroMes(m, -i); if (mm >= minM) meses.push(mm); }
+    Promise.all(meses.map(function (mm) { return (mm === m ? Promise.resolve(d) : datosDelMes(mm)).then(function (dd) { var x = resumenHoras(dd, mm); return { m: mm, n: x.n, sin: x.sinN }; }, function () { return { m: mm, n: 0, sin: 0 }; }); }))
+      .then(function (lista) {
+        tMes.innerHTML = '';
+        lista.filter(function (x) { return x.n + x.sin > 0; }).forEach(function (x) {
+          var p = pctCubiertos(x.n, x.sin);
+          tMes.appendChild(h('div', { clase: 'hm-f hm-mesf' + (x.m === m ? ' on' : '') },
+            h('div', { clase: 'hm-n' }, h('b', { texto: MESES_T[U.deClave(x.m).getMonth()] + (U.deClave(x.m).getFullYear() !== U.deClave(hoyM).getFullYear() ? ' ' + U.deClave(x.m).getFullYear() : '') }),
+              h('small', { clase: x.sin ? 'mal' : '', texto: x.sin ? (x.sin === 1 ? '1 sin cubrir' : x.sin + ' sin cubrir') : 'Todo cubierto' }),
+              h('span', { clase: 'hm-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(3, p) + '%' }))),
+            h('span', { clase: 'hm-h', texto: p + ' %' })));
+        });
+        if (!tMes.children.length) tMes.appendChild(h('p', { clase: 'nota', texto: 'Sin datos de otros meses.' }));
+      });
+    // Sustituciones
+    var s = resumenSustituciones(d, m);
+    pan.appendChild(h('p', { clase: 'etq', texto: 'Sustituciones' }));
+    var tSus = h('div', { clase: 'card hm-card', id: 'ser-sust' });
+    if (!s.n) tSus.appendChild(h('p', { clase: 'nota', id: 'ser-sust-ninguna', texto: 'Este mes todos los turnos los hace la persona habitual.' }));
+    else {
+      tSus.appendChild(h('p', { clase: 'hm-sus-tot', id: 'ser-sust-total' }, h('b', { texto: s.n === 1 ? '1 turno' : s.n + ' turnos' }), ' los hizo una persona distinta de la habitual (' + horasCortas(s.min) + ').'));
+      var nom = {}; pers.concat(d.trabajadores || []).forEach(function (t) { nom[t.id] = t.nombre; });
+      Object.keys(s.per).sort(function (a, b) { return s.per[b].n - s.per[a].n || String(nom[a] || '').localeCompare(String(nom[b] || ''), 'es'); }).forEach(function (id) {
+        var q = s.per[id];
+        tSus.appendChild(h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nom[id] || 'Persona' }), h('small', { texto: 'Cubrió ' + (q.n === 1 ? '1 turno' : q.n + ' turnos') })), h('span', { clase: 'hm-h', texto: horasCortas(q.min) })));
+      });
+    }
+    pan.appendChild(tSus);
+    return pan;
   }
   // v0.28 · Informe mensual en PDF para cada comunidad (Carlos, 21 dic: «Sí, haz el informe mensual en PDF»; idea 3 de
   // «Ideas para el dueño»): desde «Horas del mes», al tocar una comunidad sale una hoja con «Poner el nombre de cada

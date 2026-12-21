@@ -471,6 +471,24 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await d.click('#horas-descargar'); await d.waitForTimeout(300);
     res.horasExcel = await d.evaluate(() => { const x = window.TURNOS_ULTIMA_DESCARGA; return x && { nombre: x.nombre, lineas: x.texto.split('\r\n').slice(0, 4), bom: x.texto.charCodeAt(0) === 0xfeff }; });
     if (!res.horasExcel || !res.horasExcel.bom || !/^horas-.*\.csv$/.test(res.horasExcel.nombre) || res.horasExcel.lineas[2] !== 'Comunidad;Horas;Turnos;Sin cubrir') errores.push('horasExcel: ' + JSON.stringify(res.horasExcel));
+    // v0.30: pestaña «Servicio»: % cubiertos, mes a mes y sustituciones (la suma por persona = el total).
+    await d.click('#horas-tab-ser');
+    await d.waitForFunction(() => document.querySelectorAll('#ser-meses .hm-mesf').length || /Sin datos/.test((document.getElementById('ser-meses') || {}).textContent || ''), null, { timeout: 15000 });
+    res.servicio = await d.evaluate(() => {
+      const num = (t) => parseInt(String(t).replace(/\D+/g, ''), 10) || 0;
+      const kpi = document.querySelector('#ser-cubiertos .hm-kpi-n').textContent;
+      const on = document.querySelector('#ser-meses .hm-mesf.on .hm-h');
+      const tot = document.getElementById('ser-sust-total');
+      const porPer = [...document.querySelectorAll('#ser-sust .hm-f small')].reduce((a, x) => a + num(x.textContent), 0);
+      return { visible: !document.getElementById('horas-pan-ser').hidden, kpi, mesOn: on && on.textContent, nMeses: document.querySelectorAll('#ser-meses .hm-mesf').length,
+        sustTotal: tot ? num(tot.querySelector('b').textContent) : 0, ninguna: !!document.getElementById('ser-sust-ninguna'), porPer,
+        barras: document.querySelectorAll('#horas-per .hm-bar i').length, nPer: document.querySelectorAll('#horas-per .hm-f').length };
+    });
+    await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m76-servicio.png', fullPage: true });
+    { const v = res.servicio;
+      if (!(v.visible && /^\d+ %$/.test(v.kpi) && v.mesOn === v.kpi && v.nMeses >= 1 && (v.ninguna ? v.sustTotal === 0 : v.sustTotal > 0 && v.sustTotal === v.porPer) && v.barras === v.nPer))
+        errores.push('servicio: ' + JSON.stringify(v)); }
+    await d.click('#horas-tab-com');
     // v0.28: informe en PDF de una comunidad (con y sin nombres), leído con pdftotext.
     const leerPdf = async (fich) => {
       const x = await d.evaluate(() => window.TURNOS_ULTIMA_DESCARGA);
