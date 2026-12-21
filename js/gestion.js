@@ -304,7 +304,7 @@
     if (!datos) return;
     vista.innerHTML = ''; vista.className = 'vista'; $('fab').hidden = true;
     ({ semana: pintarSemana, cuadrante: pintarCuadrante, horario: pintarHorario, cambios: pintarCambios, novedades: pintarNovedades, 'nueva-novedad': pintarNovedadNueva, clientes: pintarClientes,
-      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente })[pestana]();
+      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente, horas: pintarHoras })[pestana]();
   }
 
   function cuerpo() { var c = h('div', { clase: 'cuerpo' }); vista.appendChild(c); return c; }
@@ -1251,6 +1251,100 @@
     c.appendChild(tarjetaPendiente());
   }
   function inicioDueno() { return INICIO_DUENO && !!yo.es_dueno; }
+  // v0.27 (Carlos, 21 dic: «Sí, haz horas del mes»; idea 1 de «Ideas para el dueño»): en el Inicio del dueño, la
+  // tarjeta «Horas del mes» abre su pantalla: las horas de cada comunidad (para facturar) y de cada persona (para la
+  // nómina), con flechas para otros meses y «Descargar para la gestoría» (Excel). Cuenta los turnos puestos en el
+  // cuadrante de todo el mes, también los días que faltan; la noche que pasa de medianoche cuenta entera.
+  // Sin cambios en la base. En false, sin tarjeta.
+  var HORAS_DUENO = true;
+  var horasMesSel = null, horasCache = {};
+  function minTurno(x) {
+    var d = x.desde, hh = x.hasta;
+    if ((!d || !hh) && x.franja) { var fr = F()[x.franja]; if (fr) { d = fr.desde; hh = fr.hasta; } }
+    if (!d || !hh) return 0;
+    return (minutosHora(hh) - minutosHora(d) + 1440) % 1440 || 1440;
+  }
+  // Horas de un mes con unos datos que lo cubren: { com: {id: {min, n}}, per: {id: {min, n}}, sinMin, sinN, total }.
+  function resumenHoras(d, m) {
+    var fin = finMes(m), r = { com: {}, per: {}, sinMin: 0, sinN: 0, total: 0, n: 0 };
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { return r; }
+    cu.turnos.forEach(function (x) {
+      if (x.fecha < m || x.fecha > fin) return;
+      var mi = minTurno(x); if (!mi) return;
+      var c = String(x.comunidad).replace(/^c/, '');
+      var rc = r.com[c] = r.com[c] || { min: 0, n: 0, sinMin: 0, sinN: 0 };
+      if (!x.trabajador) { rc.sinMin += mi; rc.sinN++; r.sinMin += mi; r.sinN++; return; }
+      rc.min += mi; rc.n++; r.total += mi; r.n++;
+      var p = String(x.trabajador).replace(/^t/, '');
+      var rp = r.per[p] = r.per[p] || { min: 0, n: 0 };
+      rp.min += mi; rp.n++;
+    });
+    return r;
+  }
+  function horasCortas(min) { return textoHoras(min).replace(',0 h', ' h'); }
+  function datosDelMes(m) {
+    if (datos && datos.desde && datos.desde <= m && finMes(m) <= datos.hasta) return Promise.resolve(datos);
+    if (horasCache[m]) return Promise.resolve(horasCache[m]);
+    return B.llamar('datos_turnos', { p_desde: m, p_hasta: finMes(m) }).then(function (d) { d.desde = m; d.hasta = finMes(m); horasCache[m] = d; return d; });
+  }
+  function subHorasInicio() {
+    var m = U.hoy().slice(0, 8) + '01';
+    if (!(datos && datos.desde <= m && finMes(m) <= datos.hasta)) return 'Por comunidad y por persona';
+    var r = resumenHoras(datos, m);
+    return MESES_T[U.deClave(m).getMonth()] + ': ' + horasCortas(r.total);
+  }
+  function pintarHoras() {
+    var hoyM = U.hoy().slice(0, 8) + '01';
+    var m = horasMesSel || hoyM, minM = otroMes(hoyM, -12), maxM = otroMes(hoyM, 2);
+    vista.appendChild(pestanaSec('Horas del mes', nombreMes(m)));
+    var c = cuerpo();
+    var atras = h('button', { type: 'button', clase: 'hm-fl', id: 'horas-atras', 'aria-label': 'Mes anterior', disabled: m <= minM, onclick: function () { horasMesSel = otroMes(m, -1); pintar(); } }, ic('izq', 22));
+    var adel = h('button', { type: 'button', clase: 'hm-fl', id: 'horas-adelante', 'aria-label': 'Mes siguiente', disabled: m >= maxM, onclick: function () { horasMesSel = otroMes(m, 1); pintar(); } }, ic('der', 22));
+    c.appendChild(h('div', { clase: 'hm-mes' }, atras, h('b', { id: 'horas-mes', texto: nombreMes(m) + (U.deClave(m).getFullYear() === U.deClave(U.hoy()).getFullYear() ? ' ' + U.deClave(m).getFullYear() : '') }), adel));
+    var zona = h('div', { id: 'horas-zona' }, h('p', { clase: 'nota', texto: 'Cargando…' }));
+    c.appendChild(zona);
+    datosDelMes(m).then(function (d) {
+      if (pestana !== 'horas' || (horasMesSel || hoyM) !== m) return;
+      zona.innerHTML = '';
+      var r = resumenHoras(d, m);
+      var coms = (d.comunidades || []).filter(function (x) { return x.activo !== false && r.com[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+      var pers = (d.trabajadores || []).filter(function (x) { return r.per[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+      if (!coms.length) { zona.appendChild(h('div', { clase: 'card vacio', id: 'horas-vacio', texto: 'No hay turnos en ' + nombreMes(m).toLowerCase() + '.' })); return; }
+      zona.appendChild(h('p', { clase: 'hm-total', id: 'horas-total' }, h('b', { texto: horasCortas(r.total) }), ' en total · ' + (r.n === 1 ? '1 turno' : r.n + ' turnos'),
+        r.sinN ? h('span', { clase: 'hm-sin', texto: ' · ' + (r.sinN === 1 ? '1 sin cubrir' : r.sinN + ' sin cubrir') }) : null));
+      function fila(nombre, min, sub, rojo) {
+        return h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nombre }), sub ? h('small', { clase: rojo ? 'mal' : '', texto: sub }) : null), h('span', { clase: 'hm-h', texto: horasCortas(min) }));
+      }
+      zona.appendChild(h('p', { clase: 'etq', texto: 'Por comunidad' }));
+      zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-com' }, coms.map(function (x) {
+        var q = r.com[x.id];
+        return fila(x.nombre, q.min, (q.n === 1 ? '1 turno' : q.n + ' turnos') + (q.sinN ? ' · ' + (q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir') + ' (' + horasCortas(q.sinMin) + ')' : ''), !!q.sinN);
+      })));
+      zona.appendChild(h('p', { clase: 'etq', texto: 'Por persona' }));
+      zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-per' }, pers.map(function (x) {
+        var q = r.per[x.id];
+        return fila(x.nombre, q.min, q.n === 1 ? '1 turno' : q.n + ' turnos');
+      })));
+      zona.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)'));
+      zona.appendChild(h('p', { clase: 'nota', texto: 'Cuenta los turnos puestos en el cuadrante de todo el mes, también los días que faltan.' }));
+    }).catch(function (e) { zona.innerHTML = ''; zona.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) })); });
+  }
+  // Excel en español: CSV con «;», coma decimal y BOM para que abra bien con las tildes.
+  function descargarHoras(m, r, coms, pers) {
+    var nm = MESES_T[U.deClave(m).getMonth()] + ' ' + U.deClave(m).getFullYear();
+    var num = function (min) { return (Math.round(min / 6) / 10).toString().replace('.', ','); };
+    var q = function (s) { s = String(s == null ? '' : s); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    var L = [['Horas de ' + nm], [], ['Comunidad', 'Horas', 'Turnos', 'Sin cubrir']];
+    coms.forEach(function (x) { var o = r.com[x.id]; L.push([x.nombre, num(o.min), o.n, o.sinN]); });
+    L.push(['Total', num(r.total), r.n, r.sinN], [], ['Persona', 'Horas', 'Turnos']);
+    pers.forEach(function (x) { var o = r.per[x.id]; L.push([x.nombre, num(o.min), o.n]); });
+    var txt = '\ufeff' + L.map(function (f) { return f.map(q).join(';'); }).join('\r\n') + '\r\n';
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' }));
+    a.download = 'horas-' + MESES_T[U.deClave(m).getMonth()].toLowerCase() + '-' + U.deClave(m).getFullYear() + '.csv';
+    window.TURNOS_ULTIMA_DESCARGA = { nombre: a.download, texto: txt };
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
   function tarjetaPendiente() {
     var filas = pendientes();
     var caja = h('div', { clase: 'card pend' + (inicioDueno() ? ' pend-caja' : ''), id: 'pendiente' }, h('p', { clase: 'pend-tit', texto: 'Pendiente' }));
@@ -2824,6 +2918,7 @@
           var nP = pendientes().length;
           cuadros.push(cuadro('pendiente', 'Pendiente', nP ? 'alerta' : 'check', nP ? (nP === 1 ? '1 cosa por hacer' : nP + ' cosas por hacer') : 'Todo al día', !!nP, true));
         }
+        if (inicioDueno() && HORAS_DUENO && datos.comunidades && datos.comunidades.length) cuadros.push(cuadro('horas', 'Horas del mes', 'reloj', subHorasInicio(), false, true));
         cuadros.push(cuadro('cuadrante', 'Turnos', 'cal', sin ? (sin === 1 ? 'Falta 1 por cubrir' : 'Faltan ' + sin + ' por cubrir') : 'Todo cubierto', !!sin));
         if (NOVEDADES) cuadros.push(cuadro('novedades', 'Novedades', 'alerta', nFuera ? (nFuera === 1 ? 'Hoy falta 1 persona' : 'Hoy faltan ' + nFuera + ' personas') : 'Hoy están todos'));
         cuadros.push(cuadro('personas', 'Personas', 'user', act.length === 1 ? '1 persona' : act.length + ' personas'));

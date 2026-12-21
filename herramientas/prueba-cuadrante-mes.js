@@ -442,6 +442,33 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.evaluate(() => window.scrollTo(0, 0));
   await d.screenshot({ path: CAP + '/m68-inicio-dueno.png' });
   if (!res.inicioDueno.tarjeta || !/Pendiente/.test(res.inicioDueno.tarjeta) || res.inicioDueno.primera !== 'pendiente' || res.inicioDueno.listaEnInicio) errores.push('inicioDueno: ' + JSON.stringify(res.inicioDueno));
+  // v0.27 · «Horas del mes» del dueño: tarjeta en Inicio, pantalla con comunidades y personas, y descarga para la gestoría.
+  res.horasTarjeta = (await d.locator('#menu-cuadros [data-m="horas"]').count()) ? (await d.locator('#menu-cuadros [data-m="horas"]').innerText()).replace(/\n+/g, ' | ') : null;
+  if (!res.horasTarjeta || !/Horas del mes/.test(res.horasTarjeta)) errores.push('horasTarjeta: ' + res.horasTarjeta);
+  else {
+    await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#horas-total, #horas-vacio');
+    const leerHoras = () => d.evaluate(() => {
+      const n = (t) => parseFloat(String(t).replace(' h', '').replace(',', '.')) || 0;
+      const suma = (sel) => [...document.querySelectorAll(sel + ' .hm-h')].reduce((a, x) => a + n(x.textContent), 0);
+      const tot = document.querySelector('#horas-total b');
+      return { mes: document.getElementById('horas-mes').textContent, total: tot ? n(tot.textContent) : null,
+        sumaCom: Math.round(suma('#horas-com') * 10) / 10, sumaPer: Math.round(suma('#horas-per') * 10) / 10,
+        nCom: document.querySelectorAll('#horas-com .hm-f').length, nPer: document.querySelectorAll('#horas-per .hm-f').length,
+        texto: (document.getElementById('horas-total') || {}).innerText || '' };
+    });
+    res.horas = await leerHoras();
+    await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m70-horas.png' });
+    await d.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await d.screenshot({ path: CAP + '/m71-horas-personas.png' });
+    if (!res.horas.total || !res.horas.nCom || !res.horas.nPer || Math.abs(res.horas.sumaCom - res.horas.total) > 0.2 || Math.abs(res.horas.sumaPer - res.horas.total) > 0.2) errores.push('horas: ' + JSON.stringify(res.horas));
+    await d.click('#horas-descargar'); await d.waitForTimeout(300);
+    res.horasExcel = await d.evaluate(() => { const x = window.TURNOS_ULTIMA_DESCARGA; return x && { nombre: x.nombre, lineas: x.texto.split('\r\n').slice(0, 4), bom: x.texto.charCodeAt(0) === 0xfeff }; });
+    if (!res.horasExcel || !res.horasExcel.bom || !/^horas-.*\.csv$/.test(res.horasExcel.nombre) || res.horasExcel.lineas[2] !== 'Comunidad;Horas;Turnos;Sin cubrir') errores.push('horasExcel: ' + JSON.stringify(res.horasExcel));
+    await d.click('#horas-adelante'); await d.waitForSelector('#horas-total, #horas-vacio'); await d.waitForTimeout(300);
+    res.horasSiguiente = await leerHoras();
+    if (res.horasSiguiente.mes === res.horas.mes) errores.push('horasSiguiente: ' + JSON.stringify(res.horasSiguiente));
+    await d.click('#horas-atras'); await d.waitForSelector('#horas-total, #horas-vacio');
+    await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
+  }
   await d.click('[data-m="pendiente"]'); await d.waitForSelector('#pendiente');
   res.pantallaPend = { titulo: (await d.locator('#vista .tit').innerText()).replace(/\n+/g, ' | '), caja: await d.locator('#pendiente.pend-caja').count() };
   await d.screenshot({ path: CAP + '/m69-pendiente-pantalla.png' });
