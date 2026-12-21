@@ -444,7 +444,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (!res.inicioDueno.tarjeta || !/Pendiente/.test(res.inicioDueno.tarjeta) || res.inicioDueno.primera !== 'pendiente' || res.inicioDueno.listaEnInicio) errores.push('inicioDueno: ' + JSON.stringify(res.inicioDueno));
   // v0.27 · «Horas del mes» del dueño: tarjeta en Inicio, pantalla con comunidades y personas, y descarga para la gestoría.
   res.horasTarjeta = (await d.locator('#menu-cuadros [data-m="horas"]').count()) ? (await d.locator('#menu-cuadros [data-m="horas"]').innerText()).replace(/\n+/g, ' | ') : null;
-  if (!res.horasTarjeta || !/Horas del mes/.test(res.horasTarjeta)) errores.push('horasTarjeta: ' + res.horasTarjeta);
+  if (!res.horasTarjeta || !/Informes del mes/.test(res.horasTarjeta)) errores.push('horasTarjeta: ' + res.horasTarjeta);
   else {
     await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#horas-total, #horas-vacio');
     const leerHoras = () => d.evaluate(() => {

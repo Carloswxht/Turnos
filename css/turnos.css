@@ -1282,6 +1282,14 @@ button.pend-f:active { background: var(--marca-s); }
 .premium .enc-dias button, .premium .enc-dias button span { font-size: 16px; font-weight: 500; color: #6B7280; }
 .premium .enc-dias .on, .premium .enc-dias .on span, .premium .enc-dias .abierto, .premium .enc-dias .abierto span { color: var(--oscuro); font-weight: 650; }
 .premium .enc-dias .on::after { width: 22px; }
+/* v0.29 (Carlos, 21 dic: «cuando cliques alguno, ponle un fondo para que se vea que lo cliqueó»): el botón elegido
+   lleva el icono en una pastilla rellena del color oscuro de la empresa, con el icono en blanco; al tocar, una pastilla
+   suave mientras el dedo está encima. Sin la rayita de debajo (la pastilla ya lo dice). */
+.premium .enc-dias button i { border-radius: 999px !important; transition: background-color .15s, color .15s; }
+.premium .enc-dias button:active i { background: var(--marca-m, #E7ECF3) !important; color: var(--oscuro) !important; }
+.premium .enc-dias .on i, .premium .enc-dias .abierto i, .premium .enc-dias .on:active i, .premium .enc-dias .abierto:active i { background: var(--oscuro) !important; color: #fff !important; }
+.premium .enc-dias .on svg, .premium .enc-dias .abierto svg { stroke: #fff; }
+.premium .enc-dias .on::after, .premium .enc-dias .abierto::after { display: none; }
 /* v0.26 · Inicio: «Pendiente» como una lista sobre la hoja y los cuadros con borde fino y el icono de trazo. */
 .premium .pend { background: transparent; border: 0; padding: 0; margin-bottom: 18px; overflow: visible; }
 .premium .pend-tit { font-size: 12px; font-weight: 600; letter-spacing: 1.8px; color: var(--gris-p); padding: 2px 2px 6px; }
