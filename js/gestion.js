@@ -1257,7 +1257,14 @@
   // cuadrante de todo el mes, también los días que faltan; la noche que pasa de medianoche cuenta entera.
   // Sin cambios en la base. En false, sin tarjeta.
   var HORAS_DUENO = true;
-  var horasMesSel = null, horasCache = {};
+  // v0.29 (Carlos, 21 dic: «en vez de horas del mes, un nombre más empresarial, como informes del mes»): la tarjeta y su
+  // pantalla se llaman «Informes del mes». Para volver al nombre de antes, poner aquí 'Horas del mes'.
+  var HORAS_TITULO = 'Informes del mes';
+  // v0.29 (Carlos, 21 dic: «dos pestañas, comunidades y personas, para que no se vea una chorrera larga… dejando el mes
+  // arriba»): debajo del mes y del total, las pestañas «Comunidades» (abre primero; cada una con su informe en PDF) y
+  // «Personas» (con la descarga para la gestoría). Se recuerda la elegida al cambiar de mes. En false, la lista de antes.
+  var HORAS_PESTANAS = true;
+  var horasMesSel = null, horasCache = {}, horasPestana = 'com';
   function minTurno(x) {
     var d = x.desde, hh = x.hasta;
     if ((!d || !hh) && x.franja) { var fr = F()[x.franja]; if (fr) { d = fr.desde; hh = fr.hasta; } }
@@ -1296,7 +1303,7 @@
   function pintarHoras() {
     var hoyM = U.hoy().slice(0, 8) + '01';
     var m = horasMesSel || hoyM, minM = otroMes(hoyM, -12), maxM = otroMes(hoyM, 2);
-    vista.appendChild(pestanaSec('Horas del mes', nombreMes(m)));
+    vista.appendChild(pestanaSec(HORAS_TITULO, nombreMes(m)));
     var c = cuerpo();
     var atras = h('button', { type: 'button', clase: 'hm-fl', id: 'horas-atras', 'aria-label': 'Mes anterior', disabled: m <= minM, onclick: function () { horasMesSel = otroMes(m, -1); pintar(); } }, ic('izq', 22));
     var adel = h('button', { type: 'button', clase: 'hm-fl', id: 'horas-adelante', 'aria-label': 'Mes siguiente', disabled: m >= maxM, onclick: function () { horasMesSel = otroMes(m, 1); pintar(); } }, ic('der', 22));
@@ -1315,21 +1322,40 @@
       function fila(nombre, min, sub, rojo) {
         return h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nombre }), sub ? h('small', { clase: rojo ? 'mal' : '', texto: sub }) : null), h('span', { clase: 'hm-h', texto: horasCortas(min) }));
       }
-      zona.appendChild(h('p', { clase: 'etq', texto: INFORME_PDF ? 'Por comunidad · toque una para su informe en PDF' : 'Por comunidad' }));
-      zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-com' }, coms.map(function (x) {
+      var tarjCom = h('div', { clase: 'card hm-card', id: 'horas-com' }, coms.map(function (x) {
         var q = r.com[x.id];
         var f = fila(x.nombre, q.min, (q.n === 1 ? '1 turno' : q.n + ' turnos') + (q.sinN ? ' · ' + (q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir') + ' (' + horasCortas(q.sinMin) + ')' : ''), !!q.sinN);
         if (!INFORME_PDF) return f;
         f.appendChild(h('i', { clase: 'hm-v', 'aria-hidden': 'true' }, ic('der', 18)));
         return h('button', { type: 'button', clase: 'hm-b', id: 'horas-inf-' + x.id, 'aria-label': 'Informe de ' + x.nombre, onclick: function () { hojaInforme(d, m, x, r); } }, f);
-      })));
-      zona.appendChild(h('p', { clase: 'etq', texto: 'Por persona' }));
-      zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-per' }, pers.map(function (x) {
+      }));
+      var tarjPer = h('div', { clase: 'card hm-card', id: 'horas-per' }, pers.map(function (x) {
         var q = r.per[x.id];
         return fila(x.nombre, q.min, q.n === 1 ? '1 turno' : q.n + ' turnos');
-      })));
-      zona.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)'));
-      zona.appendChild(h('p', { clase: 'nota', texto: 'Cuenta los turnos puestos en el cuadrante de todo el mes, también los días que faltan.' }));
+      }));
+      var descargar = h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)');
+      var nota = h('p', { clase: 'nota', texto: 'Cuenta los turnos puestos en el cuadrante de todo el mes, también los días que faltan.' });
+      if (!HORAS_PESTANAS) {
+        zona.appendChild(h('p', { clase: 'etq', texto: INFORME_PDF ? 'Por comunidad · toque una para su informe en PDF' : 'Por comunidad' }));
+        zona.appendChild(tarjCom);
+        zona.appendChild(h('p', { clase: 'etq', texto: 'Por persona' }));
+        zona.appendChild(tarjPer); zona.appendChild(descargar); zona.appendChild(nota);
+        return;
+      }
+      var panCom = h('div', { id: 'horas-pan-com', role: 'tabpanel' },
+        INFORME_PDF ? h('p', { clase: 'hm-ayuda', texto: 'Toque una comunidad para su informe en PDF.' }) : null, tarjCom);
+      var panPer = h('div', { id: 'horas-pan-per', role: 'tabpanel' }, tarjPer, descargar);
+      var bCom = h('button', { type: 'button', role: 'tab', id: 'horas-tab-com', texto: 'Comunidades', onclick: function () { verPestana('com'); } });
+      var bPer = h('button', { type: 'button', role: 'tab', id: 'horas-tab-per', texto: 'Personas', onclick: function () { verPestana('per'); } });
+      function verPestana(cual) {
+        horasPestana = cual;
+        bCom.className = cual === 'com' ? 'on' : ''; bPer.className = cual === 'per' ? 'on' : '';
+        bCom.setAttribute('aria-selected', String(cual === 'com')); bPer.setAttribute('aria-selected', String(cual === 'per'));
+        panCom.hidden = cual !== 'com'; panPer.hidden = cual !== 'per';
+      }
+      zona.appendChild(h('div', { clase: 'seg hm-seg', role: 'tablist', id: 'horas-pestanas' }, bCom, bPer));
+      zona.appendChild(panCom); zona.appendChild(panPer); zona.appendChild(nota);
+      verPestana(horasPestana);
     }).catch(function (e) { zona.innerHTML = ''; zona.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) })); });
   }
   // v0.28 · Informe mensual en PDF para cada comunidad (Carlos, 21 dic: «Sí, haz el informe mensual en PDF»; idea 3 de
@@ -2991,7 +3017,7 @@
           var nP = pendientes().length;
           cuadros.push(cuadro('pendiente', 'Pendiente', nP ? 'alerta' : 'check', nP ? (nP === 1 ? '1 cosa por hacer' : nP + ' cosas por hacer') : 'Todo al día', !!nP, true));
         }
-        if (inicioDueno() && HORAS_DUENO && datos.comunidades && datos.comunidades.length) cuadros.push(cuadro('horas', 'Horas del mes', 'reloj', subHorasInicio(), false, true));
+        if (inicioDueno() && HORAS_DUENO && datos.comunidades && datos.comunidades.length) cuadros.push(cuadro('horas', HORAS_TITULO, 'reloj', subHorasInicio(), false, true));
         cuadros.push(cuadro('cuadrante', 'Turnos', 'cal', sin ? (sin === 1 ? 'Falta 1 por cubrir' : 'Faltan ' + sin + ' por cubrir') : 'Todo cubierto', !!sin));
         if (NOVEDADES) cuadros.push(cuadro('novedades', 'Novedades', 'alerta', nFuera ? (nFuera === 1 ? 'Hoy falta 1 persona' : 'Hoy faltan ' + nFuera + ' personas') : 'Hoy están todos'));
         cuadros.push(cuadro('personas', 'Personas', 'user', act.length === 1 ? '1 persona' : act.length + ' personas'));
