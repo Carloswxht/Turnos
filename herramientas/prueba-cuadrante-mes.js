@@ -597,7 +597,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       || tipos.join() !== 'resumen,personas,sust' || nMeses !== 15 || !mesOn || nComLista < 2
       || comInf.acc.join() !== 'inf-compartir,inf-descargar' || !comInf.mismaLinea || !comInf.sinTarjeta || !/inf-op1/.test(comInf.primero) || !/^\d+ %[\d,]+ h\d+ turnos?\d+ sin cubrir$/.test(comInf.linea) || !/^\d+ %$/.test(comInf.kpi) || comInf.filas !== comInf.turnos || !pdf || !/^informe-.*\.pdf$/.test(pdf.nombre) || !sinNombres
       || per.titulo !== 'Horas por persona' || !per.apagada || !per.n || per.barras !== per.n || !per.excel
-      || sust.titulo !== 'Sustituciones' || /Todas/.test(sust.etq) || !sust.ok || otroMes === resumen.titulo.split(' | ')[1])
+      || resumen.titulo.indexOf(String(new Date().getFullYear())) >= 0 || sust.titulo !== 'Sustituciones' || /Todas/.test(sust.etq) || !sust.ok || otroMes === resumen.titulo.split(' | ')[1])
       errores.push('informes: ' + JSON.stringify(res.informes));
     await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
   }

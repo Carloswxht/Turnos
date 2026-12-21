@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.33.2';
+  var VERSION = '0.33.3';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -347,7 +347,7 @@
   var relojConserje = null;
   function conserje() {
     cabecera(modo === 'ejemplo' ? 'Demostración' : 'Conserje', false);
-    // v0.10.33.2 (Carlos, 16 dic: «a la vista del conserje… quita de autonomIA Lab»): arriba solo «Turnos».
+    // v0.10.33.3 (Carlos, 16 dic: «a la vista del conserje… quita de autonomIA Lab»): arriba solo «Turnos».
     if (CONSERJE_SIN_FIRMA) $('quien').hidden = true;
     vista.innerHTML = '';
     if (modo === 'ejemplo') { window.TurnosConserje.pintar(vista, window.TurnosConserje.ejemplo(new Date())); return; }

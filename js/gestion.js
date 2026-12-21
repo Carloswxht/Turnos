@@ -1556,6 +1556,8 @@
     sust: ['Sustituciones', 'Turnos que hizo otra persona que la habitual', 'camb', true] };
   var infTipo = 'resumen', infCom = null, infPinta = 0;
   // v0.32.2: informe de una comunidad más corto (en false, con la tarjeta del resumen y «Mes a mes», como la v0.32.1).
+  // v0.33.3 · Carlos (21 dic): en Informes, el mes sin el año (solo sale si es de otro año).
+  var INF_MES_SIN_ANIO = true;
   // v0.33.2 · Carlos (21 dic): la línea «Del 21 al 31…, turnos previstos» no se entendía; ahora lo dice claro (en false, la frase de antes).
   var INF_PREVISTOS_CLARO = true;
   var INF_COM_CORTO = true;
@@ -1622,7 +1624,7 @@
       var conCom = INF_TIPOS[infTipo][3];
       vista.appendChild(h('div', { clase: 'tit tit-fila tit-mes tit-inf' }, h('div', { clase: 'filtros' },
         filtroBoton('inf-f-com', conCom ? (com ? com.nombre : 'Todas las comunidades') : 'Toda la empresa', 'Cambiar la comunidad', elegirComInforme, 'filtro-com', !conCom),
-        h('h1', {}, filtroBoton('inf-f-mes', nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear()), 'Cambiar el mes', elegirMesInforme, 'filtro-mes')),
+        h('h1', {}, filtroBoton('inf-f-mes', INF_MES_SIN_ANIO ? nm : nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear()), 'Cambiar el mes', elegirMesInforme, 'filtro-mes')),
         filtroBoton('inf-f-tipo', INF_TIPOS[infTipo][0], 'Cambiar el informe', elegirInforme, 'filtro-tipo'))));
     } else
     vista.appendChild(pestanaSec(titulo, 'Informes · ' + nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear())));
