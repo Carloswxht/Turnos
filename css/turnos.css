@@ -1407,3 +1407,23 @@ button.pend-f:active { background: var(--marca-s); }
 .mesl-dia.pasado .sep { background: #D5D8DC !important; border-color: #D5D8DC !important; }
 .mesl-dia.pasado .ed, .mesl-dia.pasado .ed svg { color: #C4C8CD !important; stroke: #C4C8CD !important; }
 html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
+
+/* v0.32 · «Informes del mes» con la barra «Informes · Mes · Comunidad». */
+.tabs button.apagado { opacity: .38; }
+.inf-zona .inf-kpi .inf-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #EDEEF0; }
+.inf-zona .inf-cifras > div { display: flex; flex-direction: column; }
+.inf-zona .inf-cifras b { font-size: 20px; font-weight: 600; color: var(--texto, #15171A); font-variant-numeric: tabular-nums; }
+.inf-zona .inf-cifras small { font-size: 13px; color: #6B7280; }
+.inf-zona .inf-cifras .mal b, .inf-zona .inf-cifras .mal small { color: #C62828; }
+.inf-zona .inf-acc { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.inf-zona .inf-acc .btn { margin: 0; }
+.inf-zona .inf-op { margin: 12px 0 4px; background: #fff; border: 1px solid #ECEDEF; border-radius: 16px; padding: 12px 14px; }
+.inf-zona .inf-prev { margin: 0 0 8px; }
+.inf-zona .inf-det { padding: 4px 0; }
+.inf-zona .inf-df { display: grid; grid-template-columns: 62px 112px 1fr; align-items: baseline; gap: 6px; padding: 10px 16px; border-top: 1px solid #EDEEF0; font-size: 15px; }
+.inf-zona .inf-df:first-child { border-top: 0; }
+.inf-zona .inf-dd { color: #7A808A; font-size: 13px; letter-spacing: .4px; text-transform: uppercase; }
+.inf-zona .inf-dh { color: #6B7280; font-variant-numeric: tabular-nums; }
+.inf-zona .inf-df b { font-weight: 500; color: var(--texto, #15171A); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inf-zona .inf-df.x b { color: #C62828; }
+.inf-zona #horas-descargar { margin-bottom: 6px; }

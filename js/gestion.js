@@ -123,7 +123,10 @@
         B_PER = ['personas', 'Personas', 'user'], B_COM = ['clientes', 'Comunidades', 'edif'];
       // v0.15.2: en Turnos, «Comunidad» y «Mes» abren una lista para elegir (sin la barra gris de la derecha).
       var B_ECOM = ['elegir-com', 'Comunidad', 'edif', elegirComunidad], B_EMES = ['elegir-mes', 'Mes', 'cal', elegirMes];
-      var SECCIONES = { turnos: mesAbajo(true) ? [B_ECOM, B_EMES, B_NOV] : [B_MES, B_NOV, B_COM], novedades: [B_NOV, B_PER, B_MES], personas: [B_PER, B_NOV, B_COM], clientes: [B_COM, B_MES, B_PER] };
+      var SECCIONES = { turnos: mesAbajo(true) ? (MES_ANTES_COMUNIDAD ? [B_EMES, B_ECOM, B_NOV] : [B_ECOM, B_EMES, B_NOV]) : [B_MES, B_NOV, B_COM], novedades: [B_NOV, B_PER, B_MES], personas: [B_PER, B_NOV, B_COM], clientes: [B_COM, B_MES, B_PER] };
+      // v0.32: en «Informes del mes», «Informes · Mes · Comunidad» (la comunidad, apagada en los informes de toda la empresa).
+      if (informesBarra()) SECCIONES.horas = [['inf-tipo', 'Informes', 'inf', elegirInforme], ['inf-mes', 'Mes', 'cal', elegirMesInforme],
+        ['inf-com', 'Comunidad', 'edif', elegirComInforme, !INF_TIPOS[infTipo][3]]];
       if (BARRA_SECCION && TRES_PESTANAS && pestana !== 'menu' && SECCIONES[seccion] && (seccion === 'turnos' || BARRA_TODAS))
         t = t.concat(SECCIONES[seccion]);
       t = t.filter(Boolean);
@@ -133,7 +136,7 @@
     nav.classList.toggle('barra-marca', INICIO_ABAJO && !PESTANAS_ABAJO && t[0] && t[0][0] === 'menu');
     if (!(t[0] && t[0][0] === 'menu') && (t.length < 2 || !PESTANAS_ABAJO)) { nav.hidden = true; document.body.classList.remove('con-tabs'); return; }
     t.forEach(function (x) {
-      var b = h('button', { type: 'button', 'data-p': x[0], clase: tabOn(x[0]) ? 'on' : '' }, h('i', {}, ic(x[2], 23)), x[1]);
+      var b = h('button', { type: 'button', 'data-p': x[0], clase: (tabOn(x[0]) ? 'on' : '') + (x[4] ? ' apagado' : ''), 'aria-disabled': x[4] ? 'true' : null }, h('i', {}, ic(x[2], 23)), x[1]);
       b.addEventListener('click', function () { if (x[3]) x[3](); else ir(x[0]); });
       nav.appendChild(b);
     });
@@ -142,7 +145,7 @@
 
   function tabOn(id) {
     return id === pestana || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
-      || (id === 'elegir-mes' && (pestana === 'cuadrante' || pestana === 'horario'));
+      || (id === 'elegir-mes' && (pestana === 'cuadrante' || pestana === 'horario')) || (id === 'inf-tipo' && pestana === 'horas');
   }
   // v0.15.2: ¿el mes se elige desde la barra de abajo (Comunidad · Mes), sin la barra gris de la derecha?
   function mesAbajo(enBarra) {
@@ -351,6 +354,9 @@
   // v0.15.1 (Carlos, 19 dic: «pon la misma barra en las demás tarjetas»): Novedades (Novedades · Personas · Mes),
   // Personas (Personas · Novedades · Comunidades) y Comunidades (Comunidades · Mes · Personas). En false, solo Turnos.
   var BARRA_TODAS = true;
+  // v0.32 (Carlos, 21 dic: «cámbialo en turnos, mes, comunidad»): en Turnos, primero «Mes» y después «Comunidad».
+  // En false, «Comunidad · Mes» como desde la v0.15.2.
+  var MES_ANTES_COMUNIDAD = true;
   // v0.15.2 (Carlos, 19 dic: «en Turnos orden comunidad, mes, novedades; quita la barra de comunidades de la derecha;
   // cuando toques mes se despliegan los meses disponibles… cuando toques comunidades se despliegan las disponibles»):
   // en la sección Turnos, «Inicio · Comunidad · Mes · Novedades»; el mes ocupa todo el ancho, sin flechas.
@@ -1302,13 +1308,14 @@
     return r;
   }
   // Sustituciones de un mes: turnos puestos con otra persona que la habitual de ese turno ese día (festivo = domingo).
-  function resumenSustituciones(d, m) {
+  function resumenSustituciones(d, m, comId) {
     var fin = finMes(m), r = { n: 0, min: 0, per: {}, com: {} };
     var porP = {}; (d.puestos || []).forEach(function (p) { porP[p.id] = p; });
     var fest = {}; (d.festivos || []).forEach(function (f) { fest[f.fecha] = true; });
     var cu; try { cu = CU.construir(d, m, fin); } catch (e) { return r; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin || !x.trabajador) return;
+      if (comId != null && String(x.comunidad).replace(/^c/, '') !== String(comId)) return;
       var p = x.puesto && porP[x.puesto]; if (!p) return;
       var hab = (p.personas || {})[String(fest[x.fecha] ? 7 : CU.diaSemana(x.fecha))];
       var quien = String(x.trabajador).replace(/^t/, '');
@@ -1333,6 +1340,7 @@
     return MESES_T[U.deClave(m).getMonth()] + ': ' + horasCortas(r.total);
   }
   function pintarHoras() {
+    if (informesBarra()) return pintarInformes();
     var hoyM = U.hoy().slice(0, 8) + '01';
     var m = horasMesSel || hoyM, minM = otroMes(hoyM, -12), maxM = otroMes(hoyM, 2);
     vista.appendChild(pestanaSec(HORAS_TITULO, nombreMes(m)));
@@ -1484,7 +1492,18 @@
     ck.addEventListener('change', function () { informeNombres = ck.checked; });
     var estado = h('p', { clase: 'nota', id: 'inf-estado', hidden: true });
     var pct = (q.n + q.sinN) ? Math.round(q.n * 100 / (q.n + q.sinN)) : 100; if (q.sinN && pct === 100) pct = 99;
-    async function hacer(compartir) {
+    function hacer(compartir) { return hacerInforme(d, m, com, r, compartir, estado); }
+    var puedeCompartir = !!(navigator.canShare && typeof File === 'function');
+    U.abrirHoja(tit, h('div', { clase: 'inf' },
+      h('p', { clase: 'inf-res', id: 'inf-resumen' }, h('b', { texto: pct + ' %' }), ' de turnos cubiertos · ' + horasCortas(q.min) + ' de servicio'),
+      h('p', { clase: 'nota', texto: 'Para el presidente de la comunidad, con el nombre, el color y el logo de su empresa. Sin motivos de ausencia ni teléfonos.' }),
+      h('label', { clase: 'opcion' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' }), h('span', { texto: 'Si no, cada turno dice «Cubierto» o «Sin cubrir».' })), ck),
+      puedeCompartir ? h('button', { type: 'button', clase: 'btn', id: 'inf-compartir', onclick: function () { hacer(true); } }, 'Compartir (WhatsApp, correo…)') : null,
+      h('button', { type: 'button', clase: 'btn' + (puedeCompartir ? ' sec' : ''), id: 'inf-descargar', onclick: function () { hacer(false); } }, ic('abajo', 18), ' Descargar PDF'),
+      estado));
+  }
+  // Hace el PDF de una comunidad y lo comparte (WhatsApp, correo… donde el móvil lo deja) o lo descarga.
+  async function hacerInforme(d, m, com, r, compartir, estado) {
       estado.hidden = false; estado.className = 'nota'; estado.textContent = 'Preparando el informe…';
       try {
         var bytes = await window.TurnosPDF.informe(datosInforme(d, m, com, r));
@@ -1500,15 +1519,158 @@
         document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
         estado.textContent = 'Informe descargado: ' + nombre;
       } catch (e) { estado.className = 'error'; estado.textContent = 'No se pudo hacer el informe. Inténtelo otra vez.'; }
-    }
-    var puedeCompartir = !!(navigator.canShare && typeof File === 'function');
-    U.abrirHoja(tit, h('div', { clase: 'inf' },
-      h('p', { clase: 'inf-res', id: 'inf-resumen' }, h('b', { texto: pct + ' %' }), ' de turnos cubiertos · ' + horasCortas(q.min) + ' de servicio'),
-      h('p', { clase: 'nota', texto: 'Para el presidente de la comunidad, con el nombre, el color y el logo de su empresa. Sin motivos de ausencia ni teléfonos.' }),
-      h('label', { clase: 'opcion' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' }), h('span', { texto: 'Si no, cada turno dice «Cubierto» o «Sin cubrir».' })), ck),
-      puedeCompartir ? h('button', { type: 'button', clase: 'btn', id: 'inf-compartir', onclick: function () { hacer(true); } }, 'Compartir (WhatsApp, correo…)') : null,
-      h('button', { type: 'button', clase: 'btn' + (puedeCompartir ? ' sec' : ''), id: 'inf-descargar', onclick: function () { hacer(false); } }, ic('abajo', 18), ' Descargar PDF'),
-      estado));
+  }
+  // v0.32 · «Informes del mes» con la barra de abajo (Carlos, 21 dic: «la primera pestaña, informes… y ahí se escoge el
+  // informe… la segunda, el mes… y después comunidad»): «Informes · Mes · Comunidad». Al abrir, el resumen del servicio
+  // de toda la empresa en el mes de hoy. Con una comunidad elegida, su informe en la misma pantalla, con «Enviar por
+  // WhatsApp» y «Descargar PDF» arriba. Las horas por persona son de toda la empresa (la comunidad se apaga).
+  // Sin cambios en la base. En false (o con window.TURNOS_INFORMES_VIEJOS), la pantalla de pestañas de la v0.30.
+  var INFORMES_BARRA = true;
+  function informesBarra() { return INFORMES_BARRA && !window.TURNOS_INFORMES_VIEJOS && BARRA_SECCION && INICIO_ABAJO && !PESTANAS_ABAJO; }
+  // [nombre, línea de debajo, icono, ¿va por comunidad?]
+  var INF_TIPOS = { resumen: ['Informe de servicio', 'Turnos cubiertos y horas · en PDF por comunidad', 'inf', true],
+    personas: ['Horas por persona', 'Para la nómina · Excel para la gestoría', 'user', false],
+    sust: ['Sustituciones', 'Turnos que hizo otra persona que la habitual', 'camb', true] };
+  var infTipo = 'resumen', infCom = null, infPinta = 0;
+  function infMesActual() { return horasMesSel || U.hoy().slice(0, 8) + '01'; }
+  function infComActual() { var c = infCom != null && datos && porId(datos.comunidades || [], infCom); return c && c.activo !== false ? c : null; }
+  function elegirInforme() {
+    var filas = Object.keys(INF_TIPOS).map(function (k) {
+      var x = INF_TIPOS[k];
+      return filaDp(k === infTipo, x[2], x[0], x[1], false, null, function () { infTipo = k; cerrarDesplegable(); ir('horas'); }, { 'data-inf': k });
+    });
+    desplegable('inf-tipo', 'Informes', filas);
+  }
+  function elegirMesInforme() {
+    var hoyM = U.hoy().slice(0, 8) + '01', act = infMesActual(), filas = [];
+    for (var i = -12; i <= 2; i++) (function (m) {
+      filas.push(filaDp(m === act, 'cal', nombreMes(m), m === hoyM ? 'Este mes' : m > hoyM ? 'Turnos previstos' : '', false, null,
+        function () { horasMesSel = m; cerrarDesplegable(); ir('horas'); }, { 'data-mes': m }));
+    })(otroMes(hoyM, i));
+    desplegable('inf-mes', 'Mes', filas);
+  }
+  function elegirComInforme() {
+    if (!INF_TIPOS[infTipo][3]) { U.avisar('Las horas por persona son de toda la empresa.'); return; }
+    var act = infComActual(), coms = activas();
+    var filas = [filaDp(!act, 'grid', 'Todas las comunidades', 'Resumen de toda la empresa', false, null, function () { infCom = null; cerrarDesplegable(); ir('horas'); }, { 'data-id': '' })]
+      .concat(coms.map(function (c) { return filaDp(act && String(act.id) === String(c.id), 'edif', c.nombre, '', false, null, function () { infCom = c.id; cerrarDesplegable(); ir('horas'); }, { 'data-id': String(c.id) }); }));
+    desplegable('inf-com', 'Comunidad', filas);
+  }
+  function kpiServicio(n, sin, min, sinMin, id) {
+    var pct = pctCubiertos(n, sin), tot = n + sin;
+    return h('div', { clase: 'card hm-card hm-kpi inf-kpi', id: id || 'inf-kpi' },
+      h('b', { clase: 'hm-kpi-n' + (sin ? ' mal' : ''), texto: (pct == null ? 0 : pct) + ' %' }),
+      h('span', { texto: 'de turnos cubiertos' }),
+      h('div', { clase: 'inf-cifras' },
+        h('div', {}, h('b', { texto: horasCortas(min) }), h('small', { texto: 'de servicio' })),
+        h('div', {}, h('b', { texto: String(tot) }), h('small', { texto: tot === 1 ? 'turno' : 'turnos' })),
+        h('div', { clase: sin ? 'mal' : '' }, h('b', { texto: String(sin) }), h('small', { texto: 'sin cubrir' }))));
+  }
+  function tarjetaMesAMes(d, m, comId) {
+    var t = h('div', { clase: 'card hm-card', id: 'ser-meses' }, h('p', { clase: 'nota', texto: 'Cargando…' }));
+    var hoyM = U.hoy().slice(0, 8) + '01', minM = otroMes(hoyM, -12), meses = [];
+    for (var i = 5; i >= 0; i--) { var mm = otroMes(m, -i); if (mm >= minM) meses.push(mm); }
+    var cuenta = function (x) { if (comId == null) return { n: x.n, sin: x.sinN }; var q = x.com[comId]; return q ? { n: q.n, sin: q.sinN } : { n: 0, sin: 0 }; };
+    Promise.all(meses.map(function (mm) { return (mm === m ? Promise.resolve(d) : datosDelMes(mm)).then(function (dd) { var c = cuenta(resumenHoras(dd, mm)); return { m: mm, n: c.n, sin: c.sin }; }, function () { return { m: mm, n: 0, sin: 0 }; }); }))
+      .then(function (lista) {
+        t.innerHTML = '';
+        lista.filter(function (x) { return x.n + x.sin > 0; }).forEach(function (x) {
+          var p = pctCubiertos(x.n, x.sin);
+          t.appendChild(h('div', { clase: 'hm-f hm-mesf' + (x.m === m ? ' on' : '') },
+            h('div', { clase: 'hm-n' }, h('b', { texto: MESES_T[U.deClave(x.m).getMonth()] + (U.deClave(x.m).getFullYear() !== U.deClave(hoyM).getFullYear() ? ' ' + U.deClave(x.m).getFullYear() : '') }),
+              h('small', { clase: x.sin ? 'mal' : '', texto: x.sin ? (x.sin === 1 ? '1 sin cubrir' : x.sin + ' sin cubrir') : 'Todo cubierto' }),
+              h('span', { clase: 'hm-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(3, p) + '%' }))),
+            h('span', { clase: 'hm-h', texto: p + ' %' })));
+        });
+        if (!t.children.length) t.appendChild(h('p', { clase: 'nota', texto: 'Sin datos de otros meses.' }));
+      });
+    return t;
+  }
+  function pintarInformes() {
+    var m = infMesActual(), com = INF_TIPOS[infTipo][3] ? infComActual() : null, yoPinto = ++infPinta;
+    var titulo = infTipo === 'personas' ? 'Horas por persona' : infTipo === 'sust' ? 'Sustituciones' : com ? com.nombre : 'Resumen';
+    var nm = nombreMes(m);
+    vista.appendChild(pestanaSec(titulo, 'Informes · ' + nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear())));
+    var c = cuerpo();
+    var zona = h('div', { id: 'horas-zona', clase: 'inf-zona' }, h('p', { clase: 'nota', texto: 'Cargando…' }));
+    c.appendChild(zona);
+    datosDelMes(m).then(function (d) {
+      if (pestana !== 'horas' || yoPinto !== infPinta) return;
+      zona.innerHTML = '';
+      var r = resumenHoras(d, m);
+      var coms = (d.comunidades || []).filter(function (x) { return x.activo !== false && r.com[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+      var pers = (d.trabajadores || []).filter(function (x) { return r.per[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+      if (!coms.length) { zona.appendChild(h('div', { clase: 'card vacio', id: 'horas-vacio', texto: 'No hay turnos en ' + nombreMes(m).toLowerCase() + '.' })); return; }
+      var fila = function (nombre, sub, der, rojo) { return h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nombre }), sub ? h('small', { clase: rojo ? 'mal' : '', texto: sub }) : null), h('span', { clase: 'hm-h', texto: der })); };
+      if (infTipo === 'personas') {
+        zona.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)'));
+        var maxPer = 0; pers.forEach(function (x) { maxPer = Math.max(maxPer, r.per[x.id].min); });
+        zona.appendChild(h('p', { clase: 'etq', texto: pers.length === 1 ? '1 persona · toda la empresa' : pers.length + ' personas · toda la empresa' }));
+        zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-per' }, pers.map(function (x) {
+          var q = r.per[x.id], f = fila(x.nombre, q.n === 1 ? '1 turno' : q.n + ' turnos', horasCortas(q.min));
+          if (maxPer) f.querySelector('.hm-n').appendChild(h('span', { clase: 'hm-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(3, Math.round(q.min * 100 / maxPer)) + '%' })));
+          return f;
+        })));
+        return;
+      }
+      if (infTipo === 'sust') {
+        var s = resumenSustituciones(d, m, com ? com.id : null);
+        var nom = {}; (d.trabajadores || []).forEach(function (t) { nom[t.id] = t.nombre; });
+        zona.appendChild(h('p', { clase: 'etq', texto: com ? com.nombre : 'Todas las comunidades' }));
+        var tSus = h('div', { clase: 'card hm-card', id: 'ser-sust' });
+        if (!s.n) tSus.appendChild(h('p', { clase: 'nota', id: 'ser-sust-ninguna', texto: 'Este mes todos los turnos los hace la persona habitual.' }));
+        else {
+          tSus.appendChild(h('p', { clase: 'hm-sus-tot', id: 'ser-sust-total' }, h('b', { texto: s.n === 1 ? '1 turno' : s.n + ' turnos' }), ' los hizo una persona distinta de la habitual (' + horasCortas(s.min) + ').'));
+          Object.keys(s.per).sort(function (a, b) { return s.per[b].n - s.per[a].n || String(nom[a] || '').localeCompare(String(nom[b] || ''), 'es'); }).forEach(function (id) {
+            var q = s.per[id]; tSus.appendChild(fila(nom[id] || 'Persona', 'Cubrió ' + (q.n === 1 ? '1 turno' : q.n + ' turnos'), horasCortas(q.min)));
+          });
+        }
+        zona.appendChild(tSus);
+        return;
+      }
+      if (!com) {
+        zona.appendChild(kpiServicio(r.n, r.sinN, r.total, r.sinMin));
+        zona.appendChild(h('p', { clase: 'etq', texto: 'Por comunidad' }));
+        zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-com' }, coms.map(function (x) {
+          var q = r.com[x.id], p = pctCubiertos(q.n, q.sinN);
+          var f = fila(x.nombre, horasCortas(q.min) + (q.sinN ? ' · ' + (q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir') : ' · Todo cubierto'), p + ' %', !!q.sinN);
+          f.querySelector('.hm-n').appendChild(h('span', { clase: 'hm-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(3, p) + '%' })));
+          f.appendChild(h('i', { clase: 'hm-v', 'aria-hidden': 'true' }, ic('der', 18)));
+          return h('button', { type: 'button', clase: 'hm-b', id: 'horas-inf-' + x.id, 'aria-label': 'Informe de ' + x.nombre, onclick: function () { infCom = x.id; ir('horas'); } }, f);
+        })));
+        zona.appendChild(h('p', { clase: 'etq', texto: 'Mes a mes' }));
+        zona.appendChild(tarjetaMesAMes(d, m, null));
+        return;
+      }
+      // Informe de una comunidad, en la misma pantalla.
+      var q = r.com[com.id] || { n: 0, sinN: 0, min: 0, sinMin: 0 };
+      var estado = h('p', { clase: 'nota', id: 'inf-estado', hidden: true });
+      var puedeCompartir = !!(navigator.canShare && typeof File === 'function');
+      var ck = h('input', { type: 'checkbox', name: 'nombres', id: 'inf-nombres' }); ck.checked = informeNombres;
+      ck.addEventListener('change', function () { informeNombres = ck.checked; pintarDetalle(); });
+      zona.appendChild(h('div', { clase: 'inf-acc' },
+        puedeCompartir ? h('button', { type: 'button', clase: 'btn', id: 'inf-compartir', onclick: function () { hacerInforme(d, m, com, r, true, estado); } }, ic('chat', 18), ' Enviar por WhatsApp') : null,
+        h('button', { type: 'button', clase: 'btn' + (puedeCompartir ? ' sec' : ''), id: 'inf-descargar', onclick: function () { hacerInforme(d, m, com, r, false, estado); } }, ic('abajo', 18), ' Descargar PDF'),
+        estado));
+      zona.appendChild(kpiServicio(q.n, q.sinN, q.min, q.sinMin));
+      zona.appendChild(h('label', { clase: 'opcion inf-op' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' }), h('span', { texto: 'Si no, cada turno dice «Cubierto» o «Sin cubrir».' })), ck));
+      zona.appendChild(h('p', { clase: 'etq', texto: 'Mes a mes' }));
+      zona.appendChild(tarjetaMesAMes(d, m, com.id));
+      var info = datosInforme(d, m, com, r);
+      zona.appendChild(h('p', { clase: 'etq', texto: 'Detalle del mes' }));
+      if (info.previstos) zona.appendChild(h('p', { clase: 'nota inf-prev', texto: info.previstos }));
+      var det = h('div', { clase: 'card hm-card inf-det', id: 'inf-detalle' });
+      zona.appendChild(det);
+      function pintarDetalle() {
+        det.innerHTML = '';
+        info.filas.forEach(function (f) {
+          det.appendChild(h('div', { clase: 'inf-df' + (f.persona ? '' : ' x') }, h('span', { clase: 'inf-dd', texto: f.dia }), h('span', { clase: 'inf-dh', texto: f.horario }),
+            h('b', { texto: f.persona ? (informeNombres ? f.persona : 'Cubierto') : 'Sin cubrir' })));
+        });
+      }
+      pintarDetalle();
+      zona.appendChild(h('p', { clase: 'nota', texto: 'El PDF lleva el nombre, el color y el logo de su empresa. Sin motivos de ausencia ni teléfonos.' }));
+    }).catch(function (e) { zona.innerHTML = ''; zona.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) })); });
   }
   // Excel en español: CSV con «;», coma decimal y BOM para que abra bien con las tildes.
   function descargarHoras(m, r, coms, pers) {
@@ -3079,6 +3241,7 @@
           if (id === 'vercomo') return elegirVista();
           if (id === 'salir') { preguntar({ titulo: '¿Cerrar sesión?', texto: 'Para volver a entrar en este móvil tendrá que acceder otra vez.', si: 'Cerrar sesión', peligro: true }, '¿Salir de su cuenta en este móvil?').then(function (ok) { if (ok) ctx.salir(); }); return; }
           seccion = id === 'cuadrante' ? 'turnos' : id;
+          if (id === 'horas' && informesBarra()) { infTipo = 'resumen'; infCom = null; horasMesSel = null; }
           ir(id); } },
         h('span', { clase: 'mc-ico' }, ic(icono, 26)), h('span', { clase: 'mc-txt' }, h('b', { texto: nombre }), h('small', { texto: sub || '' })));
     }

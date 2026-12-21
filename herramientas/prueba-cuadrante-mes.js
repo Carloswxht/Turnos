@@ -446,6 +446,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.horasTarjeta = (await d.locator('#menu-cuadros [data-m="horas"]').count()) ? (await d.locator('#menu-cuadros [data-m="horas"]').innerText()).replace(/\n+/g, ' | ') : null;
   if (!res.horasTarjeta || !/Informes del mes/.test(res.horasTarjeta)) errores.push('horasTarjeta: ' + res.horasTarjeta);
   else {
+    await d.evaluate(() => { window.TURNOS_INFORMES_VIEJOS = true; }); // la pantalla de pestañas de la v0.30 sigue probándose
     await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#horas-pestanas, #horas-vacio');
     const leerHoras = () => d.evaluate(() => {
       const n = (t) => parseFloat(String(t).replace(' h', '').replace(',', '.')) || 0;
@@ -539,6 +540,64 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await d.click('#horas-atras'); await d.waitForSelector('#horas-pestanas, #horas-vacio');
     await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
   }
+  // v0.32 · «Informes del mes» con la barra «Informes · Mes · Comunidad».
+  if (await d.locator('#menu-cuadros [data-m="horas"]').count()) {
+    await d.evaluate(() => { window.TURNOS_INFORMES_VIEJOS = false; });
+    await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#inf-kpi, #horas-vacio');
+    const barraI = await d.$$eval('#tabs button', (b) => b.map((x) => x.dataset.p + (x.classList.contains('on') ? '*' : '')).join(','));
+    const leerRes = () => d.evaluate(() => {
+      const n = (t) => parseFloat(String(t).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+      return { titulo: document.querySelector('#vista .tit').innerText.replace(/\n+/g, ' | '), kpi: (document.querySelector('#inf-kpi .hm-kpi-n') || {}).textContent,
+        cifras: [...document.querySelectorAll('#inf-kpi .inf-cifras b')].map((b) => b.textContent),
+        coms: [...document.querySelectorAll('#horas-com .hm-b')].map((b) => ({ id: b.id, pct: b.querySelector('.hm-h').textContent, horas: n((b.querySelector('small') || {}).textContent) })),
+        meses: document.querySelectorAll('#ser-meses .hm-mesf').length };
+    });
+    await d.waitForTimeout(600);
+    const resumen = await leerRes();
+    await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m78-informes-resumen.png' });
+    // Lista de informes y de meses desde la barra.
+    await d.click('#tabs [data-p="inf-tipo"]'); await d.waitForTimeout(250);
+    const tipos = await d.$$eval('#elegir-lista [data-inf]', (b) => b.map((x) => x.dataset.inf));
+    await d.screenshot({ path: CAP + '/m79-informes-lista.png' });
+    await d.click('#tabs [data-p="inf-tipo"]'); await d.waitForTimeout(200);
+    await d.click('#tabs [data-p="inf-mes"]'); await d.waitForTimeout(250);
+    const nMeses = await d.locator('#elegir-lista [data-mes]').count(), mesOn = await d.$eval('#elegir-lista .f.on', (x) => x.dataset.mes);
+    await d.click('#tabs [data-p="inf-mes"]'); await d.waitForTimeout(200);
+    // Una comunidad: su informe en la misma pantalla.
+    await d.evaluate(() => { navigator.canShare = () => true; }); // como en un móvil que deja compartir
+    await d.click('#tabs [data-p="inf-com"]'); await d.waitForTimeout(250);
+    const nComLista = await d.locator('#elegir-lista [data-id]').count();
+    await d.locator('#elegir-lista [data-id]:not([data-id=""])').first().click(); await d.waitForSelector('#inf-detalle'); await d.waitForTimeout(400);
+    const comInf = await d.evaluate(() => ({ titulo: document.querySelector('#vista .tit h1').textContent, acc: [...document.querySelectorAll('.inf-acc .btn')].map((b) => b.id),
+      kpi: document.querySelector('#inf-kpi .hm-kpi-n').textContent, filas: document.querySelectorAll('#inf-detalle .inf-df').length,
+      turnos: parseInt(document.querySelectorAll('#inf-kpi .inf-cifras b')[1].textContent, 10) }));
+    await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m80-informe-comunidad.png' });
+    await d.click('#inf-descargar'); await d.waitForTimeout(1200);
+    const pdf = await d.evaluate(() => { const x = window.TURNOS_ULTIMA_DESCARGA; return x && { nombre: x.nombre, tamano: x.tamano }; });
+    await d.click('#inf-nombres'); await d.waitForTimeout(200);
+    const sinNombres = await d.$$eval('#inf-detalle .inf-df:not(.x) b', (b) => b.every((x) => x.textContent === 'Cubierto'));
+    await d.click('#inf-nombres'); await d.waitForTimeout(200);
+    // Horas por persona: la comunidad se apaga.
+    await d.click('#tabs [data-p="inf-tipo"]'); await d.waitForTimeout(250); await d.click('#elegir-lista [data-inf="personas"]'); await d.waitForSelector('#horas-per');
+    const per = await d.evaluate(() => ({ titulo: document.querySelector('#vista .tit h1').textContent, apagada: document.querySelector('#tabs [data-p="inf-com"]').classList.contains('apagado'),
+      n: document.querySelectorAll('#horas-per .hm-f').length, barras: document.querySelectorAll('#horas-per .hm-bar i').length, excel: !!document.getElementById('horas-descargar') }));
+    await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m81-informes-personas.png' });
+    // Sustituciones de la comunidad elegida.
+    await d.click('#tabs [data-p="inf-tipo"]'); await d.waitForTimeout(250); await d.click('#elegir-lista [data-inf="sust"]'); await d.waitForSelector('#ser-sust');
+    const sust = await d.evaluate(() => ({ titulo: document.querySelector('#vista .tit h1').textContent, etq: document.querySelector('#horas-zona .etq').textContent, ok: !!document.querySelector('#ser-sust-total, #ser-sust-ninguna') }));
+    // Otro mes desde la barra.
+    await d.click('#tabs [data-p="inf-mes"]'); await d.waitForTimeout(250); await d.$eval('#elegir-lista .f.on', (x) => x.nextElementSibling.click()); await d.waitForTimeout(900);
+    const otroMes = await d.$eval('#vista .tit small', (x) => x.textContent);
+    res.informes = { barraI, resumen, tipos, nMeses, mesOn, nComLista, comInf, pdf, sinNombres, per, sust, otroMes };
+    const sumaPct = resumen.coms.length;
+    if (!/^menu,inf-tipo\*,inf-mes,inf-com$/.test(barraI) || !/Resumen/.test(resumen.titulo) || !/^\d+ %$/.test(resumen.kpi || '') || resumen.cifras.length !== 3 || !sumaPct || resumen.meses < 1
+      || tipos.join() !== 'resumen,personas,sust' || nMeses !== 15 || !mesOn || nComLista < 2
+      || comInf.acc.join() !== 'inf-compartir,inf-descargar' || !/^\d+ %$/.test(comInf.kpi) || comInf.filas !== comInf.turnos || !pdf || !/^informe-.*\.pdf$/.test(pdf.nombre) || !sinNombres
+      || per.titulo !== 'Horas por persona' || !per.apagada || !per.n || per.barras !== per.n || !per.excel
+      || sust.titulo !== 'Sustituciones' || /Todas/.test(sust.etq) || !sust.ok || otroMes === resumen.titulo.split(' | ')[0])
+      errores.push('informes: ' + JSON.stringify(res.informes));
+    await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
+  }
   await d.click('[data-m="pendiente"]'); await d.waitForSelector('#pendiente');
   res.pantallaPend = { titulo: (await d.locator('#vista .tit').innerText()).replace(/\n+/g, ' | '), caja: await d.locator('#pendiente.pend-caja').count() };
   await d.screenshot({ path: CAP + '/m69-pendiente-pantalla.png' });
@@ -555,6 +614,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   const barra = () => d.$$eval('#tabs button', (b) => b.map((x) => x.dataset.p + (x.classList.contains('on') ? '*' : '')).join(','));
   res.barraInicio = await barra();
   await d.click('#menu-cuadros [data-m="cuadrante"]'); await d.waitForTimeout(500); res.barraTurnos = await barra();
+  // v0.32 · en Turnos, primero «Mes» y después «Comunidad».
+  if (!/^menu\*?,elegir-mes\*?,elegir-com,novedades/.test(res.barraTurnos)) errores.push('barraTurnos: ' + res.barraTurnos);
   // v0.15.2 · en Turnos: «Inicio · Comunidad · Mes · Novedades», sin la barra gris de la derecha ni flechas.
   res.siempreArriba = await d.locator('#mes-arriba #turnos-siempre:visible').count();
   res.turnosSinBarraGris = !(await d.locator('#vista .hoyl-barra').count()) && !(await d.locator('#vista button[aria-label="Mes siguiente"]').count());
