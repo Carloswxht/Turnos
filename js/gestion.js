@@ -304,7 +304,7 @@
     if (!datos) return;
     vista.innerHTML = ''; vista.className = 'vista'; $('fab').hidden = true;
     ({ semana: pintarSemana, cuadrante: pintarCuadrante, horario: pintarHorario, cambios: pintarCambios, novedades: pintarNovedades, 'nueva-novedad': pintarNovedadNueva, clientes: pintarClientes,
-      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial })[pestana]();
+      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente })[pestana]();
   }
 
   function cuerpo() { var c = h('div', { clase: 'cuerpo' }); vista.appendChild(c); return c; }
@@ -1239,9 +1239,21 @@
     }
     return filas;
   }
+  // v0.26.5 (Carlos, 21 dic: «la pantalla del dueño la va a ver en una tarjeta. Ahí le da clic y ahí le va a mostrar
+  // los pendientes»): en el Inicio del dueño, «Pendiente» es la primera tarjeta (a lo ancho, con cuántas cosas hay);
+  // al tocarla se abre la pantalla «Pendiente» con la lista. Administración sigue con la lista en Inicio.
+  // En «Ver como» Administración, la de Administración. En false, todos como Administración.
+  var INICIO_DUENO = true;
+  function pintarPendiente() {
+    var n = pendientes().length;
+    vista.appendChild(pestanaSec('Pendiente', n ? (n === 1 ? '1 cosa por hacer' : n + ' cosas por hacer') : 'Todo al día'));
+    var c = cuerpo();
+    c.appendChild(tarjetaPendiente());
+  }
+  function inicioDueno() { return INICIO_DUENO && !!yo.es_dueno; }
   function tarjetaPendiente() {
     var filas = pendientes();
-    var caja = h('div', { clase: 'card pend', id: 'pendiente' }, h('p', { clase: 'pend-tit', texto: 'Pendiente' }));
+    var caja = h('div', { clase: 'card pend' + (inicioDueno() ? ' pend-caja' : ''), id: 'pendiente' }, h('p', { clase: 'pend-tit', texto: 'Pendiente' }));
     if (!filas.length) {
       caja.appendChild(h('div', { clase: 'pend-f ok', id: 'pend-al-dia' }, h('span', { clase: 'pend-ico' }, ic('check', 20)),
         h('span', { clase: 'pend-txt' }, h('b', { texto: 'Todo al día' }), h('small', { texto: 'No hay turnos por cubrir ni meses por preparar.' }))));
@@ -2808,6 +2820,10 @@
       var nFuera = Object.keys(fuera).length;
       var nCom = activas().length;
       if (TRES_PESTANAS) {
+        if (inicioDueno() && INICIO_PENDIENTE && datos.comunidades && datos.comunidades.length) {
+          var nP = pendientes().length;
+          cuadros.push(cuadro('pendiente', 'Pendiente', nP ? 'alerta' : 'check', nP ? (nP === 1 ? '1 cosa por hacer' : nP + ' cosas por hacer') : 'Todo al día', !!nP, true));
+        }
         cuadros.push(cuadro('cuadrante', 'Turnos', 'cal', sin ? (sin === 1 ? 'Falta 1 por cubrir' : 'Faltan ' + sin + ' por cubrir') : 'Todo cubierto', !!sin));
         if (NOVEDADES) cuadros.push(cuadro('novedades', 'Novedades', 'alerta', nFuera ? (nFuera === 1 ? 'Hoy falta 1 persona' : 'Hoy faltan ' + nFuera + ' personas') : 'Hoy están todos'));
         cuadros.push(cuadro('personas', 'Personas', 'user', act.length === 1 ? '1 persona' : act.length + ' personas'));
@@ -2821,9 +2837,10 @@
     if (!PERFIL_CORTO && puede('gestionar_equipo')) cuadros.push(cuadro('equipo', 'Equipo', 'users', 'Quién entra en la app'));
     if (!PERFIL_CORTO && yo.es_dueno) cuadros.push(cuadro('aspecto', 'Aspecto', 'pincel', 'Nombre, color y logo'));
     if (!PERFIL_CORTO && ctx.verComo) cuadros.push(cuadro('vercomo', 'Ver como…', 'ojo', 'La app de cada rol'));
-    if (INICIO_PENDIENTE && TRES_PESTANAS && veCuadrante() && datos && datos.comunidades && datos.comunidades.length) c.appendChild(tarjetaPendiente());
+    if (INICIO_PENDIENTE && TRES_PESTANAS && veCuadrante() && datos && datos.comunidades && datos.comunidades.length && !inicioDueno()) c.appendChild(tarjetaPendiente());
     var rejilla = h('div', { clase: 'menu-cuadros', id: 'menu-cuadros' }, cuadros);
-    if (cuadros.length % 2) rejilla.lastChild.classList.add('ancho');
+    var medios = cuadros.filter(function (q) { return !q.classList.contains('ancho'); });
+    if (medios.length % 2) medios[medios.length - 1].classList.add('ancho');
     if (!PERFIL_CORTO) rejilla.appendChild(cuadro('salir', 'Salir', 'salir', yo.email || '', false, true));
     c.appendChild(rejilla);
     c.appendChild(h('p', { clase: 'version', texto: window.TURNOS_FIRMA || '' }));
