@@ -463,6 +463,49 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await d.click('#horas-descargar'); await d.waitForTimeout(300);
     res.horasExcel = await d.evaluate(() => { const x = window.TURNOS_ULTIMA_DESCARGA; return x && { nombre: x.nombre, lineas: x.texto.split('\r\n').slice(0, 4), bom: x.texto.charCodeAt(0) === 0xfeff }; });
     if (!res.horasExcel || !res.horasExcel.bom || !/^horas-.*\.csv$/.test(res.horasExcel.nombre) || res.horasExcel.lineas[2] !== 'Comunidad;Horas;Turnos;Sin cubrir') errores.push('horasExcel: ' + JSON.stringify(res.horasExcel));
+    // v0.28: informe en PDF de una comunidad (con y sin nombres), leído con pdftotext.
+    const leerPdf = async (fich) => {
+      const x = await d.evaluate(() => window.TURNOS_ULTIMA_DESCARGA);
+      if (!x || !x.base64) return null;
+      fs.writeFileSync(CAP + '/' + fich, Buffer.from(x.base64, 'base64'));
+      let texto = ''; try { texto = execSync('pdftotext -layout ' + JSON.stringify(CAP + '/' + fich) + ' -', { encoding: 'utf8' }); } catch (e) { texto = 'ERROR ' + e.message; }
+      return { nombre: x.nombre, tamano: x.tamano, texto };
+    };
+    if (await d.locator('#horas-com .hm-b').count()) {
+      const nomCom = await d.locator('#horas-com .hm-b .hm-n b').first().innerText();
+      const horasCom = await d.locator('#horas-com .hm-b .hm-h').first().innerText();
+      await d.locator('#horas-com .hm-b').first().click(); await d.waitForSelector('#inf-descargar');
+      await d.screenshot({ path: CAP + '/m72-informe-hoja.png' });
+      await d.evaluate(() => { window.TURNOS_ULTIMA_DESCARGA = null; });
+      await d.click('#inf-descargar'); await d.waitForFunction(() => window.TURNOS_ULTIMA_DESCARGA && window.TURNOS_ULTIMA_DESCARGA.base64, null, { timeout: 10000 });
+      const con = await leerPdf('m73-informe.pdf');
+      const personas = await d.evaluate(() => [...document.querySelectorAll('#horas-per .hm-n b')].map((b) => b.textContent));
+      await d.uncheck('#inf-nombres');
+      await d.evaluate(() => { window.TURNOS_ULTIMA_DESCARGA = null; });
+      await d.click('#inf-descargar'); await d.waitForFunction(() => window.TURNOS_ULTIMA_DESCARGA && window.TURNOS_ULTIMA_DESCARGA.base64, null, { timeout: 10000 });
+      const sin = await leerPdf('m74-informe-sin-nombres.pdf');
+      await d.check('#inf-nombres');
+      res.informe = { nomCom, horasCom, nombre: con && con.nombre, tamano: con && con.tamano,
+        tieneCom: !!con && con.texto.includes(nomCom), tieneHoras: !!con && con.texto.includes(horasCom), tienePct: !!con && /\d+ %/.test(con.texto),
+        tieneNombre: !!con && personas.some((p) => con.texto.includes(p)), sinNombres: !!sin && !personas.some((p) => sin.texto.includes(p)) && sin.texto.includes('Cubierto'),
+        paginas: con ? (con.texto.match(/Página \d+ de (\d+)/) || [])[1] : null };
+      if (!con || !/^informe-.*\.pdf$/.test(con.nombre) || !res.informe.tieneCom || !res.informe.tieneHoras || !res.informe.tienePct || !res.informe.tieneNombre || !res.informe.sinNombres)
+        errores.push('informe: ' + JSON.stringify(res.informe) + ' ' + (con ? con.texto.slice(0, 600) : ''));
+      try { execSync('pdftoppm -png -r 70 ' + JSON.stringify(CAP + '/m73-informe.pdf') + ' ' + JSON.stringify(CAP + '/m73-informe')); } catch (e) { /* sin pdftoppm, sin imagen */ }
+      await d.evaluate(() => TurnosUI.cerrarHoja()); await d.waitForTimeout(200);
+      // Con logo (el icono de la app) y muchos turnos, para ver el logo y el paso de página.
+      const b64 = await d.evaluate(async () => {
+        const filas = []; for (let i = 1; i <= 31; i++) for (const hh of ['7:00 – 15:00', '15:00 – 23:00', '23:00 – 7:00']) filas.push({ dia: 'Día ' + i, horario: hh, persona: i === 9 && hh[0] === '1' ? null : 'Persona ' + ((i * 3 + hh.length) % 7 + 1) });
+        const by = await TurnosPDF.informe({ empresa: 'Conserjería de Ejemplo', color: '#0E3A5F', logo: '/icons/icono-512.png', comunidad: 'Comunidad Jardines del Río, portales 1 a 4', mes: 'Enero 2027', mesMin: 'enero de 2027',
+          cubiertos: 92, total: 93, sinCubrir: 1, horas: '744 h', conNombres: true, filas, previstos: '', hecho: 'Datos del cuadrante a 21/12/2026 · Turnos de autonomIA Lab' });
+        let b = ''; for (let i = 0; i < by.length; i++) b += String.fromCharCode(by[i]); return btoa(b);
+      });
+      fs.writeFileSync(CAP + '/m75-informe-logo.pdf', Buffer.from(b64, 'base64'));
+      let t2 = ''; try { t2 = execSync('pdftotext -layout ' + JSON.stringify(CAP + '/m75-informe-logo.pdf') + ' -', { encoding: 'utf8' }); } catch (e) { t2 = 'ERROR ' + e.message; }
+      res.informeLogo = { paginas: (t2.match(/Página 1 de (\d+)/) || [])[1], pct: (t2.match(/9\d %/) || [])[0], tildes: t2.includes('Jardines del Río') };
+      if (!(+res.informeLogo.paginas >= 2) || res.informeLogo.pct !== '99 %' || !res.informeLogo.tildes) errores.push('informeLogo: ' + JSON.stringify(res.informeLogo));
+      try { execSync('pdftoppm -png -r 70 ' + JSON.stringify(CAP + '/m75-informe-logo.pdf') + ' ' + JSON.stringify(CAP + '/m75-informe-logo')); } catch (e) { /* */ }
+    } else errores.push('informe: sin comunidades que tocar');
     await d.click('#horas-adelante'); await d.waitForSelector('#horas-total, #horas-vacio'); await d.waitForTimeout(300);
     res.horasSiguiente = await leerHoras();
     if (res.horasSiguiente.mes === res.horas.mes) errores.push('horasSiguiente: ' + JSON.stringify(res.horasSiguiente));

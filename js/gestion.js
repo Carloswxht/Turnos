@@ -1315,10 +1315,13 @@
       function fila(nombre, min, sub, rojo) {
         return h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nombre }), sub ? h('small', { clase: rojo ? 'mal' : '', texto: sub }) : null), h('span', { clase: 'hm-h', texto: horasCortas(min) }));
       }
-      zona.appendChild(h('p', { clase: 'etq', texto: 'Por comunidad' }));
+      zona.appendChild(h('p', { clase: 'etq', texto: INFORME_PDF ? 'Por comunidad · toque una para su informe en PDF' : 'Por comunidad' }));
       zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-com' }, coms.map(function (x) {
         var q = r.com[x.id];
-        return fila(x.nombre, q.min, (q.n === 1 ? '1 turno' : q.n + ' turnos') + (q.sinN ? ' · ' + (q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir') + ' (' + horasCortas(q.sinMin) + ')' : ''), !!q.sinN);
+        var f = fila(x.nombre, q.min, (q.n === 1 ? '1 turno' : q.n + ' turnos') + (q.sinN ? ' · ' + (q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir') + ' (' + horasCortas(q.sinMin) + ')' : ''), !!q.sinN);
+        if (!INFORME_PDF) return f;
+        f.appendChild(h('i', { clase: 'hm-v', 'aria-hidden': 'true' }, ic('der', 18)));
+        return h('button', { type: 'button', clase: 'hm-b', id: 'horas-inf-' + x.id, 'aria-label': 'Informe de ' + x.nombre, onclick: function () { hojaInforme(d, m, x, r); } }, f);
       })));
       zona.appendChild(h('p', { clase: 'etq', texto: 'Por persona' }));
       zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-per' }, pers.map(function (x) {
@@ -1328,6 +1331,76 @@
       zona.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)'));
       zona.appendChild(h('p', { clase: 'nota', texto: 'Cuenta los turnos puestos en el cuadrante de todo el mes, también los días que faltan.' }));
     }).catch(function (e) { zona.innerHTML = ''; zona.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) })); });
+  }
+  // v0.28 · Informe mensual en PDF para cada comunidad (Carlos, 21 dic: «Sí, haz el informe mensual en PDF»; idea 3 de
+  // «Ideas para el dueño»): desde «Horas del mes», al tocar una comunidad sale una hoja con «Poner el nombre de cada
+  // conserje», «Compartir» (WhatsApp, correo… donde el móvil lo deja) y «Descargar PDF». El PDF lleva el nombre, el
+  // color y el logo de la empresa, el % de turnos cubiertos, las horas de servicio y el detalle por día. Nunca
+  // motivos de ausencia ni teléfonos. Se hace en el móvil (js/informe-pdf.js); sin cambios en la base. En false, sin informe.
+  var INFORME_PDF = true;
+  var informeNombres = true;
+  function datosInforme(d, m, com, r) {
+    var fin = finMes(m), q = r.com[com.id] || { min: 0, n: 0, sinMin: 0, sinN: 0 };
+    var nom = {}; (d.trabajadores || []).forEach(function (t) { nom[t.id] = t.nombre; });
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { cu = { turnos: [] }; }
+    var orden = function (x) { var mi = x.desde ? minutosHora(x.desde) : 0; return mi < 300 ? mi + 1440 : mi; };
+    var ts = cu.turnos.filter(function (x) { return x.fecha >= m && x.fecha <= fin && String(x.comunidad).replace(/^c/, '') === String(com.id) && minTurno(x); })
+      .sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : orden(a) - orden(b); });
+    var filas = ts.map(function (x) {
+      var de = x.desde, a = x.hasta;
+      if ((!de || !a) && x.franja && F()[x.franja]) { de = F()[x.franja].desde; a = F()[x.franja].hasta; }
+      return { dia: U.mayus(U.diaNombre(x.fecha)).slice(0, 3) + ' ' + U.deClave(x.fecha).getDate(), horario: CU.hora(de) + ' – ' + CU.hora(a),
+        persona: x.trabajador ? (nom[String(x.trabajador).replace(/^t/, '')] || 'Asignado') : null };
+    });
+    var hoy = U.hoy(), mesMin = MESES_T[U.deClave(m).getMonth()].toLowerCase(), anio = U.deClave(m).getFullYear();
+    var previstos = '';
+    if (hoy >= m && hoy < fin) previstos = 'Del ' + U.deClave(hoy).getDate() + ' al ' + U.deClave(fin).getDate() + ' de ' + mesMin + ', turnos previstos en el cuadrante.';
+    else if (hoy < m) previstos = 'Turnos previstos en el cuadrante: el mes aún no ha empezado.';
+    var hd = U.deClave(hoy), dd = function (n) { return (n < 10 ? '0' : '') + n; };
+    var marca = yo.marca || {};
+    var color = (getComputedStyle(document.documentElement).getPropertyValue('--marca') || '').trim() || marca.color || '#1F4E99';
+    return { empresa: marca.nombre || (yo.empresa && yo.empresa.nombre) || 'Turnos', color: color, logo: marca.logo || '',
+      comunidad: com.nombre, mes: MESES_T[U.deClave(m).getMonth()] + ' ' + anio, mesMin: mesMin + ' de ' + anio,
+      cubiertos: q.n, total: q.n + q.sinN, sinCubrir: q.sinN, horas: horasCortas(q.min), conNombres: informeNombres,
+      filas: filas, previstos: previstos,
+      hecho: 'Datos del cuadrante a ' + dd(hd.getDate()) + '/' + dd(hd.getMonth() + 1) + '/' + hd.getFullYear() + ' · Turnos de autonomIA Lab' };
+  }
+  function nombreInforme(m, com) {
+    var limpio = String(com.nombre).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return 'informe-' + (limpio || 'comunidad') + '-' + MESES_T[U.deClave(m).getMonth()].toLowerCase() + '-' + U.deClave(m).getFullYear() + '.pdf';
+  }
+  function hojaInforme(d, m, com, r) {
+    var q = r.com[com.id] || { n: 0, sinN: 0, min: 0 };
+    var tit = h('div', { clase: 'inf-tit' }, h('small', { texto: 'Informe de ' + nombreMes(m).toLowerCase() }), h('h3', { texto: com.nombre }));
+    var ck = h('input', { type: 'checkbox', name: 'nombres', id: 'inf-nombres' }); ck.checked = informeNombres;
+    ck.addEventListener('change', function () { informeNombres = ck.checked; });
+    var estado = h('p', { clase: 'nota', id: 'inf-estado', hidden: true });
+    var pct = (q.n + q.sinN) ? Math.round(q.n * 100 / (q.n + q.sinN)) : 100; if (q.sinN && pct === 100) pct = 99;
+    async function hacer(compartir) {
+      estado.hidden = false; estado.className = 'nota'; estado.textContent = 'Preparando el informe…';
+      try {
+        var bytes = await window.TurnosPDF.informe(datosInforme(d, m, com, r));
+        var nombre = nombreInforme(m, com), blob = new Blob([bytes], { type: 'application/pdf' });
+        var b = ''; for (var i = 0; i < bytes.length; i += 8192) b += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+        window.TURNOS_ULTIMA_DESCARGA = { nombre: nombre, base64: btoa(b), tamano: bytes.length, conNombres: informeNombres };
+        var archivo = typeof File === 'function' ? new File([blob], nombre, { type: 'application/pdf' }) : null;
+        if (compartir && archivo && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+          try { await navigator.share({ files: [archivo], title: 'Informe de ' + com.nombre }); estado.hidden = true; return; }
+          catch (e) { if (e && e.name === 'AbortError') { estado.hidden = true; return; } }
+        }
+        var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
+        document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+        estado.textContent = 'Informe descargado: ' + nombre;
+      } catch (e) { estado.className = 'error'; estado.textContent = 'No se pudo hacer el informe. Inténtelo otra vez.'; }
+    }
+    var puedeCompartir = !!(navigator.canShare && typeof File === 'function');
+    U.abrirHoja(tit, h('div', { clase: 'inf' },
+      h('p', { clase: 'inf-res', id: 'inf-resumen' }, h('b', { texto: pct + ' %' }), ' de turnos cubiertos · ' + horasCortas(q.min) + ' de servicio'),
+      h('p', { clase: 'nota', texto: 'Para el presidente de la comunidad, con el nombre, el color y el logo de su empresa. Sin motivos de ausencia ni teléfonos.' }),
+      h('label', { clase: 'opcion' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' }), h('span', { texto: 'Si no, cada turno dice «Cubierto» o «Sin cubrir».' })), ck),
+      puedeCompartir ? h('button', { type: 'button', clase: 'btn', id: 'inf-compartir', onclick: function () { hacer(true); } }, 'Compartir (WhatsApp, correo…)') : null,
+      h('button', { type: 'button', clase: 'btn' + (puedeCompartir ? ' sec' : ''), id: 'inf-descargar', onclick: function () { hacer(false); } }, ic('abajo', 18), ' Descargar PDF'),
+      estado));
   }
   // Excel en español: CSV con «;», coma decimal y BOM para que abra bien con las tildes.
   function descargarHoras(m, r, coms, pers) {
