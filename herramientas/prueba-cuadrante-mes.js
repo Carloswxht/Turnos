@@ -387,6 +387,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (!/Esperando respuesta de Ana/.test(res.esperarPregunta) || !res.esperandoMes.some((x) => /Esperando a Ana/.test(x))) errores.push('esperar: ' + JSON.stringify([res.esperarPregunta, res.esperandoMes]));
     // «Pendiente» en Inicio, y su fila abre el turno con la caja «Esperando respuesta».
     await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(400);
+    if (await d.locator('[data-m="pendiente"]').count()) { await d.click('[data-m="pendiente"]'); await d.waitForTimeout(300); }
     res.pendEsperas = (await d.locator('#pend-esperas').count()) ? (await d.locator('#pend-esperas').innerText()).replace(/\n+/g, ' | ') : null;
     await d.screenshot({ path: CAP + '/m61-pendiente-esperando.png' });
     if (!res.pendEsperas || !/Esperando respuesta de Ana/.test(res.pendEsperas) || !/Le preguntó/.test(res.pendEsperas)) errores.push('pendEsperas: ' + res.pendEsperas);
@@ -409,6 +410,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       await d.click('#esperas .esp-si'); await d.waitForSelector('#conf-si'); await d.click('#conf-si'); await d.waitForTimeout(1200);
       res.trasSi = await d.evaluate((id) => Array.from(document.querySelectorAll('#' + id + ' .mesl-t')).map((x) => x.innerText.replace(/\n+/g, ' ')), diaHueco);
       await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(400);
+      if (await d.locator('[data-m="pendiente"]').count()) { await d.click('[data-m="pendiente"]'); await d.waitForTimeout(300); }
       res.trasSiPend = await d.locator('#pend-esperas').count();
       if (!res.trasSi.some((x) => /Ana Uno/.test(x)) || res.trasSiPend) errores.push('trasSi: ' + JSON.stringify([res.trasSi, res.trasSiPend]));
       await pestana(d, 'cuadrante');
@@ -434,12 +436,18 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m17-borrador.png' });
   await pestana(d, 'cuadrante'); await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m29-inicio.png' });
   // v0.21: «Pendiente» en Inicio, y cada fila lleva a lo que toca.
-  res.pendiente = await d.$$eval('#pendiente .pend-f', (bs) => bs.map((b) => b.id + ': ' + b.innerText.replace(/\n/g, ' · ')));
-  if (!res.pendiente.length || !(await d.locator('#pendiente').evaluate((p) => { const m = document.getElementById('menu-cuadros'); return !!(p.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING); }))) errores.push('pendiente: ' + JSON.stringify(res.pendiente));
-  res.inicioDueno = { caja: await d.locator('#pendiente.pend-caja').count(), empresa: await d.locator('#ini-empresa').count(), fondo: await d.$eval('#pendiente', (p) => getComputedStyle(p).backgroundColor) };
+  // v0.26.5: en el Inicio del dueño, «Pendiente» es una tarjeta; al tocarla se abre su pantalla con la lista.
+  res.inicioDueno = { tarjeta: (await d.locator('#menu-cuadros [data-m="pendiente"]').count()) ? (await d.locator('#menu-cuadros [data-m="pendiente"]').innerText()).replace(/\n+/g, ' | ') : null,
+    primera: await d.$eval('#menu-cuadros', (m) => m.firstChild && m.firstChild.dataset.m), listaEnInicio: await d.locator('#pendiente').count() };
   await d.evaluate(() => window.scrollTo(0, 0));
   await d.screenshot({ path: CAP + '/m68-inicio-dueno.png' });
-  if (!res.inicioDueno.caja || !res.inicioDueno.empresa || res.inicioDueno.fondo !== 'rgb(255, 255, 255)') errores.push('inicioDueno: ' + JSON.stringify(res.inicioDueno));
+  if (!res.inicioDueno.tarjeta || !/Pendiente/.test(res.inicioDueno.tarjeta) || res.inicioDueno.primera !== 'pendiente' || res.inicioDueno.listaEnInicio) errores.push('inicioDueno: ' + JSON.stringify(res.inicioDueno));
+  await d.click('[data-m="pendiente"]'); await d.waitForSelector('#pendiente');
+  res.pantallaPend = { titulo: (await d.locator('#vista .tit').innerText()).replace(/\n+/g, ' | '), caja: await d.locator('#pendiente.pend-caja').count() };
+  await d.screenshot({ path: CAP + '/m69-pendiente-pantalla.png' });
+  if (!/Pendiente/.test(res.pantallaPend.titulo) || !res.pantallaPend.caja) errores.push('pantallaPend: ' + JSON.stringify(res.pantallaPend));
+  res.pendiente = await d.$$eval('#pendiente .pend-f', (bs) => bs.map((b) => b.id + ': ' + b.innerText.replace(/\n/g, ' · ')));
+  if (!res.pendiente.length) errores.push('pendiente: ' + JSON.stringify(res.pendiente));
   const filaP = (await d.locator('#pend-huecos').count()) ? '#pend-huecos' : (await d.locator('#pend-enviar-1').count()) ? '#pend-enviar-1' : '#pendiente .pend-f';
   await d.locator(filaP).first().click(); await d.waitForTimeout(500);
   res.pendienteAbre = { fila: filaP, hoja: await d.locator('#velo').isVisible(), barra: await d.$$eval('#tabs button.on', (b) => b.map((x) => x.dataset.p).join(',')) };
