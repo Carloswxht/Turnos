@@ -1532,6 +1532,8 @@
     personas: ['Horas por persona', 'Para la nómina · Excel para la gestoría', 'user', false],
     sust: ['Sustituciones', 'Turnos que hizo otra persona que la habitual', 'camb', true] };
   var infTipo = 'resumen', infCom = null, infPinta = 0;
+  // v0.32.2: informe de una comunidad más corto (en false, con la tarjeta del resumen y «Mes a mes», como la v0.32.1).
+  var INF_COM_CORTO = true;
   function infMesActual() { return horasMesSel || U.hoy().slice(0, 8) + '01'; }
   function infComActual() { var c = infCom != null && datos && porId(datos.comunidades || [], infCom); return c && c.activo !== false ? c : null; }
   function elegirInforme() {
@@ -1648,14 +1650,26 @@
       var puedeCompartir = !!(navigator.canShare && typeof File === 'function');
       var ck = h('input', { type: 'checkbox', name: 'nombres', id: 'inf-nombres' }); ck.checked = informeNombres;
       ck.addEventListener('change', function () { informeNombres = ck.checked; pintarDetalle(); });
+      // v0.32.2 (Carlos, 21 dic): primero «Poner el nombre de cada conserje», sin la frase de debajo; sin la tarjeta del
+      // resumen ni «Mes a mes»: el nombre del mes y en una línea «94 % | 344 h | 51 turnos | 3 sin cubrir».
+      if (INF_COM_CORTO) zona.appendChild(h('label', { clase: 'opcion inf-op inf-op1' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' })), ck));
       zona.appendChild(h('div', { clase: 'inf-acc' },
         puedeCompartir ? h('button', { type: 'button', clase: 'btn', id: 'inf-compartir', onclick: function () { hacerInforme(d, m, com, r, true, estado); } }, ic('chat', 18), ' Enviar por WhatsApp') : null,
         h('button', { type: 'button', clase: 'btn' + (puedeCompartir ? ' sec' : ''), id: 'inf-descargar', onclick: function () { hacerInforme(d, m, com, r, false, estado); } }, ic('abajo', 18), ' Descargar PDF'),
         estado));
-      zona.appendChild(kpiServicio(q.n, q.sinN, q.min, q.sinMin));
-      zona.appendChild(h('label', { clase: 'opcion inf-op' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' }), h('span', { texto: 'Si no, cada turno dice «Cubierto» o «Sin cubrir».' })), ck));
-      zona.appendChild(h('p', { clase: 'etq', texto: 'Mes a mes' }));
-      zona.appendChild(tarjetaMesAMes(d, m, com.id));
+      if (INF_COM_CORTO) {
+        var tq = q.n + q.sinN, pq = pctCubiertos(q.n, q.sinN), sep = function () { return h('i', { clase: 'inf-sep', 'aria-hidden': 'true' }); };
+        zona.appendChild(h('p', { clase: 'etq', texto: MESES_T[U.deClave(m).getMonth()] }));
+        zona.appendChild(h('p', { clase: 'inf-linea', id: 'inf-linea' },
+          h('b', { texto: (pq == null ? 0 : pq) + ' %' }), sep(), h('span', { texto: horasCortas(q.min) }), sep(),
+          h('span', { texto: tq === 1 ? '1 turno' : tq + ' turnos' }), sep(),
+          h('span', { clase: q.sinN ? 'mal' : '', texto: q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir' })));
+      } else {
+        zona.appendChild(kpiServicio(q.n, q.sinN, q.min, q.sinMin));
+        zona.appendChild(h('label', { clase: 'opcion inf-op' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' }), h('span', { texto: 'Si no, cada turno dice «Cubierto» o «Sin cubrir».' })), ck));
+        zona.appendChild(h('p', { clase: 'etq', texto: 'Mes a mes' }));
+        zona.appendChild(tarjetaMesAMes(d, m, com.id));
+      }
       var info = datosInforme(d, m, com, r);
       zona.appendChild(h('p', { clase: 'etq', texto: 'Detalle del mes' }));
       if (info.previstos) zona.appendChild(h('p', { clase: 'nota inf-prev', texto: info.previstos }));

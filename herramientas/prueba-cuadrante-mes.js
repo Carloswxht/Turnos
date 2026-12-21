@@ -569,8 +569,10 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const nComLista = await d.locator('#elegir-lista [data-id]').count();
     await d.locator('#elegir-lista [data-id]:not([data-id=""])').first().click(); await d.waitForSelector('#inf-detalle'); await d.waitForTimeout(400);
     const comInf = await d.evaluate(() => ({ titulo: document.querySelector('#vista .tit h1').textContent, acc: [...document.querySelectorAll('.inf-acc .btn')].map((b) => b.id),
-      kpi: document.querySelector('#inf-kpi .hm-kpi-n').textContent, filas: document.querySelectorAll('#inf-detalle .inf-df').length,
-      turnos: parseInt(document.querySelectorAll('#inf-kpi .inf-cifras b')[1].textContent, 10) }));
+      kpi: (document.querySelector('#inf-linea b') || {}).textContent, filas: document.querySelectorAll('#inf-detalle .inf-df').length,
+      linea: (document.getElementById('inf-linea') || {}).textContent, sinTarjeta: !document.getElementById('inf-kpi') && !document.getElementById('ser-meses'),
+      primero: (document.querySelector('#horas-zona > *') || {}).className,
+      turnos: parseInt(((document.getElementById('inf-linea') || {}).textContent || '').replace(/^.*?h\s*/, ''), 10) }));
     comInf.mismaLinea = await d.evaluate(() => { const b = [...document.querySelectorAll('.inf-acc .btn')].map((x) => x.getBoundingClientRect()); return b.length === 2 && Math.abs(b[0].top - b[1].top) < 2 && b[1].right <= 390 && [...document.querySelectorAll('.inf-acc .btn')].every((x) => x.scrollWidth <= x.clientWidth + 1); });
     await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m80-informe-comunidad.png' });
     await d.click('#inf-descargar'); await d.waitForTimeout(1200);
@@ -593,7 +595,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const sumaPct = resumen.coms.length;
     if (!/^menu,inf-tipo\*,inf-mes,inf-com$/.test(barraI) || !/Resumen/.test(resumen.titulo) || !/^\d+ %$/.test(resumen.kpi || '') || resumen.cifras.length !== 3 || !sumaPct || resumen.meses < 1
       || tipos.join() !== 'resumen,personas,sust' || nMeses !== 15 || !mesOn || nComLista < 2
-      || comInf.acc.join() !== 'inf-compartir,inf-descargar' || !comInf.mismaLinea || !/^\d+ %$/.test(comInf.kpi) || comInf.filas !== comInf.turnos || !pdf || !/^informe-.*\.pdf$/.test(pdf.nombre) || !sinNombres
+      || comInf.acc.join() !== 'inf-compartir,inf-descargar' || !comInf.mismaLinea || !comInf.sinTarjeta || !/inf-op1/.test(comInf.primero) || !/^\d+ %[\d,]+ h\d+ turnos?\d+ sin cubrir$/.test(comInf.linea) || !/^\d+ %$/.test(comInf.kpi) || comInf.filas !== comInf.turnos || !pdf || !/^informe-.*\.pdf$/.test(pdf.nombre) || !sinNombres
       || per.titulo !== 'Horas por persona' || !per.apagada || !per.n || per.barras !== per.n || !per.excel
       || sust.titulo !== 'Sustituciones' || /Todas/.test(sust.etq) || !sust.ok || otroMes === resumen.titulo.split(' | ')[0])
       errores.push('informes: ' + JSON.stringify(res.informes));

@@ -1434,3 +1434,10 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .inf-zona .inf-acc #inf-estado { flex-basis: 100%; margin: 0; }
 .inf-zona .inf-acc #inf-compartir { flex-grow: 1.4; }
 .inf-zona .inf-acc #inf-compartir + #inf-descargar svg { display: none; }
+
+/* v0.32.2 · informe de una comunidad: primero la opción de los nombres y una línea con las cifras del mes. */
+.inf-zona .inf-op1 { margin: 0 0 12px; }
+.inf-zona .inf-linea { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 2px 0 18px; font-size: 17px; color: var(--texto, #15171A); font-variant-numeric: tabular-nums; }
+.inf-zona .inf-linea b { font-weight: 600; }
+.inf-zona .inf-linea .mal { color: #C62828; }
+.inf-zona .inf-sep { width: 1px; height: 18px; background: #C9CDD3; display: inline-block; }
