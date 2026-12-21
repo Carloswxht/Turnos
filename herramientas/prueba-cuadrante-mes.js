@@ -563,6 +563,13 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.panelMes = await d.evaluate(() => { const p = document.getElementById('mes-panel'); if (!p) return null; const r = p.getBoundingClientRect(); return { texto: p.innerText.replace(/\n+/g, ' | '), alto: Math.round(r.height), botones: [...p.querySelectorAll('.mp-b')].map((b) => b.id) }; });
   await d.screenshot({ path: CAP + '/m45-panel-mes.png' });
   if (await d.locator('#mes-panel #ver-tradicional').count()) { await d.click('#mes-panel #ver-tradicional'); await d.waitForTimeout(300); res.panelCuadrante = await d.locator('.ct .ct-tabla').count(); await d.screenshot({ path: CAP + '/m46-panel-cuadrante.png' }); await d.evaluate(() => { const x = document.querySelector('.ct-cerrar, .ct [aria-label="Cerrar"], .ct .volver'); if (x) x.click(); }); await d.waitForTimeout(300); }
+  // v0.31 · los días anteriores a hoy en gris; hoy y los que vienen, no.
+  res.pasados = await d.evaluate(() => { const hoy = new Date(); const k = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+    const dias = [...document.querySelectorAll('#vista .mesl-dia')]; const mal = dias.filter((x) => x.classList.contains('pasado') !== (x.id.slice(4) < k)).map((x) => x.id);
+    const p = dias.find((x) => x.classList.contains('pasado')); const f = dias.find((x) => !x.classList.contains('pasado'));
+    const col = (x) => x && x.querySelector('strong') ? getComputedStyle(x.querySelector('strong')).color : null;
+    return { dias: dias.length, pasados: dias.filter((x) => x.classList.contains('pasado')).length, mal, colorPasado: col(p), colorFuturo: col(f) }; });
+  if (await d.locator('#vista .mesl-dia.pasado').count()) { await d.evaluate(() => { const p = document.querySelector('.mesl'); const t = document.querySelector('#vista .mesl-dia:not(.pasado)'); if (p && t) p.scrollTop = Math.max(0, t.offsetTop - 260); }); await d.waitForTimeout(200); await d.screenshot({ path: CAP + '/m77-dias-pasados.png' }); }
   // v0.20.8 · línea entre turnos más oscura, y al volver a abrir la app sigue donde estaba.
   res.lineaTurnos = await d.evaluate(() => { const t = document.querySelectorAll('#vista .mesl-t')[1]; return t ? getComputedStyle(t).borderTopColor : null; });
   res.anchoBotones = await d.evaluate(() => [...document.querySelectorAll('#mes-panel .mp-b')].map((b) => { const sp = b.querySelector('span'); return { ancho: Math.round(b.getBoundingClientRect().width), cabe: sp.scrollWidth <= sp.clientWidth + 1 }; }));

@@ -1398,3 +1398,12 @@ button.pend-f:active { background: var(--marca-s); }
 .hm-mesf.on .hm-n b { color: var(--oscuro, #1F4E99); }
 .hm-sus-tot { font-size: 15.5px; color: #3A3F47; margin: 0; padding: 12px 0 12px; border-bottom: 1px solid #EDEEF0; }
 #horas-per .hm-h, #ser-meses .hm-h { min-width: 66px; text-align: right; }
+
+/* v0.31 · Días pasados en gris en la pantalla del mes (Carlos, 21 dic). Se pueden tocar igual. */
+.mesl-dia.pasado .mesl-f, .mesl-dia.pasado.banda-dia .mesl-f { background: #F3F4F5 !important; }
+.mesl-dia.pasado .mesl-f b, .mesl-dia.pasado .mesl-f small,
+.mesl-dia.pasado .hh, .mesl-dia.pasado strong, .mesl-dia.pasado small,
+.mesl-dia.pasado .cm-p.x strong, .mesl-dia.pasado .espera strong { color: #A3A8B0 !important; }
+.mesl-dia.pasado .sep { background: #D5D8DC !important; border-color: #D5D8DC !important; }
+.mesl-dia.pasado .ed, .mesl-dia.pasado .ed svg { color: #C4C8CD !important; stroke: #C4C8CD !important; }
+html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }

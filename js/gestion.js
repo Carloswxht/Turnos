@@ -783,11 +783,12 @@
       for (var k = mesSel; k <= fin; k = CU.sumar(k, 1)) (function (k) {
         var ts = porDia[k]; if (!ts) return;
         var fest = nombreFestivo(k), w = CU.diaSemana(k);
+        var pas = DIAS_PASADOS_GRIS && k < hoy ? ' pasado' : '';
         var dia = limpia
-          ? h('div', { clase: 'mesl-dia banda-dia' + (k === hoy ? ' hoy' : ''), id: 'dia-' + k },
+          ? h('div', { clase: 'mesl-dia banda-dia' + (k === hoy ? ' hoy' : '') + pas, id: 'dia-' + k },
               h('div', { clase: 'mesl-f' }, h('b', { texto: (k === hoy ? 'Hoy · ' : '') + U.mayus(U.diaNombre(k)) + ' ' + U.deClave(k).getDate() }),
                 fest ? h('span', { clase: 'pill av', texto: fest }) : null))
-          : h('div', { clase: 'mesl-dia' + (k === hoy ? ' hoy' : ''), id: 'dia-' + k },
+          : h('div', { clase: 'mesl-dia' + (k === hoy ? ' hoy' : '') + pas, id: 'dia-' + k },
           h('div', { clase: 'mesl-f' }, h('b', { texto: (k === hoy ? 'Hoy · ' : '') + U.mayus(U.diaCorto(k)) + ' ' + U.deClave(k).getDate() }),
             fest ? h('span', { clase: 'pill av', texto: fest }) : w >= 6 ? h('span', { clase: 'pill g', texto: w === 6 ? 'Sábado' : 'Domingo' }) : null));
         ts.forEach(function (t) {
@@ -826,6 +827,8 @@
   // v0.20.7 · Cada turno se cambia de uno en uno (Carlos: «mejor 1 a 1… no dejar la opción de todos los jueves o
   // selecciona fechas, para evitar errores»): sin «Todos los jueves» ni «Hasta…». En false vuelven las dos opciones.
   var SOLO_UN_DIA = true;
+  // v0.31 (Carlos, 21 dic): en el mes, los días anteriores a hoy en gris (también «Sin cubrir»); se pueden tocar igual.
+  var DIAS_PASADOS_GRIS = true;
   function soloUnDia() { return SOLO_UN_DIA && !window.TURNOS_VARIOS_DIAS; }
 
   // v0.20.6 · El bloque (Hoy, el mes) llena la pantalla hasta la barra de abajo, sin meterse debajo.
