@@ -344,6 +344,20 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (res.avisar.llamar !== 'tel:612345678' || !/^https:\/\/wa\.me\/34612345678\?text=Hola Ana, ¿puede hacer el turno del miércoles 16 de diciembre, de 23:00 a 7:00, en Edificio Sur\?$/.test(res.avisar.wa)
     || !/no es válido/.test(res.telMalo) || res.avisarOtro.cajas !== 1 || res.avisarOtro.anadir !== 1) errores.push('avisar: ' + JSON.stringify([res.telMalo, res.avisar, res.avisarOtro]));
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  // v0.35: un turno que ya tiene a Ana (con teléfono) lleva «Llamar» y «WhatsApp» debajo de su nombre; uno de Eloy (sin teléfono), no.
+  const abrirDe = async (nombre) => { await d.locator('#mes-lista .cm-p, .cm-p', { hasText: nombre }).first().click(); await d.waitForSelector('#hoja .tc-caja'); await d.waitForTimeout(300); };
+  await abrirDe('Ana Uno');
+  res.puesto = await d.evaluate(() => ({ quien: (document.querySelector('#hoja .tc-quien b') || {}).textContent, hora: (document.querySelector('#hoja .tc-hora') || {}).innerText,
+    llamar: (document.getElementById('tc-llamar') || {}).getAttribute ? document.getElementById('tc-llamar').getAttribute('href') : null,
+    wa: document.getElementById('tc-wa') ? decodeURIComponent(document.getElementById('tc-wa').getAttribute('href')) : null,
+    cabe: [...document.querySelectorAll('#tc-contacto a')].every((x) => x.getBoundingClientRect().right <= 390) }));
+  await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m82-contacto-puesto.png' });
+  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await abrirDe('Eloy Cinco');
+  res.puestoSinTel = await d.locator('#tc-llamar').count();
+  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  if (res.puesto.quien !== 'Ana Uno' || res.puesto.llamar !== 'tel:612345678' || !/^https:\/\/wa\.me\/34612345678\?text=Hola Ana, le escribo por su turno del [a-záéíóú]+ \d+ de [a-z]+, de \d+:\d\d a \d+:\d\d, en .+\.$/.test(res.puesto.wa || '') || !res.puesto.cabe || res.puestoSinTel)
+    errores.push('contactoPuesto: ' + JSON.stringify([res.puesto, res.puestoSinTel]));
   // v0.24: «Esperando respuesta». Un turno sin cubrir de hoy en adelante: WhatsApp a Ana → «¿Apunto que espera…?» →
   // sale en ámbar en el mes y en «Pendiente»; «Dijo que no» lo quita; otra vez y «Dijo que sí» la pone en el turno.
   const huecoFuturo = async () => d.evaluate(() => {

@@ -1488,3 +1488,13 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .inf-pest button.on { background: var(--oscuro, var(--marca)); color: #fff; font-weight: 600; }
 .inf-pest button:active { background: var(--marca-m, #EEF1F4); }
 .inf-pest button.on:active { background: var(--oscuro, var(--marca)); }
+
+/* v0.35 · «Llamar» y «WhatsApp» en un turno que ya tiene a alguien (debajo de su nombre) */
+.tc-contacto { display: flex; gap: 10px; padding: 0 16px 14px; }
+.tc-contacto:empty { display: none; }
+.tc-contacto a { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 14px; font-size: 16px; font-weight: 600; text-decoration: none; }
+.tc-contacto .tc-llamar { background: #fff; color: var(--marca-o); border: 1.5px solid var(--marca); }
+.tc-contacto .tc-wa { background: #1E7B4F; color: #fff; border: 1.5px solid #1E7B4F; }
+.tc-contacto a:active { transform: scale(.98); filter: brightness(.96); }
+.premium .tc-contacto { padding: 8px 0 4px; }
+.premium .tc-contacto a { border-radius: 999px; }
