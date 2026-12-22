@@ -1556,6 +1556,9 @@
     sust: ['Sustituciones', 'Turnos que hizo otra persona que la habitual', 'camb', true] };
   var infTipo = 'resumen', infCom = null, infPinta = 0;
   // v0.32.2: informe de una comunidad más corto (en false, con la tarjeta del resumen y «Mes a mes», como la v0.32.1).
+  // v0.34 · Carlos (22 dic): el tipo de informe en pestañas a la vista (Servicio · Horas · Sustituciones) y arriba solo la comunidad y el mes (en false, la lista «Informe de servicio ⌄» de la v0.33).
+  var INF_PESTANAS = true;
+  var INF_PEST_NOMBRE = { resumen: 'Servicio', personas: 'Horas', sust: 'Sustituciones' };
   // v0.33.3 · Carlos (21 dic): en Informes, el mes sin el año (solo sale si es de otro año).
   var INF_MES_SIN_ANIO = true;
   // v0.33.2 · Carlos (21 dic): la línea «Del 21 al 31…, turnos previstos» no se entendía; ahora lo dice claro (en false, la frase de antes).
@@ -1625,10 +1628,14 @@
       vista.appendChild(h('div', { clase: 'tit tit-fila tit-mes tit-inf' }, h('div', { clase: 'filtros' },
         filtroBoton('inf-f-com', conCom ? (com ? com.nombre : 'Todas las comunidades') : 'Toda la empresa', 'Cambiar la comunidad', elegirComInforme, 'filtro-com', !conCom),
         h('h1', {}, filtroBoton('inf-f-mes', INF_MES_SIN_ANIO ? nm : nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear()), 'Cambiar el mes', elegirMesInforme, 'filtro-mes')),
-        filtroBoton('inf-f-tipo', INF_TIPOS[infTipo][0], 'Cambiar el informe', elegirInforme, 'filtro-tipo'))));
+        INF_PESTANAS ? null : filtroBoton('inf-f-tipo', INF_TIPOS[infTipo][0], 'Cambiar el informe', elegirInforme, 'filtro-tipo'))));
     } else
     vista.appendChild(pestanaSec(titulo, 'Informes · ' + nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear())));
     var c = cuerpo();
+    if (filtrosArriba() && INF_PESTANAS) c.appendChild(h('div', { clase: 'inf-pest', id: 'inf-pest', role: 'tablist' }, Object.keys(INF_TIPOS).map(function (k) {
+      return h('button', { type: 'button', role: 'tab', 'aria-selected': k === infTipo ? 'true' : 'false', clase: k === infTipo ? 'on' : '', 'data-inf-tab': k,
+        texto: INF_PEST_NOMBRE[k], onclick: function () { if (k === infTipo) return; infTipo = k; ir('horas'); } });
+    })));
     var zona = h('div', { id: 'horas-zona', clase: 'inf-zona' }, h('p', { clase: 'nota', texto: 'Cargando…' }));
     c.appendChild(zona);
     datosDelMes(m).then(function (d) {
@@ -2009,7 +2016,7 @@
     });
     return r;
   }
-  function textoHoras(min) { var hh = (min || 0) / 60; return (Math.round(hh * 10) / 10).toString().replace('.', ',') + ' h'; }
+  function textoHoras(min) { var hh = (min || 0) / 60, p = (Math.round(hh * 10) / 10).toString().split('.'); return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (p[1] ? ',' + p[1] : '') + ' h'; }  // v0.34: miles con punto («2.479 h»)
   // v0.25 (Carlos, 20 dic: «haz la 1, la 3 y la 4»):
   //  1 · En «¿Quién hace este turno?» no sale quien ya lo tiene (ni «Sin cubrir» si ya está sin cubrir).
   //  3 · Después de guardar, «Deshacer» en el aviso de abajo (12 s): deja el turno como estaba.
@@ -3280,8 +3287,10 @@
     c.appendChild(h('p', { clase: 'version', texto: window.TURNOS_FIRMA || '' }));
   }
 
+  // v0.34 · Carlos (22 dic): en Inicio, arriba la fecha de hoy en vez del nombre y el rol (en false, «CARLOS · DUEÑO»).
+  var INICIO_FECHA = true;
   function pintarMenu() {
-    vista.appendChild(h('div', { clase: 'tit' }, h('small', { texto: (yo.nombre || '') + (yo.rol ? ' · ' + yo.rol : '') }), h('h1', { texto: INICIO_ABAJO ? 'Inicio' : 'Menú' })));
+    vista.appendChild(h('div', { clase: 'tit' }, h('small', { id: 'ini-fecha', texto: INICIO_FECHA ? U.fechaLarga(U.hoy()) : (yo.nombre || '') + (yo.rol ? ' · ' + yo.rol : '') }), h('h1', { texto: INICIO_ABAJO ? 'Inicio' : 'Menú' })));
     var c = cuerpo();
     if (veCuadrante() && datos && datos.comunidades) sinDatos(c);
     var hoy = U.hoy(), cuadros = [];
@@ -3311,7 +3320,7 @@
           var nP = pendientes().length;
           cuadros.push(cuadro('pendiente', 'Pendiente', nP ? 'alerta' : 'check', nP ? (nP === 1 ? '1 cosa por hacer' : nP + ' cosas por hacer') : 'Todo al día', !!nP, true));
         }
-        if (inicioDueno() && HORAS_DUENO && datos.comunidades && datos.comunidades.length) cuadros.push(cuadro('horas', HORAS_TITULO, 'reloj', subHorasInicio(), false, true));
+        if (inicioDueno() && HORAS_DUENO && datos.comunidades && datos.comunidades.length) cuadros.push(cuadro('horas', HORAS_TITULO, 'inf', subHorasInicio(), false, true));
         cuadros.push(cuadro('cuadrante', 'Turnos', 'cal', sin ? (sin === 1 ? 'Falta 1 por cubrir' : 'Faltan ' + sin + ' por cubrir') : 'Todo cubierto', !!sin));
         if (NOVEDADES) cuadros.push(cuadro('novedades', 'Novedades', 'alerta', nFuera ? (nFuera === 1 ? 'Hoy falta 1 persona' : 'Hoy faltan ' + nFuera + ' personas') : 'Hoy están todos'));
         cuadros.push(cuadro('personas', 'Personas', 'user', act.length === 1 ? '1 persona' : act.length + ' personas'));
