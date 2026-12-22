@@ -1995,6 +1995,24 @@
     }
     if (telefonos) pintarCaja(); else { caja.appendChild(h('p', { clase: 'av-t', texto: 'Cargando…' })); cargarTelefonos().then(pintarCaja); }
   }
+  // v0.35 · Carlos (22 dic): «Llamar» y «WhatsApp» también en un turno que ya tiene a alguien, para confirmarle el turno
+  // o avisarle de un cambio. No apunta ninguna espera. Sin teléfono, no sale nada (se pone en Personas). En false, como la v0.34.
+  var CONTACTO_PUESTO = true;
+  function contactoPuesto(t, com) {
+    var idT = t.trabajador.slice(1), caja = h('div', { clase: 'tc-contacto', id: 'tc-contacto' });
+    function pintar() {
+      caja.innerHTML = '';
+      var tel = telefonos && telefonos[String(idT)];
+      if (!tel) return;
+      var pila = nombreTra(idT).split(' ')[0];
+      var msg = 'Hola ' + pila + ', le escribo por su turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '.';
+      caja.appendChild(h('a', { clase: 'tc-llamar', id: 'tc-llamar', href: 'tel:' + tel }, ic('tel', 18), 'Llamar'));
+      caja.appendChild(h('a', { clase: 'tc-wa', id: 'tc-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, ic('chat', 18), 'WhatsApp'));
+    }
+    if (!puede('editar_cuadrante')) return caja;
+    if (telefonos) pintar(); else cargarTelefonos().then(pintar);
+    return caja;
+  }
   var ESTA_DE = { 'Vacaciones': 'Está de vacaciones', 'Baja': 'Está de baja', 'Permiso': 'Está de permiso',
     'Asuntos propios': 'Tiene asuntos propios', 'Formación': 'Está en formación', 'Otra ausencia': 'Está ausente' };
   // v0.23 (Carlos, 20 dic: «al frente del nombre una barra… la cantidad de horas que ha trabajado ese mes, para que
@@ -2276,7 +2294,8 @@
       var cab = h('div', { clase: 'tc-caja' },
         h('p', { clase: 'tc-hora' }, h('b', { texto: U.mayus(U.fechaLarga(t.fecha)) }),
           h('span', { texto: CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
-        h('p', { clase: 'tc-quien' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null));
+        h('p', { clase: 'tc-quien' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null),
+        CONTACTO_PUESTO && t.trabajador && !t.sustituye_a ? contactoPuesto(t, com) : null);
       hoja = h('div', { clase: 'cm-hoja' },
         h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab, historialDelTurno(t), cajaEsperas(t, com),
         h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
