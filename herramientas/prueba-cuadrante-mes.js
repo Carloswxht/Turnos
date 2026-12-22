@@ -567,7 +567,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       return { titulo: document.querySelector('#vista .tit').innerText.replace(/\n+/g, ' | '), kpi: (document.querySelector('#inf-kpi .hm-kpi-n') || {}).textContent,
         cifras: [...document.querySelectorAll('#inf-kpi .inf-cifras b')].map((b) => b.textContent),
         coms: [...document.querySelectorAll('#horas-com .hm-b')].map((b) => ({ id: b.id, pct: b.querySelector('.hm-h').textContent, horas: n((b.querySelector('small') || {}).textContent) })),
-        meses: document.querySelectorAll('#ser-meses .hm-mesf').length };
+        meses: document.querySelectorAll('#ser-meses .hm-mesf').length, comHoja: (document.getElementById('inf-f-com') || {}).textContent,
+        comEnHoja: !!document.querySelector('.inf-pest + .inf-com-fila #inf-f-com') };
     });
     await d.waitForTimeout(600);
     const resumen = await leerRes();
@@ -600,7 +601,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await d.click('#inf-nombres'); await d.waitForTimeout(200);
     // Horas por persona: la comunidad se apaga.
     await d.click('#inf-pest [data-inf-tab="personas"]'); await d.waitForSelector('#horas-per');
-    const per = await d.evaluate(() => ({ titulo: document.querySelector('#inf-pest .on').textContent, apagada: document.querySelector('#inf-f-com').classList.contains('fijo') && document.querySelector('#inf-f-com').tagName === 'SPAN',
+    const per = await d.evaluate(() => ({ titulo: document.querySelector('#inf-pest .on').textContent, apagada: !document.getElementById('inf-f-com'),
       n: document.querySelectorAll('#horas-per .hm-f').length, barras: document.querySelectorAll('#horas-per .hm-bar i').length, excel: !!document.getElementById('horas-descargar') }));
     await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m81-informes-personas.png' });
     // Sustituciones de la comunidad elegida.
@@ -611,7 +612,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const otroMes = await d.$eval('#inf-f-mes', (x) => x.textContent);
     res.informes = { barraI, resumen, tipos, pestanas, nMeses, mesOn, nComLista, comInf, pdf, sinNombres, per, sust, otroMes };
     const sumaPct = resumen.coms.length;
-    if (!/^menu,cuadrante,novedades,personas,horas\*$/.test(barraI) || !/Todas las comunidades/i.test(resumen.titulo) || /Informe de servicio/.test(resumen.titulo) || !/^\d+ %$/.test(resumen.kpi || '') || resumen.cifras.length !== 3 || !sumaPct || resumen.meses < 1
+    if (!/^menu,cuadrante,novedades,personas,horas\*$/.test(barraI) || !/^Informes \| /i.test(resumen.titulo) || /Todas las comunidades/i.test(resumen.titulo) || !/Todas las comunidades/.test(resumen.comHoja || '') || !resumen.comEnHoja || /Informe de servicio/.test(resumen.titulo) || !/^\d+ %$/.test(resumen.kpi || '') || resumen.cifras.length !== 3 || !sumaPct || resumen.meses < 1
       || tipos.join() !== 'resumen,personas,sust' || nMeses !== 15 || !mesOn || nComLista < 2
       || comInf.acc.join() !== 'inf-compartir,inf-descargar' || !comInf.mismaLinea || !comInf.sinTarjeta || !/inf-op1/.test(comInf.primero) || !/^\d+ %[\d,]+ h\d+ turnos?\d+ sin cubrir$/.test(comInf.linea) || !/^\d+ %$/.test(comInf.kpi) || comInf.filas !== comInf.turnos || !pdf || !/^informe-.*\.pdf$/.test(pdf.nombre) || !sinNombres
       || per.titulo !== 'Horas' || pestanas.on !== 'Servicio' || !pestanas.sinTipoArriba || !pestanas.cabe || !per.apagada || !per.n || per.barras !== per.n || !per.excel

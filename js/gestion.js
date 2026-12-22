@@ -1558,6 +1558,9 @@
   // v0.32.2: informe de una comunidad más corto (en false, con la tarjeta del resumen y «Mes a mes», como la v0.32.1).
   // v0.34 · Carlos (22 dic): el tipo de informe en pestañas a la vista (Servicio · Horas · Sustituciones) y arriba solo la comunidad y el mes (en false, la lista «Informe de servicio ⌄» de la v0.33).
   var INF_PESTANAS = true;
+  // v0.36 · Carlos (22 dic): «la gente va directo a buscar informes». Arriba, «INFORMES» (dónde está) y el mes;
+  // la comunidad pasa a la hoja, debajo de las pestañas, como filtro del informe. En false, la comunidad arriba (v0.34).
+  var INF_CAB_INFORMES = true;
   var INF_PEST_NOMBRE = { resumen: 'Servicio', personas: 'Horas', sust: 'Sustituciones' };
   // v0.33.3 · Carlos (21 dic): en Informes, el mes sin el año (solo sale si es de otro año).
   var INF_MES_SIN_ANIO = true;
@@ -1626,7 +1629,8 @@
       // v0.33: arriba, la comunidad, el mes y el tipo de informe, cada uno se toca para cambiarlo.
       var conCom = INF_TIPOS[infTipo][3];
       vista.appendChild(h('div', { clase: 'tit tit-fila tit-mes tit-inf' }, h('div', { clase: 'filtros' },
-        filtroBoton('inf-f-com', conCom ? (com ? com.nombre : 'Todas las comunidades') : 'Toda la empresa', 'Cambiar la comunidad', elegirComInforme, 'filtro-com', !conCom),
+        INF_CAB_INFORMES && INF_PESTANAS ? h('span', { id: 'inf-f-titulo', clase: 'filtro filtro-com fijo', texto: 'Informes' })
+          : filtroBoton('inf-f-com', conCom ? (com ? com.nombre : 'Todas las comunidades') : 'Toda la empresa', 'Cambiar la comunidad', elegirComInforme, 'filtro-com', !conCom),
         h('h1', {}, filtroBoton('inf-f-mes', INF_MES_SIN_ANIO ? nm : nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear()), 'Cambiar el mes', elegirMesInforme, 'filtro-mes')),
         INF_PESTANAS ? null : filtroBoton('inf-f-tipo', INF_TIPOS[infTipo][0], 'Cambiar el informe', elegirInforme, 'filtro-tipo'))));
     } else
@@ -1636,6 +1640,9 @@
       return h('button', { type: 'button', role: 'tab', 'aria-selected': k === infTipo ? 'true' : 'false', clase: k === infTipo ? 'on' : '', 'data-inf-tab': k,
         texto: INF_PEST_NOMBRE[k], onclick: function () { if (k === infTipo) return; infTipo = k; ir('horas'); } });
     })));
+    // v0.36: la comunidad, dentro de la hoja, debajo de las pestañas (es un filtro del informe).
+    if (filtrosArriba() && INF_PESTANAS && INF_CAB_INFORMES && INF_TIPOS[infTipo][3]) { var conC = true; // en Horas (toda la empresa) no sale
+      c.appendChild(h('div', { clase: 'inf-com-fila' }, filtroBoton('inf-f-com', conC ? (com ? com.nombre : 'Todas las comunidades') : 'Toda la empresa', 'Cambiar la comunidad', elegirComInforme, 'filtro-com filtro-hoja', !conC))); }
     var zona = h('div', { id: 'horas-zona', clase: 'inf-zona' }, h('p', { clase: 'nota', texto: 'Cargando…' }));
     c.appendChild(zona);
     datosDelMes(m).then(function (d) {
