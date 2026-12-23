@@ -1,7 +1,7 @@
 /* Turnos · funciona aunque falle la conexión (la voz sí necesita internet). */
-var VERSION = 'turnos-v0.35';
-var ARCHIVOS = ['./', 'index.html', 'css/turnos.css?v=0.35', 'js/vendor/supabase-2.120.0.js', 'js/conexion.js?v=0.35', 'js/marca.js?v=0.35', 'js/cuadrante.js?v=0.35',
-  'js/datos-ejemplo.js?v=0.35', 'js/respuestas.js?v=0.35', 'js/ui.js?v=0.35', 'js/conserje.js?v=0.35', 'js/encargado.js?v=0.35', 'js/todos.js?v=0.35', 'js/informe-pdf.js?v=0.35', 'js/gestion.js?v=0.35', 'js/app.js?v=0.35',
+var VERSION = 'turnos-v0.36';
+var ARCHIVOS = ['./', 'index.html', 'css/turnos.css?v=0.36', 'js/vendor/supabase-2.120.0.js', 'js/conexion.js?v=0.36', 'js/marca.js?v=0.36', 'js/cuadrante.js?v=0.36',
+  'js/datos-ejemplo.js?v=0.36', 'js/respuestas.js?v=0.36', 'js/ui.js?v=0.36', 'js/conserje.js?v=0.36', 'js/encargado.js?v=0.36', 'js/todos.js?v=0.36', 'js/informe-pdf.js?v=0.36', 'js/gestion.js?v=0.36', 'js/app.js?v=0.36',
   'fuentes/inter.woff2', 'manifest.json', 'icons/icono-192.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));

@@ -1498,3 +1498,10 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .tc-contacto a:active { transform: scale(.98); filter: brightness(.96); }
 .premium .tc-contacto { padding: 8px 0 4px; }
 .premium .tc-contacto a { border-radius: 999px; }
+
+/* v0.36 · Informes: arriba «INFORMES» y el mes; la comunidad, en la hoja, debajo de las pestañas (pastilla fina) */
+.inf-com-fila { margin: -6px 0 16px; }
+.inf-com-fila .filtro-com.filtro-hoja { margin: 0; min-height: 40px; padding: 8px 12px 8px 16px; border: 1px solid #D9E3E2; border-radius: 999px; background: #fff;
+  font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--marca-o, var(--marca)); }
+.inf-com-fila .filtro-com.filtro-hoja .filtro-ch svg { width: 16px; height: 16px; }
+.inf-com-fila .filtro-com.filtro-hoja.fijo { border-color: transparent; background: none; padding-left: 4px; color: #7A808A; font-weight: 500; }
