@@ -3026,6 +3026,7 @@
   // =====================================================================
   // v0.40.1: la línea de cada comunidad cuenta sus «Turnos de siempre» (antes, el horario fijo de la v0.5, que ya no se usa).
   var RESUMEN_PUESTOS = true;
+  var FICHA_SIEMPRE = true; // v0.40.2: botón «Turnos de siempre» en la ficha de cada comunidad.
   function resumenCliente(com) {
     var hoy = U.hoy();
     if (RESUMEN_PUESTOS) {
@@ -3095,14 +3096,30 @@
       try { await B.llamar('guardar_comunidad_turnos', { p: { id: x.id, nombre: x.nombre, direccion: x.direccion, alias: x.alias, activo: !x.activo } }); await hecho(x.activo ? 'Archivado.' : 'Recuperado.'); }
       catch (e) { alert(B.mensaje(e)); }
     } }) : null;
-    U.abrirHoja(x ? x.nombre : 'Añadir un cliente', formulario([
+    // v0.40.2 (Carlos, 23 dic: «coloca en comunidad horarios de siempre… le dé clic… y vaya a llenar los horarios de siempre»):
+    // en la ficha de cada comunidad, el botón «Turnos de siempre»: guarda lo escrito y abre sus turnos de siempre.
+    var irSiempre = false;
+    var botonSiempre = FICHA_SIEMPRE && puede('editar_cuadrante') ? h('button', { type: 'button', clase: 'btn sec', id: 'ficha-siempre', style: 'margin-top:14px', onclick: function (ev) {
+      irSiempre = true; var f = ev.currentTarget.form; if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true }));
+    } }, ic('grid', 19), 'Turnos de siempre') : null;
+    U.abrirHoja(x ? x.nombre : (TRES_PESTANAS ? 'Añadir una comunidad' : 'Añadir un cliente'), formulario([
       campo('Nombre', entrada('nombre', x ? x.nombre : '', 'text', { maxlength: 80, placeholder: 'Comunidad Los Remedios' })),
       campo('Dirección', dir), ub, estadoUb,
       h('p', { clase: 'nota', style: 'padding:8px 0 0', texto: 'Los conserjes verán esta dirección en su turno, con el botón «Cómo llegar». Si está en el sitio, «Usar mi ubicación» guarda el punto exacto.' }),
-      campo('Otros nombres (opcional)', entrada('alias', x ? (x.alias || []).join(', ') : '', 'text', { maxlength: 300 }), 'Cómo lo llaman, separado por comas. Ej.: Asunción 40, la torre.')
+      campo('Otros nombres (opcional)', entrada('alias', x ? (x.alias || []).join(', ') : '', 'text', { maxlength: 300 }), 'Cómo lo llaman, separado por comas. Ej.: Asunción 40, la torre.'),
+      botonSiempre
     ], x ? 'Guardar' : 'Añadir', async function (fm) {
-      await B.llamar('guardar_comunidad_turnos', { p: { id: x ? x.id : null, nombre: valor(fm, 'nombre'), direccion: valor(fm, 'direccion') || null,
+      var ir = irSiempre; irSiempre = false;
+      var r = await B.llamar('guardar_comunidad_turnos', { p: { id: x ? x.id : null, nombre: valor(fm, 'nombre'), direccion: valor(fm, 'direccion') || null,
         alias: valor(fm, 'alias'), lat: lat, lng: lng } });
+      if (ir) {
+        // v0.40.2: guarda la comunidad y abre sus turnos de siempre.
+        var id = (r && r.id) || (x && x.id);
+        await hecho('Guardado.');
+        var com = datos.comunidades.filter(function (c) { return String(c.id) === String(id); })[0];
+        if (com) hojaPuestos(com);
+        return;
+      }
       await hecho('Guardado.');
     }, archivar));
   }

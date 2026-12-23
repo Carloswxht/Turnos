@@ -940,6 +940,29 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.conserjeProx = (await d.locator('#vista').innerText()).replace(/\n+/g, ' | ').slice(200, 600);
   await d.screenshot({ path: CAP + '/m21-conserje-prox.png', fullPage: true });
   await d.screenshot({ path: CAP + '/m9-conserje.png' });
+  // v0.40.2 · «Turnos de siempre» en la ficha de la comunidad (existente y nueva).
+  await d.click('#vercomo-volver'); await d.waitForTimeout(800);
+  await d.click('#tabs [data-p="personas"]'); await d.waitForTimeout(400);
+  await d.click('#datos-pest [data-datos-tab="clientes"]'); await d.waitForTimeout(400);
+  await d.click('#vista .cl button.t >> nth=0'); await d.waitForTimeout(300);
+  res.fichaSiempre = { boton: await d.locator('#ficha-siempre').count() };
+  await d.screenshot({ path: CAP + '/m86-ficha-comunidad.png' });
+  await d.click('#ficha-siempre'); await d.waitForTimeout(900);
+  res.fichaSiempre.existente = await d.$eval('#hoja h3', (x) => x.innerText);
+  res.fichaSiempre.filas = await d.locator('#hoja .card.lst .f').count();
+  await d.evaluate(() => U.cerrarHoja && 0).catch(() => {}); await d.mouse.click(5, 5); await d.waitForTimeout(300);
+  await d.click('#vista button:has-text("Añadir una comunidad")'); await d.waitForTimeout(300);
+  res.fichaSiempre.tituloNueva = await d.$eval('#hoja h3', (x) => x.innerText);
+  await d.fill('#hoja input[name=nombre]', 'Residencial Prueba');
+  await d.click('#ficha-siempre'); await d.waitForTimeout(1200);
+  res.fichaSiempre.nueva = await d.$eval('#hoja h3', (x) => x.innerText);
+  res.fichaSiempre.nuevaVacia = /Sin turnos todavía/.test(await d.locator('#hoja').innerText());
+  await d.screenshot({ path: CAP + '/m87-siempre-nueva.png' });
+  await d.click('#hoja button:has-text("Añadir un turno")'); await d.waitForTimeout(300);
+  res.fichaSiempre.formTurno = await d.locator('#hoja input[name=desde]').count();
+  await d.mouse.click(5, 5); await d.waitForTimeout(300);
+  if (res.fichaSiempre.boton !== 1 || !/^Turnos de /.test(res.fichaSiempre.existente) || res.fichaSiempre.filas < 1 || res.fichaSiempre.tituloNueva !== 'Añadir una comunidad'
+    || res.fichaSiempre.nueva !== 'Turnos de Residencial Prueba' || !res.fichaSiempre.nuevaVacia || res.fichaSiempre.formTurno !== 1) errores.push('fichaSiempre: ' + JSON.stringify(res.fichaSiempre));
   res.corta = await corta(d);
   res.errores = errores;
   console.log(JSON.stringify(res, null, 1));
