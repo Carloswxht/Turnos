@@ -3024,8 +3024,21 @@
   // =====================================================================
   // Clientes (comunidades) con dirección y ubicación
   // =====================================================================
+  // v0.40.1: la línea de cada comunidad cuenta sus «Turnos de siempre» (antes, el horario fijo de la v0.5, que ya no se usa).
+  var RESUMEN_PUESTOS = true;
   function resumenCliente(com) {
     var hoy = U.hoy();
+    if (RESUMEN_PUESTOS) {
+      var ps = puestosDe(com.id).filter(function (p) { return p.activo !== false; });
+      if (ps.length) {
+        var gp = {};
+        ps.forEach(function (p) { Object.keys(p.personas || {}).forEach(function (k) { if (p.personas[k]) gp[p.personas[k]] = 1; }); });
+        var np = Object.keys(gp).length;
+        return ps.length + (ps.length === 1 ? ' turno de siempre' : ' turnos de siempre') + (np ? ' · ' + np + (np === 1 ? ' persona' : ' personas') : '');
+      }
+      var hayFijos = datos.fijos.some(function (f) { return String(f.comunidad_id) === String(com.id) && fijoVigente(f, hoy); });
+      if (!hayFijos) return 'Sin turnos de siempre';
+    }
     var fs = datos.fijos.filter(function (f) { return String(f.comunidad_id) === String(com.id) && fijoVigente(f, hoy); });
     var franjas = {}, gente = {};
     fs.forEach(function (f) { franjas[f.franja] = 1; if (f.trabajador_id) gente[f.trabajador_id] = 1; });
