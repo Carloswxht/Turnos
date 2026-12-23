@@ -1554,6 +1554,12 @@
   var INF_TIPOS = { resumen: ['Informe de servicio', 'Turnos cubiertos y horas · en PDF por comunidad', 'inf', true],
     personas: ['Horas por persona', 'Para la nómina · Excel para la gestoría', 'user', false],
     sust: ['Sustituciones', 'Turnos que hizo otra persona que la habitual', 'camb', true] };
+  // v0.38 · Carlos (23 dic: «Hazlo ya»): pestaña «Gestoría» con un Excel de verdad (.xlsx, 3 hojas) para el gestor:
+  // horas por persona (total, de noche y en domingo o festivo), incidencias del mes (vacaciones, bajas solo con las
+  // fechas, permisos…) y horas por comunidad. Horas según el cuadrante (no fichadas). Solo el dueño (como Informes).
+  // Sin cambios en la base. En false, sin la pestaña.
+  var GESTORIA = true;
+  if (GESTORIA) INF_TIPOS.gestoria = ['Para la gestoría', 'Horas, noches, festivos e incidencias · Excel', 'abajo', false];
   var infTipo = 'resumen', infCom = null, infPinta = 0;
   // v0.32.2: informe de una comunidad más corto (en false, con la tarjeta del resumen y «Mes a mes», como la v0.32.1).
   // v0.34 · Carlos (22 dic): el tipo de informe en pestañas a la vista (Servicio · Horas · Sustituciones) y arriba solo la comunidad y el mes (en false, la lista «Informe de servicio ⌄» de la v0.33).
@@ -1561,7 +1567,7 @@
   // v0.36 · Carlos (22 dic): «la gente va directo a buscar informes». Arriba, «INFORMES» (dónde está) y el mes;
   // la comunidad pasa a la hoja, debajo de las pestañas, como filtro del informe. En false, la comunidad arriba (v0.34).
   var INF_CAB_INFORMES = true;
-  var INF_PEST_NOMBRE = { resumen: 'Servicio', personas: 'Horas', sust: 'Sustituciones' };
+  var INF_PEST_NOMBRE = { resumen: 'Servicio', personas: 'Horas', sust: 'Sustituciones', gestoria: 'Gestoría' };
   // v0.33.3 · Carlos (21 dic): en Informes, el mes sin el año (solo sale si es de otro año).
   var INF_MES_SIN_ANIO = true;
   // v0.33.2 · Carlos (21 dic): la línea «Del 21 al 31…, turnos previstos» no se entendía; ahora lo dice claro (en false, la frase de antes).
@@ -1633,7 +1639,7 @@
   }
   function pintarInformes() {
     var m = infMesActual(), com = INF_TIPOS[infTipo][3] ? infComActual() : null, yoPinto = ++infPinta;
-    var titulo = infTipo === 'personas' ? 'Horas por persona' : infTipo === 'sust' ? 'Sustituciones' : com ? com.nombre : 'Resumen';
+    var titulo = infTipo === 'personas' ? 'Horas por persona' : infTipo === 'sust' ? 'Sustituciones' : infTipo === 'gestoria' ? 'Para la gestoría' : com ? com.nombre : 'Resumen';
     var nm = nombreMes(m);
     if (filtrosArriba()) {
       // v0.33: arriba, la comunidad, el mes y el tipo de informe, cada uno se toca para cambiarlo.
@@ -1646,7 +1652,7 @@
     } else
     vista.appendChild(pestanaSec(titulo, 'Informes · ' + nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear())));
     var c = cuerpo();
-    if (filtrosArriba() && INF_PESTANAS) c.appendChild(h('div', { clase: 'inf-pest', id: 'inf-pest', role: 'tablist' }, Object.keys(INF_TIPOS).map(function (k) {
+    if (filtrosArriba() && INF_PESTANAS) c.appendChild(h('div', { clase: 'inf-pest' + (Object.keys(INF_TIPOS).length > 3 ? ' cuatro' : ''), id: 'inf-pest', role: 'tablist' }, Object.keys(INF_TIPOS).map(function (k) {
       return h('button', { type: 'button', role: 'tab', 'aria-selected': k === infTipo ? 'true' : 'false', clase: k === infTipo ? 'on' : '', 'data-inf-tab': k,
         texto: INF_PEST_NOMBRE[k], onclick: function () { if (k === infTipo) return; infTipo = k; ir('horas'); } });
     })));
@@ -1663,6 +1669,7 @@
       var pers = (d.trabajadores || []).filter(function (x) { return r.per[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
       if (!coms.length) { zona.appendChild(h('div', { clase: 'card vacio', id: 'horas-vacio', texto: 'No hay turnos en ' + nombreMes(m).toLowerCase() + '.' })); return; }
       var fila = function (nombre, sub, der, rojo) { return h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nombre }), sub ? h('small', { clase: rojo ? 'mal' : '', texto: sub }) : null), h('span', { clase: 'hm-h', texto: der })); };
+      if (infTipo === 'gestoria') { pintarGestoria(zona, d, m, r, coms); return; }
       if (infTipo === 'personas') {
         zona.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)'));
         var maxPer = 0; pers.forEach(function (x) { maxPer = Math.max(maxPer, r.per[x.id].min); });
@@ -1765,6 +1772,128 @@
     a.download = 'horas-' + MESES_T[U.deClave(m).getMonth()].toLowerCase() + '-' + U.deClave(m).getFullYear() + '.csv';
     window.TURNOS_ULTIMA_DESCARGA = { nombre: a.download, texto: txt };
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  // ---- v0.38 · Gestoría
+  function solapa(a1, a2, b1, b2) { return Math.max(0, Math.min(a2, b2) - Math.max(a1, b1)); }
+  function fechaNum(k) { return k ? k.slice(8, 10) + '/' + k.slice(5, 7) + '/' + k.slice(0, 4) : ''; }
+  // Horas por persona del mes (noche = de 22:00 a 6:00; domingo o festivo = las horas que caen en ese día) e incidencias.
+  function resumenGestoria(d, m) {
+    var fin = finMes(m), r = { per: {}, inc: [], fest: [] };
+    var fest = {}; (d.festivos || []).forEach(function (f) { if (f.activo !== false) { fest[f.fecha] = true; if (f.fecha >= m && f.fecha <= fin) r.fest.push(f.fecha); } });
+    r.fest.sort();
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { cu = { turnos: [] }; }
+    cu.turnos.forEach(function (x) {
+      if (x.fecha < m || x.fecha > fin || !x.trabajador) return;
+      var dur = minTurno(x); if (!dur) return;
+      var ini = x.desde, fr = !ini && x.franja ? F()[x.franja] : null; if (fr) ini = fr.desde;
+      var s0 = minutosHora(ini), s1 = s0 + dur, id = String(x.trabajador).replace(/^t/, '');
+      var q = r.per[id] = r.per[id] || { n: 0, min: 0, noche: 0, fest: 0, dias: {} };
+      q.n++; q.min += dur; q.dias[x.fecha] = true;
+      for (var k = -1; k <= 1; k++) q.noche += solapa(s0, s1, k * 1440 + 1320, k * 1440 + 1800);
+      for (var j = 0; j <= 1; j++) { var dj = CU.sumar(x.fecha, j); if (CU.diaSemana(dj) === 7 || fest[dj]) q.fest += solapa(s0, s1, j * 1440, (j + 1) * 1440); }
+    });
+    var nom = {}; (d.trabajadores || []).forEach(function (t) { nom[t.id] = t.nombre; });
+    (d.cambios || []).filter(function (c) { return c.tipo === 'ausencia' && c.desde <= fin && (c.sin_fin || (c.hasta || c.desde) >= m); }).forEach(function (c) {
+      var a = c.desde < m ? m : c.desde, b = c.sin_fin || !c.hasta || c.hasta > fin ? fin : c.hasta;
+      var dias = Math.round((U.deClave(b) - U.deClave(a)) / 864e5) + 1;
+      r.inc.push({ persona: nom[c.trabajador_id] || 'Persona', tipo: NOV[novDe(c)][0], desde: c.desde, hasta: c.sin_fin ? null : c.hasta, dias: dias });
+    });
+    r.inc.sort(function (a, b) { return a.persona.localeCompare(b.persona, 'es') || (a.desde < b.desde ? -1 : 1); });
+    return r;
+  }
+  function libroGestoria(d, m, r, coms) {
+    var g = resumenGestoria(d, m), hh = function (min) { return Math.round(min / 6) / 10; };
+    var dm = U.deClave(m), nm = MESES_T[dm.getMonth()] + ' ' + dm.getFullYear(), mesMin = MESES_T[dm.getMonth()].toLowerCase();
+    var empresa = (yo.marca && yo.marca.nombre) || (yo.empresa && yo.empresa.nombre) || '';
+    var aviso = 'Horas según el cuadrante de turnos (no son horas fichadas). Noche: de 22:00 a 6:00.';
+    var pers = (d.trabajadores || []).filter(function (x) { return g.per[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+    var Bo = function (v) { return { v: v, b: true }; }, N = function (v, b) { return { v: v, n: 1, b: b }; };
+    var f1 = [[{ v: 'Horas por persona · ' + nm + (empresa ? ' · ' + empresa : ''), t: 1 }], [aviso], [],
+      [Bo('Persona'), Bo('Turnos'), Bo('Días trabajados'), Bo('Horas totales'), Bo('Horas de noche'), Bo('Horas en domingo o festivo')]];
+    var t = { n: 0, d: 0, min: 0, no: 0, fe: 0 };
+    pers.forEach(function (x) { var q = g.per[x.id], nd = Object.keys(q.dias).length; t.n += q.n; t.d += nd; t.min += q.min; t.no += q.noche; t.fe += q.fest;
+      f1.push([x.nombre, q.n, nd, N(hh(q.min)), N(hh(q.noche)), N(hh(q.fest))]); });
+    f1.push([Bo('Total'), Bo(t.n), Bo(t.d), N(hh(t.min), true), N(hh(t.no), true), N(hh(t.fe), true)]);
+    f1.push([], ['Festivos de ' + mesMin + ': ' + (g.fest.length ? g.fest.map(fechaNum).join(', ') : 'ninguno apuntado') + '. Los domingos cuentan también.']);
+    var f2 = [[{ v: 'Incidencias · ' + nm + (empresa ? ' · ' + empresa : ''), t: 1 }], ['Vacaciones, bajas, permisos y otras ausencias. Las bajas van sin motivo.'], [],
+      [Bo('Persona'), Bo('Tipo'), Bo('Desde'), Bo('Hasta'), Bo('Días en ' + mesMin)]];
+    if (!g.inc.length) f2.push(['Sin incidencias este mes.']);
+    g.inc.forEach(function (x) { f2.push([x.persona, x.tipo, fechaNum(x.desde), x.hasta ? fechaNum(x.hasta) : 'Sin fecha de vuelta', x.dias]); });
+    var f3 = [[{ v: 'Horas por comunidad · ' + nm + (empresa ? ' · ' + empresa : ''), t: 1 }], [aviso], [],
+      [Bo('Comunidad'), Bo('Turnos'), Bo('Horas'), Bo('Turnos sin cubrir'), Bo('Horas sin cubrir')]];
+    var tc = { n: 0, min: 0, sn: 0, smin: 0 };
+    coms.forEach(function (x) { var q = r.com[x.id]; tc.n += q.n; tc.min += q.min; tc.sn += q.sinN; tc.smin += q.sinMin;
+      f3.push([x.nombre, q.n, N(hh(q.min)), q.sinN, N(hh(q.sinMin))]); });
+    f3.push([Bo('Total'), Bo(tc.n), N(hh(tc.min), true), Bo(tc.sn), N(hh(tc.smin), true)]);
+    return { g: g, pers: pers, nombre: 'gestoria-' + mesMin + '-' + dm.getFullYear() + '.xlsx',
+      hojas: [{ nombre: 'Horas por persona', filas: f1, anchos: [28, 9, 15, 14, 15, 26] },
+        { nombre: 'Incidencias', filas: f2, anchos: [28, 18, 13, 20, 14] },
+        { nombre: 'Horas por comunidad', filas: f3, anchos: [28, 9, 12, 17, 16] }] };
+  }
+  // El día siguiente al final del mes (la noche del último día pasa a él): si es festivo, cuenta. Sus festivos no
+  // vienen con el mes, así que se leen aparte (de los datos ya cargados o pidiendo solo ese día).
+  var festSigCache = {};
+  function festivosDiaSiguiente(m) {
+    var sig = CU.sumar(finMes(m), 1);
+    if (datos && datos.desde <= sig && sig <= datos.hasta) return Promise.resolve((datos.festivos || []).filter(function (f) { return f.fecha === sig; }));
+    if (festSigCache[sig]) return Promise.resolve(festSigCache[sig]);
+    return B.llamar('datos_turnos', { p_desde: sig, p_hasta: sig }).then(function (x) {
+      return (festSigCache[sig] = (x.festivos || []).filter(function (f) { return f.fecha === sig; }));
+    }, function () { return []; });
+  }
+  function pintarGestoria(zona, d, m, r, coms) {
+    zona.innerHTML = ''; zona.appendChild(h('p', { clase: 'nota', texto: 'Cargando…' }));
+    var yoPinto = infPinta;
+    festivosDiaSiguiente(m).then(function (extra) {
+      if (pestana !== 'horas' || yoPinto !== infPinta) return;
+      zona.innerHTML = '';
+      var dd = extra.length ? Object.assign({}, d, { festivos: (d.festivos || []).concat(extra) }) : d;
+      pintarGestoria2(zona, dd, m, r, coms);
+    });
+  }
+  function pintarGestoria2(zona, d, m, r, coms) {
+    var lb = libroGestoria(d, m, r, coms), g = lb.g, t = { min: 0, no: 0, fe: 0 };
+    lb.pers.forEach(function (x) { var q = g.per[x.id]; t.min += q.min; t.no += q.noche; t.fe += q.fest; });
+    var estado = h('p', { clase: 'nota', id: 'ges-estado', hidden: true });
+    var puedeCompartir = !!(navigator.canShare && typeof File === 'function');
+    zona.appendChild(h('div', { clase: 'inf-acc' },
+      h('button', { type: 'button', clase: 'btn', id: 'ges-descargar', onclick: function () { hacerGestoria(lb, false, estado); } }, ic('abajo', 18), ' Descargar Excel'),
+      puedeCompartir ? h('button', { type: 'button', clase: 'btn sec', id: 'ges-compartir', onclick: function () { hacerGestoria(lb, true, estado); } }, ic('chat', 18), ' Enviar') : null,
+      estado));
+    var fila = function (a, b, id) { return h('div', { clase: 'hm-f', id: id }, h('div', { clase: 'hm-n' }, h('b', { texto: a })), h('span', { clase: 'hm-h', texto: b })); };
+    zona.appendChild(h('p', { clase: 'etq', texto: 'Qué lleva el Excel' }));
+    zona.appendChild(h('div', { clase: 'card hm-card', id: 'ges-res' },
+      fila('Personas con turnos', String(lb.pers.length), 'ges-per'),
+      fila('Horas del cuadrante', horasCortas(t.min), 'ges-horas'),
+      fila('Horas de noche (22:00 a 6:00)', horasCortas(t.no), 'ges-noche'),
+      fila('Horas en domingo o festivo', horasCortas(t.fe), 'ges-fest')));
+    zona.appendChild(h('p', { clase: 'etq', texto: g.inc.length ? (g.inc.length === 1 ? '1 incidencia' : g.inc.length + ' incidencias') : 'Incidencias' }));
+    var ti = h('div', { clase: 'card hm-card', id: 'ges-inc' });
+    if (!g.inc.length) ti.appendChild(h('p', { clase: 'nota', texto: 'Sin vacaciones, bajas ni permisos este mes.' }));
+    g.inc.forEach(function (x) {
+      ti.appendChild(h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: x.persona }),
+        h('small', { texto: x.tipo + ' · ' + (x.hasta ? (x.desde === x.hasta ? U.diaMesC(x.desde) : U.diaMesC(x.desde) + ' al ' + U.diaMesC(x.hasta)) : 'desde el ' + U.diaMesC(x.desde) + ', sin fecha de vuelta') })),
+        h('span', { clase: 'hm-h', texto: x.dias === 1 ? '1 día' : x.dias + ' días' })));
+    });
+    zona.appendChild(ti);
+    zona.appendChild(h('p', { clase: 'nota', id: 'ges-nota', texto: 'Tres hojas: horas por persona, incidencias y horas por comunidad. Son las horas del cuadrante, no horas fichadas. Las bajas van sin motivo.' }));
+  }
+  async function hacerGestoria(lb, compartir, estado) {
+    estado.hidden = false; estado.className = 'nota'; estado.textContent = 'Preparando el Excel…';
+    try {
+      var bytes = window.TurnosExcel.libro(lb.hojas), tipo = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      var blob = new Blob([bytes], { type: tipo });
+      var b = ''; for (var i = 0; i < bytes.length; i += 8192) b += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+      window.TURNOS_ULTIMA_DESCARGA = { nombre: lb.nombre, base64: btoa(b), tamano: bytes.length };
+      var archivo = typeof File === 'function' ? new File([blob], lb.nombre, { type: tipo }) : null;
+      if (compartir && archivo && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+        try { await navigator.share({ files: [archivo], title: 'Para la gestoría' }); estado.hidden = true; return; }
+        catch (e) { if (e && e.name === 'AbortError') { estado.hidden = true; return; } }
+      }
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = lb.nombre;
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+      estado.textContent = 'Excel descargado: ' + lb.nombre;
+    } catch (e) { estado.className = 'error'; estado.textContent = 'No se pudo hacer el Excel. Inténtelo otra vez.'; }
   }
   function tarjetaPendiente() {
     var filas = pendientes();

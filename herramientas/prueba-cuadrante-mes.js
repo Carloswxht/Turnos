@@ -608,13 +608,70 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     // Sustituciones de la comunidad elegida.
     await d.click('#inf-pest [data-inf-tab="sust"]'); await d.waitForSelector('#ser-sust');
     const sust = await d.evaluate(() => ({ titulo: document.querySelector('#inf-pest .on').textContent, etq: document.querySelector('#horas-zona .etq').textContent, ok: !!document.querySelector('#ser-sust-total, #ser-sust-ninguna') }));
+    // v0.38 · Gestoría: Excel de verdad con tres hojas.
+    await d.click('#inf-pest [data-inf-tab="gestoria"]'); await d.waitForSelector('#ges-res');
+    const ges = await d.evaluate(() => ({ titulo: document.querySelector('#inf-pest .on').textContent, sinCom: !document.getElementById('inf-f-com'),
+      acc: [...document.querySelectorAll('.inf-acc .btn')].map((b) => b.id), res: [...document.querySelectorAll('#ges-res .hm-f')].map((x) => x.textContent),
+      inc: document.querySelectorAll('#ges-inc .hm-f').length, cabe: [...document.querySelectorAll('#inf-pest button')].every((b) => b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= 390) }));
+    await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m83-gestoria.png' });
+    await d.evaluate(() => { window.TURNOS_ULTIMA_DESCARGA = null; });
+    await d.click('#ges-descargar'); await d.waitForFunction(() => window.TURNOS_ULTIMA_DESCARGA && window.TURNOS_ULTIMA_DESCARGA.base64, null, { timeout: 10000 });
+    const xl = await d.evaluate(() => window.TURNOS_ULTIMA_DESCARGA);
+    ges.nombre = xl.nombre;
+    fs.writeFileSync(CAP + '/gestoria.xlsx', Buffer.from(xl.base64, 'base64'));
+    try {
+      ges.libro = JSON.parse(execSync('python3 -I -c ' + JSON.stringify("import openpyxl,json,sys; wb=openpyxl.load_workbook(sys.argv[1]); print(json.dumps({ws.title:[[c for c in r] for r in ws.iter_rows(values_only=True)] for ws in wb.worksheets}, default=str))") + ' ' + CAP + '/gestoria.xlsx').toString());
+    } catch (e) { ges.libro = null; errores.push('gestoria: el Excel no se abre: ' + e.message); }
+    if (ges.libro) {
+      const L = ges.libro, hp = L['Horas por persona'] || [], hc = L['Horas por comunidad'] || [], hi = L['Incidencias'] || [];
+      const totP = hp.find((r) => r[0] === 'Total') || [], totC = hc.find((r) => r[0] === 'Total') || [];
+      const filasP = hp.slice(4).filter((r) => r[0] && r[0] !== 'Total' && typeof r[3] === 'number');
+      const suma = Math.round(filasP.reduce((s, r) => s + r[3], 0) * 10) / 10;
+      ges.chequeo = { hojas: Object.keys(L), cab: hp[3], totP, totC, suma, nInc: hi.slice(4).filter((r) => r[1]).length };
+      if (Object.keys(L).join() !== 'Horas por persona,Incidencias,Horas por comunidad' || (hp[3] || []).join() !== 'Persona,Turnos,Días trabajados,Horas totales,Horas de noche,Horas en domingo o festivo'
+        || !/no son horas fichadas/.test((hp[1] || [])[0] || '') || Math.abs(suma - totP[3]) > 0.2 || Math.abs(totP[3] - totC[2]) > 0.2 || totP[1] !== totC[1] || !(totP[4] <= totP[3]) || !(totP[5] <= totP[3])
+        || ges.chequeo.nInc !== ges.inc || hi.some((r) => r.some((c) => /enfermedad|diagn/i.test(String(c)))))
+        errores.push('gestoria libro: ' + JSON.stringify(ges.chequeo));
+    }
+    // El 1 de enero festivo: la parte de la noche del 31 que cae en el 1 cuenta como festivo.
+    if (ges.libro) {
+      const neg = (await db.query(`select id from comun.negocios where slug = 'prueba'`)).rows[0].id;
+      // Un turno del 31 de 23:00 a 7:00 (se deja como estaba al final).
+      const t31 = (await db.query(`select id, desde, hasta, trabajador_id from turnos.turnos_dia_turnos where negocio_id = $1 and fecha = '2026-12-31' and not anulado order by id limit 1`, [neg])).rows[0];
+      const quien = (await db.query(`select id from turnos.trabajadores_turnos where negocio_id = $1 order by id limit 1`, [neg])).rows[0].id;
+      await db.query(`update turnos.turnos_dia_turnos set desde = '23:00', hasta = '07:00', trabajador_id = $2 where id = $1`, [t31.id, quien]);
+      const leerTotal = async (nombre) => {
+        await d.reload(); await d.waitForTimeout(2500);
+        if (await d.locator('#tabs button[data-p="menu"]').count()) { await d.click('#tabs button[data-p="menu"]'); await d.waitForTimeout(500); }
+        await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#inf-pest');
+        await d.click('#inf-pest [data-inf-tab="gestoria"]'); await d.waitForSelector('#ges-res');
+        await d.evaluate(() => { window.TURNOS_ULTIMA_DESCARGA = null; });
+        await d.click('#ges-descargar'); await d.waitForFunction(() => window.TURNOS_ULTIMA_DESCARGA && window.TURNOS_ULTIMA_DESCARGA.base64, null, { timeout: 10000 });
+        fs.writeFileSync(CAP + '/' + nombre, Buffer.from((await d.evaluate(() => window.TURNOS_ULTIMA_DESCARGA)).base64, 'base64'));
+        const L2 = JSON.parse(execSync('python3 -I -c ' + JSON.stringify("import openpyxl,json,sys; wb=openpyxl.load_workbook(sys.argv[1]); print(json.dumps([r for r in wb.worksheets[0].iter_rows(values_only=True)], default=str))") + ' ' + CAP + '/' + nombre).toString());
+        return (L2.find((r) => r[0] === 'Total') || [])[5];
+      };
+      const t1 = await leerTotal('gestoria-sin-1ene.xlsx');
+      await db.query(`insert into turnos.festivos_turnos (negocio_id, fecha, nombre) values ($1, '2027-01-01', 'Año Nuevo') on conflict do nothing`, [neg]);
+      const t2 = await leerTotal('gestoria-con-1ene.xlsx');
+      ges.anoNuevo = { antes: t1, despues: t2, esperado: 7 };
+      if (Math.abs((t2 - t1) - 7) > 0.2) errores.push('gestoria 1 de enero: ' + JSON.stringify(ges.anoNuevo));
+      await db.query(`delete from turnos.festivos_turnos where negocio_id = $1 and fecha = '2027-01-01'`, [neg]);
+      await db.query(`update turnos.turnos_dia_turnos set desde = $2, hasta = $3, trabajador_id = $4 where id = $1`, [t31.id, t31.desde, t31.hasta, t31.trabajador_id]);
+      await d.reload(); await d.waitForTimeout(2500);
+      if (await d.locator('#tabs button[data-p="menu"]').count()) { await d.click('#tabs button[data-p="menu"]'); await d.waitForTimeout(500); }
+      await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#inf-pest');
+      await d.click('#inf-pest [data-inf-tab="gestoria"]'); await d.waitForSelector('#ges-res');
+    }
+    if (ges.titulo !== 'Gestoría' || !ges.sinCom || !ges.acc.includes('ges-descargar') || ges.res.length !== 4 || !ges.cabe || !/^gestoria-[a-z]+-\d{4}\.xlsx$/.test(ges.nombre)) errores.push('gestoria: ' + JSON.stringify(Object.assign({}, ges, { libro: undefined })));
+    res.gestoria = Object.assign({}, ges, { libro: undefined });
     // Otro mes desde la barra.
     await d.click('#inf-f-mes'); await d.waitForTimeout(250); await d.$eval('#elegir-lista .f.on', (x) => x.nextElementSibling.click()); await d.waitForTimeout(900);
     const otroMes = await d.$eval('#inf-f-mes', (x) => x.textContent);
     res.informes = { barraI, resumen, tipos, pestanas, nMeses, mesOn, nComLista, comInf, pdf, sinNombres, per, sust, otroMes };
     const sumaPct = resumen.coms.length;
     if (!/^menu,cuadrante,novedades,personas,horas\*$/.test(barraI) || !/^Informes \| /i.test(resumen.titulo) || /Todas las comunidades/i.test(resumen.titulo) || !/Todas las comunidades/.test(resumen.comHoja || '') || !resumen.comEnHoja || /Informe de servicio/.test(resumen.titulo) || !/^\d+ %$/.test(resumen.kpi || '') || resumen.cifras.length !== 0 || !/^(\d+ turnos? sin cubrir|Todo cubierto)$/.test(resumen.sin || '') || !resumen.orden || !sumaPct || resumen.meses < 1
-      || tipos.join() !== 'resumen,personas,sust' || nMeses !== 15 || !mesOn || nComLista < 2
+      || tipos.join() !== 'resumen,personas,sust,gestoria' || nMeses !== 15 || !mesOn || nComLista < 2
       || comInf.acc.join() !== 'inf-compartir,inf-descargar' || !comInf.mismaLinea || !comInf.sinTarjeta || !/inf-op1/.test(comInf.primero) || !/^\d+ %[\d,]+ h\d+ turnos?\d+ sin cubrir$/.test(comInf.linea) || !/^\d+ %$/.test(comInf.kpi) || comInf.filas !== comInf.turnos || !pdf || !/^informe-.*\.pdf$/.test(pdf.nombre) || !sinNombres
       || per.titulo !== 'Horas' || pestanas.on !== 'Servicio' || !pestanas.sinTipoArriba || !pestanas.cabe || !per.apagada || !per.n || per.barras !== per.n || !per.excel
       || resumen.titulo.indexOf(String(new Date().getFullYear())) >= 0 || sust.titulo !== 'Sustituciones' || /Todas/.test(sust.etq) || !sust.ok || otroMes === resumen.titulo.split(' | ')[1])
@@ -828,7 +885,10 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#enc-dias button >> nth=0'); await d.waitForTimeout(300);
   res.encFechas = (await d.locator('.enc-cal-caja').innerText()).replace(/\n+/g, ' | ').slice(0, 220);
   await d.screenshot({ path: CAP + '/m14-encargado-fechas.png' });
-  await d.click('.enc-rej button[aria-label^="Martes 22"]'); await d.waitForTimeout(300);
+  // El 22 solo sale mientras no haya pasado (el calendario empieza hoy): si no, el último día con turnos.
+  if (await d.locator('.enc-rej button[aria-label^="Martes 22"]').count()) await d.click('.enc-rej button[aria-label^="Martes 22"]');
+  else await d.locator('.enc-rej button:not([disabled])').last().click();
+  await d.waitForTimeout(300);
   res.encDia22 = { titulo: await d.locator('.hoyl-cab h2').innerText(), panel: (await d.locator('.hoyl-turnos').innerText()).replace(/\n+/g, ' | '), boton: await d.locator('#enc-dias button >> nth=0').innerText() };
   await d.screenshot({ path: CAP + '/m15-encargado-dia.png' });
   // v0.10.18: el encargado ya no tiene micrófono; se enciende solo para seguir probando la voz.
