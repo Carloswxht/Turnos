@@ -693,7 +693,29 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.15 · en Inicio solo la casita; dentro de Turnos, «Inicio · Mes · Novedades · Comunidades».
   const barra = () => d.$$eval('#tabs button', (b) => b.map((x) => x.dataset.p + (x.classList.contains('on') ? '*' : '')).join(','));
   res.barraInicio = await barra();
+  // v0.39 · la barra es la misma en Inicio que en las demás, con «Inicio» resaltado.
+  if (!/^menu\*,cuadrante,novedades,personas(,horas)?$/.test(res.barraInicio)) errores.push('barraInicio: ' + res.barraInicio);
+  if (await d.locator('#menu-cuadros [data-m="pendiente"]').count()) {
+    await d.click('#menu-cuadros [data-m="pendiente"]'); await d.waitForTimeout(400); res.barraPendiente = await barra();
+    if (res.barraPendiente !== res.barraInicio) errores.push('barraPendiente: ' + res.barraPendiente);
+    await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
+  }
+  res.barraTam = await d.$$eval('#tabs button', (b) => b.map((x) => { const r = x.querySelector('svg').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); }).join(','));
   await d.click('#menu-cuadros [data-m="cuadrante"]'); await d.waitForTimeout(500); res.barraTurnos = await barra();
+  // v0.40 · «Datos» en la barra, con las pestañas Personas | Comunidades.
+  await d.click('#tabs [data-p="personas"]'); await d.waitForSelector('#datos-pest');
+  res.datos = { boton: await d.$eval('#tabs [data-p="personas"]', (b) => b.innerText.trim()), pest: await d.$$eval('#datos-pest button', (b) => b.map((x) => x.innerText + (x.classList.contains('on') ? '*' : '')).join(',')),
+    titulo: await d.$eval('#vista .tit', (x) => x.innerText.replace(/\n+/g, ' | ')) };
+  await d.screenshot({ path: CAP + '/m84-datos-personas.png' });
+  await d.click('#datos-pest [data-datos-tab="clientes"]'); await d.waitForTimeout(400);
+  res.datos.com = { pest: await d.$$eval('#datos-pest button', (b) => b.map((x) => x.innerText + (x.classList.contains('on') ? '*' : '')).join(',')), barra: await barra(), titulo: await d.$eval('#vista .tit h1', (x) => x.innerText) };
+  await d.screenshot({ path: CAP + '/m85-datos-comunidades.png' });
+  await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400); await d.click('#tabs [data-p="personas"]'); await d.waitForTimeout(400);
+  res.datos.recuerda = await d.$eval('#vista .tit h1', (x) => x.innerText);
+  if (res.datos.boton !== 'Datos' || res.datos.pest !== 'Personas*,Comunidades' || res.datos.com.pest !== 'Personas,Comunidades*' || !/personas\*/.test(res.datos.com.barra) || res.datos.com.titulo !== 'Comunidades' || res.datos.recuerda !== 'Comunidades') errores.push('datos: ' + JSON.stringify(res.datos));
+  await d.click('#datos-pest [data-datos-tab="personas"]'); await d.waitForTimeout(300); await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400);
+  res.barraTamTurnos = await d.$$eval('#tabs button', (b) => b.map((x) => { const r = x.querySelector('svg').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); }).join(','));
+  if (res.barraTam !== res.barraTamTurnos) errores.push('barraTam: ' + res.barraTam + ' / ' + res.barraTamTurnos);
   // v0.32 · en Turnos, primero «Mes» y después «Comunidad».
   if (!/^menu,cuadrante\*,novedades,personas(,horas)?$/.test(res.barraTurnos) || !(await d.locator('#vista .tit button#mes-comunidad .filtro-ch').count()) || !(await d.locator('#vista .tit h1 button#mes-elegir').count())) errores.push('barraTurnos: ' + res.barraTurnos);
   // v0.15.2 · en Turnos: «Inicio · Comunidad · Mes · Novedades», sin la barra gris de la derecha ni flechas.

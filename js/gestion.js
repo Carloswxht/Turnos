@@ -125,13 +125,13 @@
       var B_ECOM = ['elegir-com', 'Comunidad', 'edif', elegirComunidad], B_EMES = ['elegir-mes', 'Mes', 'cal', elegirMes];
       // v0.33: con los filtros arriba, la barra de abajo solo lleva adónde ir (igual en todas las secciones).
       var NAV = [['cuadrante', 'Turnos', 'cal', function () { seccion = 'turnos'; ir('cuadrante'); }], B_NOV,
-        ['personas', 'Personas', 'user', function () { seccion = 'personas'; ir('personas'); }],
+        datosUno() ? ['personas', 'Datos', 'grid', function () { seccion = 'personas'; ir(datosPest); }] : ['personas', 'Personas', 'user', function () { seccion = 'personas'; ir('personas'); }],
         inicioDueno() && HORAS_DUENO ? ['horas', 'Informes', 'inf', function () { seccion = 'horas'; if (informesBarra()) { infTipo = 'resumen'; infCom = null; horasMesSel = null; } ir('horas'); }] : null];
       var SECCIONES = { turnos: mesAbajo(true) ? (MES_ANTES_COMUNIDAD ? [B_EMES, B_ECOM, B_NOV] : [B_ECOM, B_EMES, B_NOV]) : [B_MES, B_NOV, B_COM], novedades: [B_NOV, B_PER, B_MES], personas: [B_PER, B_NOV, B_COM], clientes: [B_COM, B_MES, B_PER] };
       // v0.32: en «Informes del mes», «Informes · Mes · Comunidad» (la comunidad, apagada en los informes de toda la empresa).
       if (informesBarra()) SECCIONES.horas = [['inf-tipo', 'Informes', 'inf', elegirInforme], ['inf-mes', 'Mes', 'cal', elegirMesInforme],
         ['inf-com', 'Comunidad', 'edif', elegirComInforme, !INF_TIPOS[infTipo][3]]];
-      if (filtrosArriba()) { if (pestana !== 'menu' && seccion) t = t.concat(NAV); }
+      if (filtrosArriba()) { if (barraUnica() || (pestana !== 'menu' && seccion)) t = t.concat(NAV); }
       else if (BARRA_SECCION && TRES_PESTANAS && pestana !== 'menu' && SECCIONES[seccion] && (seccion === 'turnos' || BARRA_TODAS))
         t = t.concat(SECCIONES[seccion]);
       t = t.filter(Boolean);
@@ -149,7 +149,9 @@
   }
 
   function tabOn(id) {
-    return id === pestana || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
+    // v0.39: con la barra igual en todas, «Inicio» se resalta en Inicio y en lo que se abre desde él (Pendiente, Comunidades…).
+    if (id === 'menu' && barraUnica()) return !['cuadrante', 'novedades', 'personas', 'horas'].some(tabOn);
+    return id === pestana || (id === 'personas' && pestana === 'clientes' && datosUno()) || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
       || (id === 'elegir-mes' && (pestana === 'cuadrante' || pestana === 'horario')) || (id === 'inf-tipo' && pestana === 'horas');
   }
   // v0.33 (Carlos, 21 dic: «que se toque esa franja y pueda cambiar la comunidad… el mes»; «Hazlo así»): la comunidad
@@ -157,6 +159,24 @@
   // como antes. La barra de abajo solo lleva adónde ir: Inicio · Turnos · Novedades · Personas · Informes (el dueño).
   // En Informes, igual: comunidad, mes y tipo de informe arriba. En false, «Mes · Comunidad» en la barra (v0.32).
   var FILTROS_ARRIBA = true;
+  // v0.39 (Carlos, 23 dic: «la casita en unos lados es más grande, en otros más pequeña… ¿no es mejor unificarlo?»; «Sí, hazlo»):
+  // la misma barra de abajo en todas las pantallas, también en Inicio (antes, solo la casita); la elegida, oscura con su rayita.
+  // En false, en Inicio solo la casita, como desde la v0.15.
+  var BARRA_UNICA = true;
+  // v0.40 (Carlos, 23 dic: «Nómbrala como datos. Y sí, hazla en un solo botón»): Personas y Comunidades en un solo botón
+  // «Datos» de la barra, con dos pestañas arriba (Personas | Comunidades), como las de Informes. Se recuerda la última.
+  // En false, el botón «Personas» y Comunidades solo desde Inicio.
+  var DATOS_UN_BOTON = true, datosPest = 'personas';
+  function datosUno() { return DATOS_UN_BOTON && barraUnica(); }
+  function pestanasDatos(c, actual) {
+    if (!datosUno()) return;
+    datosPest = actual;
+    c.appendChild(h('div', { clase: 'inf-pest', id: 'datos-pest', role: 'tablist' }, [['personas', 'Personas'], ['clientes', 'Comunidades']].map(function (x) {
+      return h('button', { type: 'button', role: 'tab', 'aria-selected': x[0] === actual ? 'true' : 'false', clase: x[0] === actual ? 'on' : '', 'data-datos-tab': x[0],
+        texto: x[1], onclick: function () { if (x[0] === actual) return; seccion = 'personas'; ir(x[0]); } });
+    })));
+  }
+  function barraUnica() { return BARRA_UNICA && filtrosArriba(); }
   function filtrosArriba() { return FILTROS_ARRIBA && !window.TURNOS_FILTROS_ABAJO && MES_ELEGIR_ABAJO && BARRA_SECCION && TRES_PESTANAS && INICIO_ABAJO && !PESTANAS_ABAJO; }
   function filtroBoton(id, texto, etiqueta, alTocar, clase, apagado) {
     if (apagado) return h('span', { id: id, clase: 'filtro ' + (clase || '') + ' fijo', texto: texto });
@@ -3015,8 +3035,9 @@
       ' · ' + ng + (ng === 1 ? ' persona' : ' personas');
   }
   function pintarClientes() {
-    vista.appendChild(pestanaSec(TRES_PESTANAS ? 'Comunidades' : 'Clientes', 'Donde trabaja su gente'));
+    vista.appendChild(pestanaSec(TRES_PESTANAS ? 'Comunidades' : 'Clientes', datosUno() ? 'Datos' : 'Donde trabaja su gente'));
     var c = cuerpo(), editar = puede('editar_cuadrante');
+    pestanasDatos(c, 'clientes');
     if (editar) c.appendChild(h('button', { type: 'button', clase: 'btn', onclick: function () { formCliente(null); } }, ic('mas', 20), TRES_PESTANAS ? 'Añadir una comunidad' : 'Añadir un cliente'));
     var act = datos.comunidades.filter(function (x) { return x.activo; }), arch = datos.comunidades.filter(function (x) { return !x.activo; });
     function fila(com) {
@@ -3077,8 +3098,9 @@
   // Personas (quién hace los turnos)
   // =====================================================================
   function pintarPersonas() {
-    vista.appendChild(TRES_PESTANAS ? pestanaSec('Personas', 'Quién hace los turnos') : h('div', { clase: 'tit' }, volver(), h('h1', { texto: 'Personas' })));
+    vista.appendChild(TRES_PESTANAS ? pestanaSec('Personas', datosUno() ? 'Datos' : 'Quién hace los turnos') : h('div', { clase: 'tit' }, volver(), h('h1', { texto: 'Personas' })));
     var c = cuerpo(), editar = puede('editar_cuadrante');
+    pestanasDatos(c, 'personas');
     if (!TRES_PESTANAS) c.appendChild(h('p', { clase: 'nota', texto: 'Quién hace los turnos. Solo el nombre: la app no necesita más datos.' }));
     // v0.11: las vacaciones y ausencias (la pestaña Cambios de antes) se apuntan desde aquí.
     // v0.15.1: con Novedades en la barra de abajo, sin el botón (en la sección Personas).
