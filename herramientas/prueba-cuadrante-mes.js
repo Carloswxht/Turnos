@@ -568,7 +568,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
         cifras: [...document.querySelectorAll('#inf-kpi .inf-cifras b')].map((b) => b.textContent),
         coms: [...document.querySelectorAll('#horas-com .hm-b')].map((b) => ({ id: b.id, pct: b.querySelector('.hm-h').textContent, horas: n((b.querySelector('small') || {}).textContent) })),
         meses: document.querySelectorAll('#ser-meses .hm-mesf').length, comHoja: (document.getElementById('inf-f-com') || {}).textContent,
-        comEnHoja: !!document.querySelector('.inf-pest + .inf-com-fila #inf-f-com') };
+        comEnHoja: !!document.querySelector('.inf-pest + .inf-com-fila #inf-f-com'), sin: (document.getElementById('inf-sin') || {}).textContent,
+        orden: (() => { const p = [...document.querySelectorAll('#horas-com .hm-b .hm-h')].map((x) => parseInt(x.textContent, 10)).filter((x) => !isNaN(x)); return p.every((v, i) => !i || p[i - 1] <= v); })() };
     });
     await d.waitForTimeout(600);
     const resumen = await leerRes();
@@ -612,7 +613,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const otroMes = await d.$eval('#inf-f-mes', (x) => x.textContent);
     res.informes = { barraI, resumen, tipos, pestanas, nMeses, mesOn, nComLista, comInf, pdf, sinNombres, per, sust, otroMes };
     const sumaPct = resumen.coms.length;
-    if (!/^menu,cuadrante,novedades,personas,horas\*$/.test(barraI) || !/^Informes \| /i.test(resumen.titulo) || /Todas las comunidades/i.test(resumen.titulo) || !/Todas las comunidades/.test(resumen.comHoja || '') || !resumen.comEnHoja || /Informe de servicio/.test(resumen.titulo) || !/^\d+ %$/.test(resumen.kpi || '') || resumen.cifras.length !== 3 || !sumaPct || resumen.meses < 1
+    if (!/^menu,cuadrante,novedades,personas,horas\*$/.test(barraI) || !/^Informes \| /i.test(resumen.titulo) || /Todas las comunidades/i.test(resumen.titulo) || !/Todas las comunidades/.test(resumen.comHoja || '') || !resumen.comEnHoja || /Informe de servicio/.test(resumen.titulo) || !/^\d+ %$/.test(resumen.kpi || '') || resumen.cifras.length !== 0 || !/^(\d+ turnos? sin cubrir|Todo cubierto)$/.test(resumen.sin || '') || !resumen.orden || !sumaPct || resumen.meses < 1
       || tipos.join() !== 'resumen,personas,sust' || nMeses !== 15 || !mesOn || nComLista < 2
       || comInf.acc.join() !== 'inf-compartir,inf-descargar' || !comInf.mismaLinea || !comInf.sinTarjeta || !/inf-op1/.test(comInf.primero) || !/^\d+ %[\d,]+ h\d+ turnos?\d+ sin cubrir$/.test(comInf.linea) || !/^\d+ %$/.test(comInf.kpi) || comInf.filas !== comInf.turnos || !pdf || !/^informe-.*\.pdf$/.test(pdf.nombre) || !sinNombres
       || per.titulo !== 'Horas' || pestanas.on !== 'Servicio' || !pestanas.sinTipoArriba || !pestanas.cabe || !per.apagada || !per.n || per.barras !== per.n || !per.excel

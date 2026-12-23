@@ -1591,6 +1591,16 @@
       .concat(coms.map(function (c) { return filaDp(act && String(act.id) === String(c.id), 'edif', c.nombre, '', false, null, function () { infCom = c.id; cerrarDesplegable(); ir('horas'); }, { 'data-id': String(c.id) }); }));
     desplegable('inf-com', 'Comunidad', filas);
   }
+  // v0.37 · Carlos (23 dic): en Servicio de todas las comunidades, sin horas ni turnos sumados (mezclan comunidades
+  // que valen distinto; las horas ya están en «Horas»). Arriba el % y los sin cubrir; las comunidades, de peor a mejor.
+  var SERV_SIN_TOTALES = true;
+  function kpiServicioCorto(n, sin) {
+    var pct = pctCubiertos(n, sin);
+    return h('div', { clase: 'card hm-card hm-kpi inf-kpi inf-kpi-corto', id: 'inf-kpi' },
+      h('b', { clase: 'hm-kpi-n' + (sin ? ' mal' : ''), texto: (pct == null ? 0 : pct) + ' %' }),
+      h('span', { texto: 'de turnos cubiertos' }),
+      h('p', { clase: 'inf-sin' + (sin ? ' mal' : ' bien'), id: 'inf-sin', texto: sin ? (sin === 1 ? '1 turno sin cubrir' : sin + ' turnos sin cubrir') : 'Todo cubierto' }));
+  }
   function kpiServicio(n, sin, min, sinMin, id) {
     var pct = pctCubiertos(n, sin), tot = n + sin;
     return h('div', { clase: 'card hm-card hm-kpi inf-kpi', id: id || 'inf-kpi' },
@@ -1680,12 +1690,17 @@
         return;
       }
       if (!com) {
-        zona.appendChild(kpiServicio(r.n, r.sinN, r.total, r.sinMin));
+        zona.appendChild(SERV_SIN_TOTALES ? kpiServicioCorto(r.n, r.sinN) : kpiServicio(r.n, r.sinN, r.total, r.sinMin));
         zona.appendChild(h('p', { clase: 'etq', texto: 'Por comunidad' }));
-        zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-com' }, coms.map(function (x) {
+        var comsOrd = !SERV_SIN_TOTALES ? coms : coms.slice().sort(function (a, b) {
+          var qa = r.com[a.id], qb = r.com[b.id], pa = pctCubiertos(qa.n, qa.sinN), pb = pctCubiertos(qb.n, qb.sinN);
+          if (pa == null || pb == null) return (pa == null) - (pb == null);
+          return pa - pb || qb.sinN - qa.sinN || String(a.nombre).localeCompare(String(b.nombre), 'es');
+        });
+        zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-com' }, comsOrd.map(function (x) {
           var q = r.com[x.id], p = pctCubiertos(q.n, q.sinN);
-          var f = fila(x.nombre, horasCortas(q.min) + (q.sinN ? ' · ' + (q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir') : ' · Todo cubierto'), p + ' %', !!q.sinN);
-          f.querySelector('.hm-n').appendChild(h('span', { clase: 'hm-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(3, p) + '%' })));
+          var f = fila(x.nombre, horasCortas(q.min) + (q.sinN ? ' · ' + (q.sinN === 1 ? '1 sin cubrir' : q.sinN + ' sin cubrir') : ' · Todo cubierto'), p == null ? '—' : p + ' %', !!q.sinN);
+          f.querySelector('.hm-n').appendChild(h('span', { clase: 'hm-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(3, p || 0) + '%' })));
           f.appendChild(h('i', { clase: 'hm-v', 'aria-hidden': 'true' }, ic('der', 18)));
           return h('button', { type: 'button', clase: 'hm-b', id: 'horas-inf-' + x.id, 'aria-label': 'Informe de ' + x.nombre, onclick: function () { infCom = x.id; ir('horas'); } }, f);
         })));
