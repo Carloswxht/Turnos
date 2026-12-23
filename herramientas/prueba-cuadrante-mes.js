@@ -633,6 +633,36 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
         || ges.chequeo.nInc !== ges.inc || hi.some((r) => r.some((c) => /enfermedad|diagn/i.test(String(c)))))
         errores.push('gestoria libro: ' + JSON.stringify(ges.chequeo));
     }
+    // El 1 de enero festivo: la parte de la noche del 31 que cae en el 1 cuenta como festivo.
+    if (ges.libro) {
+      const neg = (await db.query(`select id from comun.negocios where slug = 'prueba'`)).rows[0].id;
+      // Un turno del 31 de 23:00 a 7:00 (se deja como estaba al final).
+      const t31 = (await db.query(`select id, desde, hasta, trabajador_id from turnos.turnos_dia_turnos where negocio_id = $1 and fecha = '2026-12-31' and not anulado order by id limit 1`, [neg])).rows[0];
+      const quien = (await db.query(`select id from turnos.trabajadores_turnos where negocio_id = $1 order by id limit 1`, [neg])).rows[0].id;
+      await db.query(`update turnos.turnos_dia_turnos set desde = '23:00', hasta = '07:00', trabajador_id = $2 where id = $1`, [t31.id, quien]);
+      const leerTotal = async (nombre) => {
+        await d.reload(); await d.waitForTimeout(2500);
+        if (await d.locator('#tabs button[data-p="menu"]').count()) { await d.click('#tabs button[data-p="menu"]'); await d.waitForTimeout(500); }
+        await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#inf-pest');
+        await d.click('#inf-pest [data-inf-tab="gestoria"]'); await d.waitForSelector('#ges-res');
+        await d.evaluate(() => { window.TURNOS_ULTIMA_DESCARGA = null; });
+        await d.click('#ges-descargar'); await d.waitForFunction(() => window.TURNOS_ULTIMA_DESCARGA && window.TURNOS_ULTIMA_DESCARGA.base64, null, { timeout: 10000 });
+        fs.writeFileSync(CAP + '/' + nombre, Buffer.from((await d.evaluate(() => window.TURNOS_ULTIMA_DESCARGA)).base64, 'base64'));
+        const L2 = JSON.parse(execSync('python3 -I -c ' + JSON.stringify("import openpyxl,json,sys; wb=openpyxl.load_workbook(sys.argv[1]); print(json.dumps([r for r in wb.worksheets[0].iter_rows(values_only=True)], default=str))") + ' ' + CAP + '/' + nombre).toString());
+        return (L2.find((r) => r[0] === 'Total') || [])[5];
+      };
+      const t1 = await leerTotal('gestoria-sin-1ene.xlsx');
+      await db.query(`insert into turnos.festivos_turnos (negocio_id, fecha, nombre) values ($1, '2027-01-01', 'Año Nuevo') on conflict do nothing`, [neg]);
+      const t2 = await leerTotal('gestoria-con-1ene.xlsx');
+      ges.anoNuevo = { antes: t1, despues: t2, esperado: 7 };
+      if (Math.abs((t2 - t1) - 7) > 0.2) errores.push('gestoria 1 de enero: ' + JSON.stringify(ges.anoNuevo));
+      await db.query(`delete from turnos.festivos_turnos where negocio_id = $1 and fecha = '2027-01-01'`, [neg]);
+      await db.query(`update turnos.turnos_dia_turnos set desde = $2, hasta = $3, trabajador_id = $4 where id = $1`, [t31.id, t31.desde, t31.hasta, t31.trabajador_id]);
+      await d.reload(); await d.waitForTimeout(2500);
+      if (await d.locator('#tabs button[data-p="menu"]').count()) { await d.click('#tabs button[data-p="menu"]'); await d.waitForTimeout(500); }
+      await d.click('#menu-cuadros [data-m="horas"]'); await d.waitForSelector('#inf-pest');
+      await d.click('#inf-pest [data-inf-tab="gestoria"]'); await d.waitForSelector('#ges-res');
+    }
     if (ges.titulo !== 'Gestoría' || !ges.sinCom || !ges.acc.includes('ges-descargar') || ges.res.length !== 4 || !ges.cabe || !/^gestoria-[a-z]+-\d{4}\.xlsx$/.test(ges.nombre)) errores.push('gestoria: ' + JSON.stringify(Object.assign({}, ges, { libro: undefined })));
     res.gestoria = Object.assign({}, ges, { libro: undefined });
     // Otro mes desde la barra.

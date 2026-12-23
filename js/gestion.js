@@ -1830,7 +1830,28 @@
         { nombre: 'Incidencias', filas: f2, anchos: [28, 18, 13, 20, 14] },
         { nombre: 'Horas por comunidad', filas: f3, anchos: [28, 9, 12, 17, 16] }] };
   }
+  // El día siguiente al final del mes (la noche del último día pasa a él): si es festivo, cuenta. Sus festivos no
+  // vienen con el mes, así que se leen aparte (de los datos ya cargados o pidiendo solo ese día).
+  var festSigCache = {};
+  function festivosDiaSiguiente(m) {
+    var sig = CU.sumar(finMes(m), 1);
+    if (datos && datos.desde <= sig && sig <= datos.hasta) return Promise.resolve((datos.festivos || []).filter(function (f) { return f.fecha === sig; }));
+    if (festSigCache[sig]) return Promise.resolve(festSigCache[sig]);
+    return B.llamar('datos_turnos', { p_desde: sig, p_hasta: sig }).then(function (x) {
+      return (festSigCache[sig] = (x.festivos || []).filter(function (f) { return f.fecha === sig; }));
+    }, function () { return []; });
+  }
   function pintarGestoria(zona, d, m, r, coms) {
+    zona.innerHTML = ''; zona.appendChild(h('p', { clase: 'nota', texto: 'Cargando…' }));
+    var yoPinto = infPinta;
+    festivosDiaSiguiente(m).then(function (extra) {
+      if (pestana !== 'horas' || yoPinto !== infPinta) return;
+      zona.innerHTML = '';
+      var dd = extra.length ? Object.assign({}, d, { festivos: (d.festivos || []).concat(extra) }) : d;
+      pintarGestoria2(zona, dd, m, r, coms);
+    });
+  }
+  function pintarGestoria2(zona, d, m, r, coms) {
     var lb = libroGestoria(d, m, r, coms), g = lb.g, t = { min: 0, no: 0, fe: 0 };
     lb.pers.forEach(function (x) { var q = g.per[x.id]; t.min += q.min; t.no += q.noche; t.fe += q.fest; });
     var estado = h('p', { clase: 'nota', id: 'ges-estado', hidden: true });
