@@ -1510,3 +1510,7 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .inf-zona .inf-kpi-corto .inf-sin { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #EDEEF0; font-size: 17px; font-weight: 600; }
 .inf-zona .inf-kpi-corto .inf-sin.mal { color: #C62828; }
 .inf-zona .inf-kpi-corto .inf-sin.bien { color: #1E7B4F; }
+
+/* v0.38 · cuatro pestañas en Informes (Servicio · Horas · Sustituciones · Gestoría) */
+.inf-pest.cuatro { gap: 2px; }
+.inf-pest.cuatro button { flex: 1 1 auto; font-size: 14px; padding: 0 7px; }
