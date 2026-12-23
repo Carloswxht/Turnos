@@ -1505,3 +1505,8 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
   font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--marca-o, var(--marca)); }
 .inf-com-fila .filtro-com.filtro-hoja .filtro-ch svg { width: 16px; height: 16px; }
 .inf-com-fila .filtro-com.filtro-hoja.fijo { border-color: transparent; background: none; padding-left: 4px; color: #7A808A; font-weight: 500; }
+
+/* v0.37 · Servicio de todas las comunidades: el % y una sola línea de sin cubrir */
+.inf-zona .inf-kpi-corto .inf-sin { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #EDEEF0; font-size: 17px; font-weight: 600; }
+.inf-zona .inf-kpi-corto .inf-sin.mal { color: #C62828; }
+.inf-zona .inf-kpi-corto .inf-sin.bien { color: #1E7B4F; }
