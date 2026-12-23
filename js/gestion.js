@@ -131,7 +131,7 @@
       // v0.32: en «Informes del mes», «Informes · Mes · Comunidad» (la comunidad, apagada en los informes de toda la empresa).
       if (informesBarra()) SECCIONES.horas = [['inf-tipo', 'Informes', 'inf', elegirInforme], ['inf-mes', 'Mes', 'cal', elegirMesInforme],
         ['inf-com', 'Comunidad', 'edif', elegirComInforme, !INF_TIPOS[infTipo][3]]];
-      if (filtrosArriba()) { if (pestana !== 'menu' && seccion) t = t.concat(NAV); }
+      if (filtrosArriba()) { if (barraUnica() || (pestana !== 'menu' && seccion)) t = t.concat(NAV); }
       else if (BARRA_SECCION && TRES_PESTANAS && pestana !== 'menu' && SECCIONES[seccion] && (seccion === 'turnos' || BARRA_TODAS))
         t = t.concat(SECCIONES[seccion]);
       t = t.filter(Boolean);
@@ -149,6 +149,8 @@
   }
 
   function tabOn(id) {
+    // v0.39: con la barra igual en todas, «Inicio» se resalta en Inicio y en lo que se abre desde él (Pendiente, Comunidades…).
+    if (id === 'menu' && barraUnica()) return !['cuadrante', 'novedades', 'personas', 'horas'].some(tabOn);
     return id === pestana || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
       || (id === 'elegir-mes' && (pestana === 'cuadrante' || pestana === 'horario')) || (id === 'inf-tipo' && pestana === 'horas');
   }
@@ -157,6 +159,11 @@
   // como antes. La barra de abajo solo lleva adónde ir: Inicio · Turnos · Novedades · Personas · Informes (el dueño).
   // En Informes, igual: comunidad, mes y tipo de informe arriba. En false, «Mes · Comunidad» en la barra (v0.32).
   var FILTROS_ARRIBA = true;
+  // v0.39 (Carlos, 23 dic: «la casita en unos lados es más grande, en otros más pequeña… ¿no es mejor unificarlo?»; «Sí, hazlo»):
+  // la misma barra de abajo en todas las pantallas, también en Inicio (antes, solo la casita); la elegida, oscura con su rayita.
+  // En false, en Inicio solo la casita, como desde la v0.15.
+  var BARRA_UNICA = true;
+  function barraUnica() { return BARRA_UNICA && filtrosArriba(); }
   function filtrosArriba() { return FILTROS_ARRIBA && !window.TURNOS_FILTROS_ABAJO && MES_ELEGIR_ABAJO && BARRA_SECCION && TRES_PESTANAS && INICIO_ABAJO && !PESTANAS_ABAJO; }
   function filtroBoton(id, texto, etiqueta, alTocar, clase, apagado) {
     if (apagado) return h('span', { id: id, clase: 'filtro ' + (clase || '') + ' fijo', texto: texto });
