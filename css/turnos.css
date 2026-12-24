@@ -1514,3 +1514,34 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 /* v0.38 · cuatro pestañas en Informes (Servicio · Horas · Sustituciones · Gestoría) */
 .inf-pest.cuatro { gap: 2px; }
 .inf-pest.cuatro button { flex: 1 1 auto; font-size: 14px; padding: 0 7px; }
+
+/* v0.41 · página de cada comunidad: datos arriba y turnos de siempre debajo */
+.vista > .tit.fc-tit { position: relative; }
+.fc-tit .fc-editar { position: absolute; right: 16px; top: 16px; min-height: 40px; padding: 0 16px; border-radius: 999px; font: inherit; font-size: 15px; font-weight: 600;
+  color: var(--marca-o, var(--azul)); background: #fff; border: 1px solid var(--borde-p, #D9DDE2); }
+.premium .fc-tit .fc-editar { color: #fff; background: transparent; border-color: rgba(255, 255, 255, .38); top: 18px; }
+.fc-tit h1 { padding-right: 0; }
+.ficha-com .fc-datos .f { display: flex; align-items: center; gap: 12px; }
+.ficha-com .fc-datos .t small { display: block; font-size: 13px; color: var(--gris-p, #6B7280); margin-bottom: 2px; }
+.ficha-com .fc-datos .t b { font-size: 17px; font-weight: 500; }
+.ficha-com .fc-datos .t b.gris { color: #9AA0A8; font-weight: 400; }
+.ficha-com .fc-datos .mapa { display: flex; flex-direction: column; align-items: center; color: var(--azul); text-decoration: none; font-size: 12px; gap: 2px; flex: none; }
+.ficha-com .fc-sec { display: flex; justify-content: space-between; align-items: baseline; margin-top: 22px; }
+.ficha-com .fc-sec .fc-n { font-size: 14px; color: var(--gris-p, #6B7280); }
+.ficha-com .fc-turno { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+.ficha-com .fc-turno .t { flex: 1; min-width: 0; }
+.ficha-com .fc-turno .t b { display: block; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ficha-com .fc-turno .t > span { display: block; font-size: 16px; color: #4A4F57; }
+.ficha-com .fc-turno .t > span.mal { color: #C62828; }
+.fc-dias { display: flex !important; gap: 4px; margin: 7px 0 6px; }
+.fc-dias i { font-style: normal; font-size: 12px; font-weight: 600; width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: #EEF1F5; color: #A0A5AD; }
+.fc-dias i.si { background: var(--azul); color: #fff; }
+.premium .fc-dias i.si { background: var(--oscuro); }
+.ficha-com .fc-add { display: flex; align-items: center; gap: 10px; width: 100%; font: inherit; font-size: 17px; font-weight: 600; color: var(--azul); text-align: left; }
+.premium .ficha-com .fc-add { color: var(--oscuro); }
+.ficha-com .fc-mas { width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; flex: none; }
+.ficha-com .fc-vacio span { color: var(--gris-p, #6B7280); font-size: 15.5px; line-height: 1.4; }
+.ficha-com .fc-nota { margin: 10px 6px 0; }
+.ficha-com .fc-archivar { display: block; width: 100%; margin: 26px 0 8px; min-height: 48px; background: none; border: 0; font: inherit; font-size: 15.5px; color: #C62828; }
+.ficha-com .fc-archivar.rec { color: var(--azul); }
+.ficha-com form > .btn[type=submit] { margin-top: 20px; }
