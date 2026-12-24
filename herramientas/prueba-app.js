@@ -26,7 +26,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_app && createdb turnos_app');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_app' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -359,6 +359,46 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.screenshot({ path: CAP + '/e4-ver-como-conserje.png', fullPage: true });
   await d.click('#vercomo-volver'); await d.waitForTimeout(900);
   res.vueltaDueno = { banda: await d.locator('#vercomo').isVisible(), pestanas: await d.$$eval('#tabs button', (bs) => bs.map((x) => x.innerText.trim())) };
+
+  // 5c) v0.43 · tareas que el dueño apunta a su equipo: el encargado las ve arriba de sus turnos, Administración en su
+  // Inicio y Contabilidad (rol nuevo, solo «tareas») en su pantalla; cada uno la marca hecha y el dueño lo ve.
+  await d.evaluate(async () => {
+    const eq = await window.TurnosBase.llamar('equipo_turnos');
+    const conta = eq.roles.find((r) => r.nombre === 'Contabilidad');
+    await window.TurnosBase.llamar('dar_acceso_turnos', { p: { email: 'conta@prueba.es', rol_id: conta.id, trabajador_id: null, nombre: 'Mari Conta' } });
+    const eq2 = await window.TurnosBase.llamar('equipo_turnos'), id = (n) => eq2.miembros.find((m) => m.nombre === n).id;
+    const hoy = window.TurnosUI.hoy();
+    await window.TurnosBase.llamar('guardar_tarea_turnos', { p: { miembro_id: id('Paco Encargado'), texto: 'Revisar las llaves del portal 2' } });
+    await window.TurnosBase.llamar('guardar_tarea_turnos', { p: { miembro_id: id('Pilar Gómez'), texto: 'Llamar a la comunidad por el turno de noche', para: hoy } });
+    await window.TurnosBase.llamar('guardar_tarea_turnos', { p: { miembro_id: id('Mari Conta'), texto: 'Subir los datos de noviembre a la gestoría', para: hoy } });
+  });
+  await clave('conta@prueba.es', 'clave-conta-1');
+  await a.reload(); await a.waitForSelector('#enc-tareas'); await a.waitForTimeout(400);
+  res.tareaEncargado = { aviso: (await a.locator('#enc-tareas').innerText()).replace(/\n+/g, ' | ') };
+  await a.screenshot({ path: CAP + '/t1-encargado-tarea.png' });
+  await a.click('#enc-tareas'); await a.waitForSelector('#tr-enc .tr-fila'); await a.waitForTimeout(300);
+  await a.screenshot({ path: CAP + '/t2-encargado-lista.png' });
+  await a.click('#tr-enc .tr-btn'); await a.waitForTimeout(1500);
+  res.tareaEncargado.hecha = (await a.locator('#tr-enc').innerText()).replace(/\n+/g, ' | ');
+  await a.click('.velo', { position: { x: 10, y: 10 } }); await a.waitForTimeout(400);
+  res.tareaEncargado.sinAviso = !(await a.locator('#enc-tareas').count());
+  if (!/Tiene 1 tarea del dueño/.test(res.tareaEncargado.aviso) || !/Hecha/.test(res.tareaEncargado.hecha) || !/Deshacer/.test(res.tareaEncargado.hecha) || !res.tareaEncargado.sinAviso) errores.push('tareaEncargado: ' + JSON.stringify(res.tareaEncargado));
+  await a.click('#hablar'); await a.waitForTimeout(400);
+  await ad.reload(); await ad.waitForTimeout(1200); await ad.click('#tabs [data-p="menu"]'); await ad.waitForSelector('#tr-adm:not([hidden])'); await ad.waitForTimeout(300);
+  res.tareaAdministracion = (await ad.locator('#tr-adm').innerText()).replace(/\n+/g, ' | ');
+  await ad.evaluate(() => window.scrollTo(0, 0)); await ad.screenshot({ path: CAP + '/t3-administracion-tarea.png' });
+  if (!/Tareas del dueño/i.test(res.tareaAdministracion) || !/Llamar a la comunidad/.test(res.tareaAdministracion) || !/Para hoy/.test(res.tareaAdministracion) || /Revisar las llaves/.test(res.tareaAdministracion)) errores.push('tareaAdministracion: ' + res.tareaAdministracion);
+  const ct = await pagina('/', true);
+  await entrar(ct, 'conta@prueba.es', 'clave-conta-1'); await ct.waitForSelector('#tr-mias .tr-fila'); await ct.waitForTimeout(300);
+  res.tareaContabilidad = { pantalla: (await ct.locator('#vista').innerText()).replace(/\n+/g, ' | '), salir: await ct.locator('#yo').isVisible(), pestanas: await ct.locator('#tabs').isVisible() };
+  await ct.screenshot({ path: CAP + '/t4-contabilidad.png' });
+  await ct.click('#tr-mias .tr-btn'); await ct.waitForTimeout(1200);
+  res.tareaContabilidad.hecha = (await ct.locator('#tr-mias').innerText()).replace(/\n+/g, ' | ');
+  await ct.screenshot({ path: CAP + '/t5-contabilidad-hecha.png' });
+  if (!/Sus tareas/.test(res.tareaContabilidad.pantalla) || !/Subir los datos de noviembre/.test(res.tareaContabilidad.pantalla) || !res.tareaContabilidad.salir || res.tareaContabilidad.pestanas || !/Al día/.test(res.tareaContabilidad.hecha)) errores.push('tareaContabilidad: ' + JSON.stringify(res.tareaContabilidad));
+  res.seCortaContabilidad = await corta(ct);
+  res.tareasDueno = await d.evaluate(async () => (await window.TurnosBase.llamar('tareas_turnos')).map((t) => t.nombre + ':' + t.estado).sort().join(', '));
+  if (res.tareasDueno !== 'Mari Conta:hecha, Paco Encargado:hecha, Pilar Gómez:abierta') errores.push('tareasDueno: ' + res.tareasDueno);
 
   // 6) El dueño le quita el acceso al encargado: a la siguiente pregunta, la app le pide entrar.
   await menu(d, 'equipo');

@@ -27,7 +27,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_cmes && createdb turnos_cmes');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -472,6 +472,37 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (!/María Prueba/.test(res.equipo.tarjetas[0] || '') || !/pendiente/.test(res.equipo.tarjetas[0] || '') || !res.equipo.tarjetas.some((t) => /Juan Prueba.*Al día/.test(t)) || !primeraTarea) errores.push('equipo: ' + JSON.stringify(res.equipo));
   await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m89-su-equipo.png' });
   if (primeraTarea) { await d.click('#' + primeraTarea); await d.waitForTimeout(600); res.equipoAbre = await d.evaluate(() => ({ hoja: !document.getElementById('velo').hidden, titulo: document.querySelector('#vista .tit').innerText.replace(/\n+/g, ' | ') })); if (!res.equipoAbre.hoja && !/Turnos|Diciembre|Enero/.test(res.equipoAbre.titulo)) errores.push('equipoAbre: ' + JSON.stringify(res.equipoAbre)); }
+  // v0.43 · «Apuntar una tarea»: el dueño se la apunta a Juan (con fecha de ayer: vencida, en rojo) y otra a María;
+  // salen en sus tarjetas; al abrirla se marca hecha (queda en gris) o se anula.
+  await d.evaluate(() => window.TurnosUI.cerrarHoja()); await d.waitForTimeout(300);
+  await pestana(d, 'cuadrante'); await d.click('#tabs [data-p="menu"]'); await d.waitForSelector('#eq-apuntar'); await d.waitForTimeout(900);
+  await d.click('#eq-apuntar'); await d.waitForSelector('#hoja select[name=miembro]');
+  res.tareaForm = await d.$$eval('#hoja select[name=miembro] option', (os) => os.map((o) => o.textContent));
+  await d.click('#hoja button[type=submit]'); await d.waitForTimeout(300);
+  res.tareaFalta = await d.locator('#hoja .error').innerText();
+  await d.selectOption('#hoja select[name=miembro]', { label: 'Juan Prueba · Encargado' });
+  await d.fill('#hoja textarea[name=texto]', 'Revisar las llaves del portal 2');
+  await d.screenshot({ path: CAP + '/m90-apuntar-tarea.png' });
+  await d.click('#hoja button[type=submit]'); await d.waitForTimeout(1200);
+  await d.click('#eq-apuntar'); await d.waitForSelector('#hoja select[name=miembro]');
+  await d.selectOption('#hoja select[name=miembro]', { label: 'María Prueba · Administración' });
+  await d.fill('#hoja textarea[name=texto]', 'Llamar a la comunidad por el turno de noche');
+  await d.evaluate(() => { const i = document.querySelector('#hoja input[name=para]'); i.min = ''; const x = new Date(); x.setDate(x.getDate() + 2); i.value = x.toISOString().slice(0, 10); });
+  await d.click('#hoja button[type=submit]'); await d.waitForTimeout(1200);
+  res.tareaEquipo = await leerEq();
+  res.tareaEquipo.juan = (await d.locator('.eq-per:has-text("Juan Prueba")').innerText()).replace(/\n+/g, ' | ');
+  res.tareaEquipo.maria = (await d.locator('#eq-adm').innerText()).replace(/\n+/g, ' | ');
+  if (res.tareaForm.length !== 3 || !/Elija para quién/.test(res.tareaFalta) || !/1 pendiente/.test(res.tareaEquipo.juan) || !/Revisar las llaves.*Sin fecha · la apuntó usted/.test(res.tareaEquipo.juan)
+    || !/Llamar a la comunidad.*Para el /.test(res.tareaEquipo.maria) || !/4 pendientes/.test(res.tareaEquipo.maria)) errores.push('tareaEquipo: ' + JSON.stringify({ f: res.tareaForm, e: res.tareaFalta, t: res.tareaEquipo }));
+  await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m91-tareas-equipo.png' });
+  await d.click('.eq-per:has-text("Juan Prueba") .eq-tarea'); await d.waitForSelector('#tr-hecha');
+  await d.screenshot({ path: CAP + '/m92-tarea-hoja.png' });
+  await d.click('#tr-hecha'); await d.waitForTimeout(1200);
+  res.tareaHecha = (await d.locator('.eq-per:has-text("Juan Prueba")').innerText()).replace(/\n+/g, ' | ');
+  res.tareaHechaGris = await d.locator('.eq-per:has-text("Juan Prueba") .eq-tarea.hecha').count();
+  await d.click('#eq-adm .eq-tarea >> nth=0'); await d.waitForSelector('#tr-anular'); await d.click('#tr-anular'); await d.waitForTimeout(1500);
+  res.tareaAnulada = (await d.locator('#eq-adm').innerText()).replace(/\n+/g, ' | ');
+  if (!/Al día/.test(res.tareaHecha) || res.tareaHechaGris !== 1 || /Llamar a la comunidad/.test(res.tareaAnulada) || !/3 pendientes/.test(res.tareaAnulada)) errores.push('tareaCerrar: ' + JSON.stringify({ h: res.tareaHecha, g: res.tareaHechaGris, a: res.tareaAnulada }));
   await d.evaluate(() => { window.TURNOS_INICIO_VIEJO = true; window.TurnosUI.cerrarHoja(); });
   await d.waitForTimeout(300);
   await pestana(d, 'cuadrante'); await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m29-inicio.png' });
