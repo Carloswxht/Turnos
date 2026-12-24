@@ -3,7 +3,7 @@
 
 Las bases comunes están en `PLATAFORMA.md` (copia tal cual de la maestra de `Carloswxht/AutonomIA-Lab`; no se cambia aquí). Si este archivo contradice a `PLATAFORMA.md`, gana `PLATAFORMA.md`.
 
-- **Al empezar cada sesión:** comparar la versión de `PLATAFORMA.md` (hoy: **25, 19 dic 2026**; copiada de la maestra el 20 dic, PR #79; desde la v19 la copia se fusiona sola, sin preguntar) con la maestra. Si la de aquí es más vieja, avisar a Carlos y copiar la maestra tal cual antes de trabajar.
+- **Al empezar cada sesión:** comparar la versión de `PLATAFORMA.md` (hoy: **26, 19 dic 2026**; copiada de la maestra en el PR #115, md5 igual a la maestra comprobado el 24 dic; desde la v19 la copia se fusiona sola, sin preguntar) con la maestra. Si la de aquí es más vieja, avisar a Carlos y copiar la maestra tal cual antes de trabajar.
 - **Nunca editar `PLATAFORMA.md` aquí.** Lo que afecte a todos los productos se apunta en «Para llevar a las bases».
 - **Al terminar cada bloque de trabajo:** actualizar este archivo («Hecho», «Pendiente» y «Dónde lo dejamos»).
 
@@ -316,7 +316,7 @@ Regla: cada cosa es una **opción de cada empresa, apagada por defecto**, que se
 - **App abierta con código viejo (Turnos, 19 dic):** una web de páginas fijas abierta en una pestaña o instalada no se recarga sola; si el móvil la mantiene en memoria horas o días, sigue con la versión vieja aunque se hayan publicado otras (Carlos veía pantallas de hace varias versiones). Regla: cada app mira la versión publicada al volver a primer plano y cada pocos minutos (petición sin copia, `cache: 'no-store'`) y se recarga sola una vez por versión, nunca con un formulario abierto. Prueba: `herramientas/prueba-actualizar.js` de Turnos. Ojo: la primera vez, la app vieja que ya está abierta no sabe actualizarse; hay que avisar al usuario de que la cierre y la abra una vez (o esperar a que el móvil la cierre solo). Conviene ponerlo en cada app cuanto antes, para que no vuelva a hacer falta.
 
 ## Dónde lo dejamos (24 dic 2026)
-- **v0.44 (hoja «¿Quién hace este turno?» con el turno arriba en oscuro):** PR abierto, esperando su «fusiona». Sin cambios en la base.
+- **Publicada y comprobada en la web: v0.44 (hoja «¿Quién hace este turno?» con el turno arriba en oscuro)** (PR #117, fusionado con el «Fusiona» de Carlos; `index.html` con v=0.44, `js/gestion.js` con `TURNO_OSCURO = true` y `css/turnos.css` con `.to-osc`, status 200). Sin cambios en la base. Falta que Carlos lo mire en su móvil.
 - **Rol «Limpiadora»:** creado en Supabase (empresas 24 y 25) y PR #116 fusionado con el «fusiona» de Carlos.
 - **Publicada y comprobada en la web: v0.43 (tareas del dueño a su equipo; rol Contabilidad)** (con el «Si hazlo y fusiona» de Carlos: `2026-12-24-turnos-tareas.sql` aplicado en Supabase —5 funciones con md5 igual a la copia probada, tabla `tareas_turnos` con RLS y sin acceso para la web, `anon` sigue con dos funciones, rol «Contabilidad» en las empresas 24 y 25—; PR #114 fusionado; `index.html` con v=0.43, `js/tareas.js` y `js/gestion.js` con `TAREAS_EQUIPO = true`, status 200). Falta que Carlos lo pruebe en su móvil (apuntar una tarea a alguien de su equipo).
 - **Publicada y comprobada en la web: v0.42 («Su equipo» en el Inicio del dueño, paso 1)** (PR #113, fusionado con el «Fusiona» de Carlos; `index.html` con v=0.42 y `js/gestion.js` con `INICIO_EQUIPO = true`, status 200).
