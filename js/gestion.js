@@ -151,7 +151,7 @@
   function tabOn(id) {
     // v0.39: con la barra igual en todas, «Inicio» se resalta en Inicio y en lo que se abre desde él (Pendiente, Comunidades…).
     if (id === 'menu' && barraUnica()) return !['cuadrante', 'novedades', 'personas', 'horas'].some(tabOn);
-    return id === pestana || (id === 'personas' && pestana === 'clientes' && datosUno()) || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
+    return id === pestana || (id === 'personas' && (pestana === 'clientes' || (pestana === 'comunidad' && !fichaDesdeTurnos())) && datosUno()) || (id === 'cuadrante' && fichaDesdeTurnos()) || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
       || (id === 'elegir-mes' && (pestana === 'cuadrante' || pestana === 'horario')) || (id === 'inf-tipo' && pestana === 'horas');
   }
   // v0.33 (Carlos, 21 dic: «que se toque esa franja y pueda cambiar la comunidad… el mes»; «Hazlo así»): la comunidad
@@ -343,7 +343,7 @@
     if (!datos) return;
     vista.innerHTML = ''; vista.className = 'vista'; $('fab').hidden = true;
     ({ semana: pintarSemana, cuadrante: pintarCuadrante, horario: pintarHorario, cambios: pintarCambios, novedades: pintarNovedades, 'nueva-novedad': pintarNovedadNueva, clientes: pintarClientes,
-      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente, horas: pintarHoras })[pestana]();
+      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente, horas: pintarHoras, comunidad: pintarFichaCom })[pestana]();
   }
 
   function cuerpo() { var c = h('div', { clase: 'cuerpo' }); vista.appendChild(c); return c; }
@@ -2554,6 +2554,9 @@
 
   // Los turnos de una comunidad (una vez): horas, días y quién los hace normalmente.
   function hojaPuestos(com) {
+    // v0.41.1 (Carlos, 24 dic: «Sí, hazlo así»): «Turnos de siempre» del mes también lleva a la página de la comunidad;
+    // «‹ Turnos» vuelve al mes en el que estaba.
+    if (fichaOn() && !window.TURNOS_PUESTOS_HOJA) { var vuelve = pestana === 'comunidad' ? fichaVuelve : pestana; fichaVuelve = vuelve; fichaCom = com.id; ir('comunidad'); return; }
     var editar = puede('editar_cuadrante'), ps = puestosDe(com.id);
     var caja = h('div', { clase: 'card lst', style: 'box-shadow:0 0 0 1px var(--linea)' });
     ps.forEach(function (p) {
@@ -3052,12 +3055,12 @@
     vista.appendChild(pestanaSec(TRES_PESTANAS ? 'Comunidades' : 'Clientes', datosUno() ? 'Datos' : 'Donde trabaja su gente'));
     var c = cuerpo(), editar = puede('editar_cuadrante');
     pestanasDatos(c, 'clientes');
-    if (editar) c.appendChild(h('button', { type: 'button', clase: 'btn', onclick: function () { formCliente(null); } }, ic('mas', 20), TRES_PESTANAS ? 'Añadir una comunidad' : 'Añadir un cliente'));
+    if (editar) c.appendChild(h('button', { type: 'button', clase: 'btn', id: 'anadir-comunidad', onclick: function () { if (fichaOn()) abrirFicha(null); else formCliente(null); } }, ic('mas', 20), TRES_PESTANAS ? 'Añadir una comunidad' : 'Añadir un cliente'));
     var act = datos.comunidades.filter(function (x) { return x.activo; }), arch = datos.comunidades.filter(function (x) { return !x.activo; });
     function fila(com) {
       var url = U.mapa(com);
       return h('div', { clase: 'f cl' + (com.activo ? '' : ' apagada') },
-        h('button', { type: 'button', clase: 't', style: 'text-align:left', onclick: function () { if (editar) formCliente(com); else if (url) window.open(url, '_blank', 'noopener'); } },
+        h('button', { type: 'button', clase: 't', style: 'text-align:left', onclick: function () { if (fichaOn()) abrirFicha(com); else if (editar) formCliente(com); else if (url) window.open(url, '_blank', 'noopener'); } },
           h('b', { texto: com.nombre }),
           CLIENTES_SIN_DIRECCION ? null : h('span', {}, ic('pin', 15), com.direccion || 'Sin dirección'),
           com.activo ? h('i', { texto: resumenCliente(com) }) : h('i', { texto: 'Archivado' })),
@@ -3068,7 +3071,8 @@
     if (!datos.comunidades.length) sinDatos(c);
   }
 
-  function formCliente(x) {
+  // Campos de la ficha de una comunidad (nombre, dirección con su ubicación y otros nombres), para la hoja y la página.
+  function camposCliente(x) {
     var lat = x ? x.lat : null, lng = x ? x.lng : null;
     var dir = entrada('direccion', x ? x.direccion : '', 'text', { maxlength: 160, placeholder: 'Calle, número, código postal y ciudad' });
     var estadoUb = h('div');
@@ -3091,27 +3095,35 @@
           pintarUb(); U.avisar('Ubicación tomada. Pulse «Guardar».');
         }, function () { U.avisar('No he podido saber su ubicación. Dé permiso de ubicación al navegador.'); }, { enableHighAccuracy: true, timeout: 15000 });
       } }, ic('pin', 18), 'Usar mi ubicación'));
-    var archivar = x ? h('button', { type: 'button', clase: 'btn ' + (x.activo ? 'peligro' : 'sec'), texto: x.activo ? 'Archivar' : 'Recuperar', onclick: async function () {
-      if (x.activo && !(await preguntar({ titulo: '¿Archivar ' + x.nombre + '?', texto: 'Deja de salir en el cuadrante. No se borra nada.', si: 'Archivar', peligro: true }, 'Al archivarlo deja de salir en el cuadrante y en las respuestas. No se borra nada. ¿Archivar?'))) return;
-      try { await B.llamar('guardar_comunidad_turnos', { p: { id: x.id, nombre: x.nombre, direccion: x.direccion, alias: x.alias, activo: !x.activo } }); await hecho(x.activo ? 'Archivado.' : 'Recuperado.'); }
-      catch (e) { alert(B.mensaje(e)); }
-    } }) : null;
+    return {
+      nodos: [
+        campo('Nombre', entrada('nombre', x ? x.nombre : '', 'text', { maxlength: 80, placeholder: 'Comunidad Los Remedios' })),
+        campo(x || !fichaOn() ? 'Dirección' : 'Dirección (opcional)', dir), ub, estadoUb,
+        fichaOn() && !x ? null : h('p', { clase: 'nota', style: 'padding:8px 0 0', texto: 'Los conserjes verán esta dirección en su turno, con el botón «Cómo llegar». Si está en el sitio, «Usar mi ubicación» guarda el punto exacto.' }),
+        campo('Otros nombres (opcional)', entrada('alias', x ? (x.alias || []).join(', ') : '', 'text', { maxlength: 300 }), 'Cómo lo llaman, separado por comas. Ej.: Asunción 40, la torre.')
+      ],
+      datos: function (fm) { return { id: x ? x.id : null, nombre: valor(fm, 'nombre'), direccion: valor(fm, 'direccion') || null, alias: valor(fm, 'alias'), lat: lat, lng: lng }; }
+    };
+  }
+  async function archivarComunidad(x) {
+    if (x.activo && !(await preguntar({ titulo: '¿Archivar ' + x.nombre + '?', texto: 'Deja de salir en el cuadrante. No se borra nada.', si: 'Archivar', peligro: true }, 'Al archivarlo deja de salir en el cuadrante y en las respuestas. No se borra nada. ¿Archivar?'))) return;
+    try { await B.llamar('guardar_comunidad_turnos', { p: { id: x.id, nombre: x.nombre, direccion: x.direccion, alias: x.alias, activo: !x.activo } }); await hecho(x.activo ? 'Archivado.' : 'Recuperado.'); }
+    catch (e) { alert(B.mensaje(e)); }
+  }
+
+  function formCliente(x) {
+    var cc = camposCliente(x);
+    // v0.41: con la página de cada comunidad, archivar y los turnos de siempre están en la página, no en la hoja.
+    var archivar = x && !fichaOn() ? h('button', { type: 'button', clase: 'btn ' + (x.activo ? 'peligro' : 'sec'), texto: x.activo ? 'Archivar' : 'Recuperar', onclick: function () { archivarComunidad(x); } }) : null;
     // v0.40.2 (Carlos, 23 dic: «coloca en comunidad horarios de siempre… le dé clic… y vaya a llenar los horarios de siempre»):
     // en la ficha de cada comunidad, el botón «Turnos de siempre»: guarda lo escrito y abre sus turnos de siempre.
     var irSiempre = false;
-    var botonSiempre = FICHA_SIEMPRE && puede('editar_cuadrante') ? h('button', { type: 'button', clase: 'btn sec', id: 'ficha-siempre', style: 'margin-top:14px', onclick: function (ev) {
+    var botonSiempre = FICHA_SIEMPRE && !fichaOn() && puede('editar_cuadrante') ? h('button', { type: 'button', clase: 'btn sec', id: 'ficha-siempre', style: 'margin-top:14px', onclick: function (ev) {
       irSiempre = true; var f = ev.currentTarget.form; if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true }));
     } }, ic('grid', 19), 'Turnos de siempre') : null;
-    U.abrirHoja(x ? x.nombre : (TRES_PESTANAS ? 'Añadir una comunidad' : 'Añadir un cliente'), formulario([
-      campo('Nombre', entrada('nombre', x ? x.nombre : '', 'text', { maxlength: 80, placeholder: 'Comunidad Los Remedios' })),
-      campo('Dirección', dir), ub, estadoUb,
-      h('p', { clase: 'nota', style: 'padding:8px 0 0', texto: 'Los conserjes verán esta dirección en su turno, con el botón «Cómo llegar». Si está en el sitio, «Usar mi ubicación» guarda el punto exacto.' }),
-      campo('Otros nombres (opcional)', entrada('alias', x ? (x.alias || []).join(', ') : '', 'text', { maxlength: 300 }), 'Cómo lo llaman, separado por comas. Ej.: Asunción 40, la torre.'),
-      botonSiempre
-    ], x ? 'Guardar' : 'Añadir', async function (fm) {
+    U.abrirHoja(x ? (fichaOn() ? 'Datos de ' + x.nombre : x.nombre) : (TRES_PESTANAS ? 'Añadir una comunidad' : 'Añadir un cliente'), formulario(cc.nodos.concat([botonSiempre]), x ? 'Guardar' : 'Añadir', async function (fm) {
       var ir = irSiempre; irSiempre = false;
-      var r = await B.llamar('guardar_comunidad_turnos', { p: { id: x ? x.id : null, nombre: valor(fm, 'nombre'), direccion: valor(fm, 'direccion') || null,
-        alias: valor(fm, 'alias'), lat: lat, lng: lng } });
+      var r = await B.llamar('guardar_comunidad_turnos', { p: cc.datos(fm) });
       if (ir) {
         // v0.40.2: guarda la comunidad y abre sus turnos de siempre.
         var id = (r && r.id) || (x && x.id);
@@ -3122,6 +3134,76 @@
       }
       await hecho('Guardado.');
     }, archivar));
+  }
+
+  // v0.41 (Carlos, 24 dic: «los turnos de siempre y los datos de la comunidad en la misma página… lo más intuitivo»; «Hazlo así»):
+  // cada comunidad tiene su página: arriba el nombre grande con «Editar» (nombre, dirección y otros nombres, en una hoja),
+  // una tarjeta pequeña con la dirección y su «Mapa», y debajo, con más sitio, los turnos de siempre (hora, días en cuadritos y
+  // quién lo hace; «Sin persona habitual» en rojo) con «Añadir un turno»; al final, «Archivar esta comunidad» en rojo.
+  // Una comunidad nueva se rellena en la misma página: nombre, dirección, «Añadir un turno» (guarda antes la comunidad) y
+  // «Guardar la comunidad». En false, la hoja de antes (v0.40.2).
+  var FICHA_COMUNIDAD = true, fichaCom = null, fichaVuelve = 'clientes';
+  function fichaOn() { return FICHA_COMUNIDAD && TRES_PESTANAS; }
+  function abrirFicha(com) { fichaCom = com ? com.id : 'nueva'; fichaVuelve = 'clientes'; ir('comunidad'); }
+  function fichaDesdeTurnos() { return pestana === 'comunidad' && fichaVuelve !== 'clientes'; }
+  function personasPuesto(p) {
+    var quien = {}, orden = [];
+    Object.keys(p.personas || {}).sort().forEach(function (d) { if (!p.personas[d]) return; var n = nombreTra(p.personas[d]); if (!quien[n]) { quien[n] = []; orden.push(n); } quien[n].push(+d); });
+    return orden.map(function (n) { return n + (orden.length > 1 ? ' (' + quien[n].map(function (d) { return DIAS_L[d - 1]; }).join(' ') + ')' : ''); }).join(' · ');
+  }
+  function diasCuadritos(dias) {
+    return h('span', { clase: 'fc-dias', 'aria-label': textoDiasP(dias) }, DIAS_L.map(function (d, i) { return h('i', { clase: dias.indexOf(i + 1) >= 0 ? 'si' : '', texto: d }); }));
+  }
+  function pintarFichaCom() {
+    var editar = puede('editar_cuadrante'), nueva = fichaCom === 'nueva';
+    var com = nueva ? null : datos.comunidades.filter(function (c) { return String(c.id) === String(fichaCom); })[0];
+    if (!nueva && !com) { pestana = 'clientes'; pintar(); return; }
+    if (nueva && !editar) { pestana = 'clientes'; pintar(); return; }
+    vista.appendChild(h('div', { clase: 'tit fc-tit' },
+      h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'ficha-volver', onclick: function () { ir(fichaVuelve || 'clientes'); } }, ic('izq', 15), fichaVuelve && fichaVuelve !== 'clientes' ? (fichaVuelve === 'cuadrante' ? 'Turnos' : 'Volver') : 'Comunidades')),
+      h('h1', { texto: nueva ? 'Añadir una comunidad' : com.nombre }),
+      !nueva && editar ? h('button', { type: 'button', clase: 'fc-editar', id: 'ficha-editar', onclick: function () { formCliente(com); } }, 'Editar') : null));
+    var c = cuerpo(); c.classList.add('ficha-com');
+    function anadirFila(alTocar) {
+      return h('button', { type: 'button', clase: 'f fc-add', id: 'ficha-anadir-turno', onclick: alTocar }, h('span', { clase: 'fc-mas' }, ic('mas', 16)), 'Añadir un turno');
+    }
+    if (nueva) {
+      var cc = camposCliente(null), irTurno = false;
+      var lista = h('div', { clase: 'card lst fc-turnos' },
+        h('div', { clase: 'f fc-vacio' }, h('span', { texto: 'Aún no tiene turnos. Añada los que se hacen cada semana.' })),
+        anadirFila(function (ev) { irTurno = true; var f = ev.currentTarget.form; if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true })); }));
+      c.appendChild(formulario(cc.nodos.concat([h('div', { clase: 'sec fc-sec' }, h('h2', { texto: 'Turnos de siempre' })), lista]), 'Guardar la comunidad', async function (fm) {
+        var turno = irTurno; irTurno = false;
+        var r = await B.llamar('guardar_comunidad_turnos', { p: cc.datos(fm) });
+        if (r && r.id) fichaCom = r.id; else { pestana = 'clientes'; }
+        U.avisar('Comunidad añadida.');
+        await recargar();
+        if (turno && r && r.id) { var nc = datos.comunidades.filter(function (x) { return String(x.id) === String(r.id); })[0]; if (nc) formPuesto(null, nc); }
+      }));
+      return;
+    }
+    var url = U.mapa(com);
+    var datosCaja = h('div', { clase: 'card lst fc-datos' },
+      h('div', { clase: 'f' }, h('div', { clase: 't' }, h('small', { texto: 'Dirección' }), h('b', { clase: com.direccion ? '' : 'gris', texto: com.direccion || 'Sin dirección' })),
+        url && com.direccion ? h('a', { clase: 'mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Ver ' + com.nombre + ' en el mapa' }, ic('nav', 20), h('small', { texto: 'Mapa' })) : null));
+    if ((com.alias || []).length) datosCaja.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('small', { texto: 'Otros nombres' }), h('b', { texto: com.alias.join(', ') }))));
+    if (!com.activo) datosCaja.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('small', { texto: 'Estado' }), h('b', { clase: 'gris', texto: 'Archivada: no sale en el cuadrante' }))));
+    c.appendChild(datosCaja);
+    var ps = puestosDe(com.id).filter(function (p) { return p.activo !== false; });
+    c.appendChild(h('div', { clase: 'sec fc-sec' }, h('h2', { texto: 'Turnos de siempre' }), ps.length ? h('span', { clase: 'fc-n', texto: ps.length + (ps.length === 1 ? ' turno' : ' turnos') }) : null));
+    var lista = h('div', { clase: 'card lst fc-turnos', id: 'ficha-turnos' });
+    ps.forEach(function (p) {
+      var txt = personasPuesto(p);
+      lista.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'f fc-turno', onclick: editar ? function () { formPuesto(p, com); } : null },
+        h('div', { clase: 't' }, h('b', { texto: p.desde + ' – ' + p.hasta + (p.nombre ? ' · ' + p.nombre : '') }), diasCuadritos(p.dias),
+          h('span', { clase: txt ? '' : 'mal', texto: txt || 'Sin persona habitual' })),
+        editar ? ic('der', 18) : null));
+    });
+    if (!ps.length) lista.appendChild(h('div', { clase: 'f fc-vacio' }, h('span', { texto: editar ? 'Aún no tiene turnos. Añada los que se hacen cada semana.' : 'Aún no tiene turnos de siempre.' })));
+    if (editar) lista.appendChild(anadirFila(function () { formPuesto(null, com); }));
+    c.appendChild(lista);
+    c.appendChild(h('p', { clase: 'nota fc-nota', texto: 'Con estos turnos se rellena cada mes. Cambiarlos aquí no toca los meses ya preparados.' }));
+    if (editar) c.appendChild(h('button', { type: 'button', clase: 'fc-archivar' + (com.activo ? '' : ' rec'), id: 'ficha-archivar', texto: com.activo ? 'Archivar esta comunidad' : 'Recuperar esta comunidad', onclick: function () { archivarComunidad(com); } }));
   }
 
   // =====================================================================

@@ -164,11 +164,13 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 
   // Clientes: dirección y ubicación de Los Remedios.
   await pestana(d, 'clientes'); await d.screenshot({ path: CAP + '/g7-clientes.png' });
-  await d.click('#vista .cl:has-text("Los Remedios") button.t'); await d.waitForTimeout(200);
+  await d.click('#vista .cl:has-text("Los Remedios") button.t'); await d.waitForTimeout(300);
+  if (await d.locator('#ficha-editar').count()) { await d.click('#ficha-editar'); await d.waitForTimeout(300); } // v0.41: página de la comunidad
   await d.fill('#hoja input[name=direccion]', 'Calle Asunción 45, 41011 Sevilla');
   await d.click('#hoja button:has-text("Usar mi ubicación")'); await d.waitForTimeout(600);
   await d.screenshot({ path: CAP + '/g8-ficha-cliente.png' });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
+  if (await d.locator('#ficha-volver').count()) { await d.click('#ficha-volver'); await d.waitForTimeout(400); }
   res.cliente = (await db.query(`select direccion, lat::text, lng::text from turnos.comunidades_turnos where nombre = 'Los Remedios'`)).rows[0];
   // v0.10.32: la lista de Clientes ya no lleva dirección ni «Mapa» (la ficha sí guarda la dirección).
   res.clientesSinMapa = (await d.locator('#vista .cl a.mapa').count()) === 0;
