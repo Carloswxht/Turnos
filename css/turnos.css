@@ -1603,3 +1603,60 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .enc .enc-tareas small { display: block; font-size: 16px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .campo textarea { resize: vertical; min-height: 84px; font: inherit; font-size: 17px; line-height: 1.4; }
 .premium .yo.solo-ico > svg { display: block; width: 18px; height: 18px; color: #fff; stroke-width: 1.6; }
+
+/* v0.44 · «¿Quién hace este turno?» con el turno arriba en la zona oscura y la elección abajo en claro
+   (Carlos, 24 dic: «no es claro cuál es el turno a cambiar»). Solo con el diseño premium (TURNO_OSCURO en js/gestion.js). */
+.premium .hoja:has(.to-hoja) { padding-top: 0; }
+.premium .hoja:has(.to-hoja) > .asa { display: none; }
+.premium .to-osc { margin: 0 -20px; padding: 10px 22px 36px; background: var(--oscuro); color: #fff; border-radius: 0; }
+.premium .to-asa { width: 40px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .3); margin: 0 auto 12px; }
+.premium .to-f1 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.premium .to-k { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: 2.4px; text-transform: uppercase; color: rgba(255, 255, 255, .58); }
+.premium .to-x { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .28); background: none; color: rgba(255, 255, 255, .85);
+  display: flex; align-items: center; justify-content: center; padding: 0; }
+.premium .to-x:active { background: rgba(255, 255, 255, .1); }
+.premium .tc-hora.to-dia { display: block; padding: 0; margin: 8px 0 0; font-size: 27px; font-weight: 300; letter-spacing: -.6px; line-height: 1.2; color: #fff; }
+.premium .tc-hora.to-dia b { display: inline; font-size: inherit; font-weight: 300; letter-spacing: inherit; text-transform: none; color: #fff; }
+.premium .tc-hora.to-dia span { display: inline; font-size: inherit; margin: 0; color: rgba(255, 255, 255, .7); font-weight: 300; font-variant-numeric: tabular-nums; }
+.premium .to-lin { height: 1px; background: rgba(255, 255, 255, .14); margin: 14px 0 12px; }
+.premium .tc-quien.to-n { padding: 4px 0 0; justify-content: flex-start; align-items: baseline; gap: 4px 10px; }
+.premium .tc-quien.to-n b { color: #fff; font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
+.premium .tc-quien.to-n.rojo b { color: #FFB4B4; }
+.premium .to-n .tc-estado { color: #FFB4B4; font-size: 14px; font-weight: 500; }
+.premium .to-osc .tc-contacto { padding: 12px 0 0; gap: 8px; justify-content: flex-start; }
+.premium .to-osc .tc-contacto a { flex: none; min-height: 40px; padding: 0 16px; gap: 7px; border-radius: 999px; font-size: 15px; font-weight: 500;
+  background: none; color: #fff; border: 1px solid rgba(255, 255, 255, .34); }
+.premium .to-osc .tc-contacto a svg { stroke-width: 1.7; }
+.premium .to-osc .hi-turno { margin-top: 14px; }
+.premium .to-osc .hi-ult { background: none; border: 1px solid rgba(255, 255, 255, .2); color: rgba(255, 255, 255, .8); }
+.premium .to-osc .hi-ult svg { color: rgba(255, 255, 255, .6); }
+.premium .to-osc .hi-ult small { color: #fff; }
+.premium .to-osc .hi-lista { background: rgba(255, 255, 255, .06); border-color: rgba(255, 255, 255, .2); color: #fff; }
+.premium .to-osc .hi-lista * { color: rgba(255, 255, 255, .85); }
+.premium .to-clara { position: relative; margin: -22px -20px 0; padding: 22px 20px 0; background: var(--hoja); border-radius: 24px 24px 0 0; }
+.premium .to-clara .etq.tc-por { margin-top: 0; font-size: 11px; letter-spacing: 2.4px; color: var(--gris-p); }
+.premium .to-h2 { margin: 2px 0 6px; font-size: 26px; font-weight: 300; letter-spacing: -.6px; color: var(--tinta, #15171A); }
+.premium .to-clara .esp-caja { margin: 0 0 18px; }
+.premium .to-clara .op { padding: 13px 0; gap: 12px; }
+.premium .to-clara .op > span:not(.op-der) { flex: 1; min-width: 0; }
+.premium .to-clara .op i { order: 3; width: 24px; height: 24px; border: 1.5px solid #CDD1D7; }
+.premium .to-clara .op .op-der { order: 2; font-size: 14px; font-weight: 400; color: var(--gris-p); font-variant-numeric: tabular-nums; }
+.premium .to-clara .op small { font-size: 13.5px; font-weight: 400; color: #8A9099; margin-top: 3px; }
+.premium .to-clara .op.on { background: none; border-radius: 0; border-bottom-color: var(--fina); }
+.premium .to-clara .op.on > span:not(.op-der), .premium .to-clara .op.on > span:not(.op-der) b { color: var(--oscuro); font-weight: 600; }
+.premium .to-clara .op.on i { border: 0; background: var(--oscuro) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 13px no-repeat; }
+.premium .to-clara .op i.mas { border-style: dashed; }
+.premium .to-hoja .tc-pie .btn { background: var(--oscuro); border-radius: 14px; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; line-height: 1.2; }
+.premium .to-hoja .tc-pie .btn .tc-b1 { font-size: 17px; font-weight: 600; }
+.premium .to-hoja .tc-pie .btn .tc-b2 { font-size: 13px; font-weight: 400; color: rgba(255, 255, 255, .7); }
+.premium .to-hoja .tc-pie .btn:disabled { background: #E5E7EB; color: #6B7280; }
+.premium .tc-hora.to-dia { font-size: 25px; }
+.premium .tc-hora.to-dia span { white-space: nowrap; }
+/* Debajo de la persona elegida: «Avísele» y Llamar / WhatsApp, finos, sin caja de color. */
+.premium .to-clara .avisar { margin: 0; padding: 0 0 14px; border: 0; border-bottom: 1px solid var(--fina); border-radius: 0; background: none; }
+.premium .to-clara .op.on:has(+ .avisar) { border-bottom-color: transparent; padding-bottom: 6px; }
+.premium .to-clara .avisar .av-t { font-size: 13px; font-weight: 500; color: var(--gris-p); letter-spacing: 0; margin: 0 0 8px; }
+.premium .to-clara .avisar .av-b { gap: 8px; }
+.premium .to-clara .avisar .av-b a, .premium .to-clara .avisar .av-anadir { flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 500;
+  background: none; color: var(--oscuro); border: 1px solid var(--borde-p); width: auto; }
+.premium .to-clara .avisar .av-nuevo input { border-radius: 12px; border: 1px solid var(--borde-p); }

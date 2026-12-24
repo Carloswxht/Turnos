@@ -181,7 +181,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     return { con, sinCubrirConHoras: sin.some(Boolean), primera: primera ? primera.querySelector('span').innerText.split('\n')[0] : '' };
   });
   await d.screenshot({ path: CAP + '/m58-horas-mes.png' });
-  if (!res.horasMes.con.length || !res.horasMes.con.every((x) => /^ \| \d+(,\d)? h$/.test(x)) || !res.horasMes.con.some((x) => !/ 0 h$/.test(x)) || res.horasMes.sinCubrirConHoras)
+  if (!res.horasMes.con.length || !res.horasMes.con.every((x) => /^( \| )?\d+(,\d)? h$/.test(x)) || !res.horasMes.con.some((x) => !/ 0 h$/.test(x)) || res.horasMes.sinCubrirConHoras)
     errores.push('horasMes: ' + JSON.stringify(res.horasMes));
   // v0.21: el botón va fijo abajo, apagado hasta elegir, y dice a quién pone.
   const boton = () => d.evaluate(() => { const b = document.getElementById('guardar-turno'), r = b.getBoundingClientRect(); return { texto: b.innerText.trim(), apagado: b.disabled, visible: r.bottom <= innerHeight + 1 && r.top > innerHeight / 2 }; });
@@ -190,8 +190,26 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.botonFijo.despues = await boton();
   res.botonFijo.quitarAlFinal = await d.evaluate(() => { const q = document.getElementById('quitar-turno'), p = document.getElementById('tc-pie'); return !!(q && p && (p.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING)) && q.classList.contains('tc-quitar'); });
   await d.screenshot({ path: CAP + '/m54-boton-fijo.png' });
+  // v0.44: el turno arriba en la zona oscura (con la X) y la elección abajo en claro; horas a la derecha del nombre.
+  res.turnoOscuro = await d.evaluate(() => {
+    const osc = document.querySelector('#hoja .to-osc'), cla = document.querySelector('#hoja .to-clara');
+    const rgb = (e) => getComputedStyle(e).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
+    const op = [...document.querySelectorAll('#hoja .to-clara .op[data-id]')].find((o) => o.dataset.id !== '' && o.offsetParent);
+    const nom = op && op.querySelector('span'), hr = op && op.querySelector('.op-der'), ci = op && op.querySelector('i');
+    return { hay: !!(osc && cla), oscuro: osc ? rgb(osc).reduce((a, b) => a + b) < 300 : false, claro: cla ? rgb(cla).reduce((a, b) => a + b) > 700 : false,
+      claraDebajo: osc && cla ? cla.getBoundingClientRect().top < osc.getBoundingClientRect().bottom && cla.getBoundingClientRect().top > osc.getBoundingClientRect().top : false,
+      x: !!document.getElementById('turno-cerrar'), h2: (document.querySelector('#hoja .to-h2') || {}).textContent,
+      orden: nom && hr && ci ? nom.getBoundingClientRect().right <= hr.getBoundingClientRect().left && hr.getBoundingClientRect().right <= ci.getBoundingClientRect().left : false,
+      cabe: [...document.querySelectorAll('#hoja *')].every((e) => e.getBoundingClientRect().right <= 391) };
+  });
+  if (!res.turnoOscuro.hay || !res.turnoOscuro.oscuro || !res.turnoOscuro.claro || !res.turnoOscuro.claraDebajo || !res.turnoOscuro.x || res.turnoOscuro.h2 !== '¿Quién lo hace?' || !res.turnoOscuro.orden || !res.turnoOscuro.cabe)
+    errores.push('turnoOscuro: ' + JSON.stringify(res.turnoOscuro));
+  await d.click('#turno-cerrar'); await d.waitForTimeout(250);
+  res.turnoOscuro.cierra = await d.locator('#velo').isHidden();
+  if (!res.turnoOscuro.cierra) errores.push('turnoOscuro cierra');
+  await d.click('#dia-2026-12-17 .cm-p >> nth=0'); await d.waitForTimeout(200);
   if (!res.botonFijo.antes.apagado || !/^Elija quién/.test(res.botonFijo.antes.texto) || !res.botonFijo.antes.visible || res.botonFijo.despues.apagado
-    || !/^Poner a \S+ en este turno$/.test(res.botonFijo.despues.texto) || !res.botonFijo.despues.visible || !res.botonFijo.quitarAlFinal) errores.push('botonFijo: ' + JSON.stringify(res.botonFijo));
+    || !/^Poner a .+\n(en lugar de .+|en este turno)$/.test(res.botonFijo.despues.texto) || !res.botonFijo.despues.visible || !res.botonFijo.quitarAlFinal) errores.push('botonFijo: ' + JSON.stringify(res.botonFijo));
   await d.evaluate(() => TurnosUI.cerrarHoja()); await d.waitForTimeout(300);
   await d.evaluate(() => { window.TURNOS_VARIOS_DIAS = true; });
   // Cambiar quién hace un turno: el jueves 17 de 19 a 23, y todos los jueves, a Eloy (con la opción vieja encendida).
