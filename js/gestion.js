@@ -1961,6 +1961,13 @@
   }
 
   var TURNO_CABECERA = true;
+  // v0.44 (Carlos, 24 dic: «no es claro cuál es el turno a cambiar… entre el turno a cambiar y cambiar por, todo es
+  // igual»; maqueta aprobada: «Sí, hazlo»): en el diseño premium, la hoja tiene arriba una zona oscura del color de la
+  // empresa con el turno que se cambia (día y hora en una línea, «Lo hace ahora», Llamar y WhatsApp en pastillas finas
+  // y una X) y debajo, en claro, «Cambiar por · ¿Quién lo hace?» con la lista (horas a la derecha, círculo al final).
+  // El botón dice el cambio entero: «Poner a Ana Dos» y debajo «en lugar de Pedro Uno». En false, como la v0.43.
+  var TURNO_OSCURO = true;
+  function turnoOscuro() { return TURNO_OSCURO && TURNO_CABECERA && document.documentElement.classList.contains('premium'); }
   // v0.20.13 (Carlos: «en la tarjetica de cada conserje que va a hacer el turno, colocar llamarlo o mensaje a
   // WhatsApp… hay que avisarle antes de hacer el cambio»): al elegir a alguien en «¿Quién hace este turno?», debajo de
   // su tarjeta salen «Llamar» y «WhatsApp» (con el mensaje ya escrito). Sin teléfono, «Añadir teléfono» ahí mismo.
@@ -2364,10 +2371,13 @@
     if (QUITAR_ACTUAL && actual) activos = activos.filter(function (x) { return String(x.id) !== String(actual); });
     var primeros = activos.filter(function (x) { return deAqui[x.id]; }), otros = activos.filter(function (x) { return !deAqui[x.id]; });
     var lista = h('div', { clase: 'opciones', role: 'radiogroup' });
+    var oscuro = turnoOscuro();
     function opcion(id, texto, sub) {
+      var conHoras = horasMes && id !== '' && id != null;
       var b = h('button', { type: 'button', clase: 'op' + (String(id) === elegido ? ' on' : ''), role: 'radio', 'aria-checked': String(String(id) === elegido), 'data-id': String(id) },
-        h('i'), h('span', {}, texto, horasMes && id !== '' && id != null ? h('span', { clase: 'op-horas', texto: ' | ' + textoHoras(horasMes[String(id)]) }) : null,
-          sub ? h('small', { texto: sub }) : null));
+        h('i'), h('span', {}, texto, conHoras && !oscuro ? h('span', { clase: 'op-horas', texto: ' | ' + textoHoras(horasMes[String(id)]) }) : null,
+          sub ? h('small', { texto: sub }) : null),
+        conHoras && oscuro ? h('span', { clase: 'op-horas op-der', texto: textoHoras(horasMes[String(id)]) }) : null);
       b.addEventListener('click', function () { elegido = String(id); Array.prototype.forEach.call(hoja.querySelectorAll('.op[data-id]'), function (x) { x.classList.toggle('on', x.dataset.id === elegido); x.setAttribute('aria-checked', String(x.dataset.id === elegido)); }); if (AVISAR_CONSERJE) mostrarAvisar(b, id, t, com); rotular(); });
       return b;
     }
@@ -2426,6 +2436,14 @@
       if (!guardar || !BOTON_FIJO || !TURNO_CABECERA) return;
       var igual = elegido === (actual == null ? '' : String(actual));
       guardar.disabled = igual;
+      if (oscuro && !igual) {
+        var antes = t.trabajador ? nombreTra(t.trabajador.slice(1)) : t.sustituye_a ? nombreTra(t.sustituye_a.slice(1)) : '';
+        guardar.textContent = '';
+        guardar.appendChild(h('b', { clase: 'tc-b1', texto: elegido ? 'Poner a ' + nombreTra(elegido) : 'Dejar este turno sin cubrir' }));
+        var sub2 = elegido ? (antes ? 'en lugar de ' + antes : 'en este turno') : (t.trabajador ? 'sin ' + antes : '');
+        if (sub2) guardar.appendChild(h('small', { clase: 'tc-b2', texto: sub2 }));
+        return;
+      }
       guardar.textContent = igual ? 'Elija quién hace este turno' : elegido ? 'Poner a ' + nombreTra(elegido).split(' ')[0] + ' en este turno' : 'Dejar este turno sin cubrir';
     }
     var guardar = h('button', { type: 'button', clase: 'btn', id: 'guardar-turno', texto: 'Guardar', onclick: async function () {
@@ -2462,6 +2480,32 @@
         estado = mf ? ESTA_DE[mf] || mf : 'No trabaja ese día';
       } else if (t.trabajador) quien = nombreTra(t.trabajador.slice(1));
       else { quien = 'Sin cubrir'; rojo = true; }
+      if (oscuro) {
+        var MC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], fd = U.deClave(t.fecha);
+        var etqQuien = t.sustituye_a ? 'Le tocaba a' : t.trabajador ? 'Lo hace ahora' : 'Ahora';
+        var arriba = h('div', { clase: 'tc-caja to-osc' },
+          h('div', { clase: 'to-asa' }),
+          h('div', { clase: 'to-f1' }, h('p', { clase: 'to-k', texto: com.nombre + ' · Turno a cambiar' }),
+            h('button', { type: 'button', clase: 'to-x', id: 'turno-cerrar', 'aria-label': 'Cerrar', onclick: function () { U.cerrarHoja(); } }, ic('x', 16))),
+          h('p', { clase: 'tc-hora to-dia' }, h('b', { texto: U.mayus(U.diaNombre(t.fecha)) + ' ' + fd.getDate() + ' ' + MC[fd.getMonth()] }),
+            h('span', { texto: ' · ' + CU.hora(t.desde) + ' – ' + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
+          h('div', { clase: 'to-lin' }),
+          h('p', { clase: 'to-k', texto: etqQuien }),
+          h('p', { clase: 'tc-quien to-n' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null),
+          CONTACTO_PUESTO && t.trabajador && !t.sustituye_a ? contactoPuesto(t, com) : null,
+          historialDelTurno(t));
+        hoja = h('div', { clase: 'cm-hoja to-hoja' }, arriba,
+          h('div', { clase: 'to-clara' },
+            cajaEsperas(t, com),
+            h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
+            h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
+            err, lista, verMas, mas, nadie),
+          soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta,
+          BOTON_FIJO ? h('div', { clase: 'tc-pie', id: 'tc-pie' }, guardar) : guardar, quitar);
+        rotular();
+        U.abrirHoja(null, hoja);
+        return;
+      }
       var cab = h('div', { clase: 'tc-caja' },
         h('p', { clase: 'tc-hora' }, h('b', { texto: U.mayus(U.fechaLarga(t.fecha)) }),
           h('span', { texto: CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
