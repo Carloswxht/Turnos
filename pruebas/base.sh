@@ -113,6 +113,17 @@ for f in datos/cambios/2026-12-24-turnos-tareas.sql datos/cambios/2026-12-24-tur
 done
 psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_tareas -f pruebas/tareas.test.sql | tail -1
 
+# v0.43.1: rol «Limpiadora» (dos veces: no rompe; una empresa de antes lo recibe).
+dropdb --if-exists turnos_limpiadora && createdb turnos_limpiadora
+for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql datos/cambios/2026-12-13-turnos-plataforma.sql datos/cambios/2026-12-13-turnos-enlaces.sql datos/cambios/2026-12-13-turnos-roles.sql datos/cambios/2026-12-13-turnos-cuatro-roles.sql datos/cambios/2026-12-14-turnos-cuadrante-mes.sql datos/cambios/2026-12-18-turnos-borrador.sql datos/cambios/2026-12-18-turnos-novedades.sql datos/cambios/2026-12-19-turnos-manifiesto.sql datos/cambios/2026-12-19-turnos-icono.sql datos/cambios/2026-12-19-turnos-telefonos.sql datos/cambios/2026-12-20-turnos-envio-comunidad.sql datos/cambios/2026-12-20-turnos-esperas.sql datos/cambios/2026-12-20-turnos-historial.sql datos/cambios/2026-12-24-turnos-tareas.sql; do
+  psql -q -X -v ON_ERROR_STOP=1 -d turnos_limpiadora -f $f
+done
+psql -q -X -v ON_ERROR_STOP=1 -d turnos_limpiadora -c "select privado.alta_empresa_turnos('Vieja', 'vieja-l', 'vieja.l@prueba.es', 'V')" > /dev/null
+for f in datos/cambios/2026-12-24-turnos-limpiadora.sql datos/cambios/2026-12-24-turnos-limpiadora.sql; do
+  psql -q -X -v ON_ERROR_STOP=1 -d turnos_limpiadora -f $f
+done
+psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_limpiadora -f pruebas/limpiadora.test.sql | tail -1
+
 # La empresa de prueba pasa a ser Timón (como en Supabase), y repetirlo no cambia nada.
 dropdb --if-exists turnos_timon && createdb turnos_timon
 psql -q -X -v ON_ERROR_STOP=1 -d turnos_timon -f pruebas/base-simulada.sql
