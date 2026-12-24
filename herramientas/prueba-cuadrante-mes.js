@@ -1060,6 +1060,76 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.siempreMes.enMes = await d.locator('#turnos-siempre').count();
   const sm = res.siempreMes;
   if (sm.pagina !== 1 || sm.hoja !== 0 || !/Turnos/i.test(sm.volver || '') || sm.turnosOn !== true || sm.vuelta !== mesAntes || sm.enMes < 1) errores.push('siempreMes: ' + JSON.stringify(sm));
+  // v0.45 · el botón «Atrás» del móvil: cierra lo último que se abrió y vuelve a la pantalla anterior; en Inicio, sale.
+  {
+    const atras = async () => { await d.goBack({ timeout: 2500 }).catch(() => {}); await d.waitForTimeout(500); };
+    const donde = () => d.evaluate(() => ({ h1: ((document.querySelector('#vista h1') || {}).innerText || '').trim(), hoja: !document.getElementById('velo').hidden,
+      dp: !!document.getElementById('desplegable'), perfil: !!document.getElementById('perfil-menu'), ct: !!document.querySelector('.ct'), entrada: window.TurnosUI.atrasCuenta() > 0 }));
+    const A = res.atras = {};
+    await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(400);
+    A.inicio = await donde();
+    // 1 · Inicio → Turnos → Atrás → Inicio (y ya en la entrada de la página: otro Atrás saldría de la app)
+    await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(500);
+    A.turnos = await donde();
+    await atras(); A.vuelta1 = await donde();
+    // 2 · Inicio → Turnos → Datos → Atrás → Inicio (las de la barra no se acumulan)
+    await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400);
+    await d.click('#tabs [data-p="personas"]'); await d.waitForTimeout(400);
+    A.datos = await donde();
+    await atras(); A.vuelta2 = await donde();
+    // 3 · Turnos → un turno (hoja) → Atrás cierra la hoja → Atrás vuelve a Inicio
+    await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400);
+    await d.locator('#vista .mesl-t').first().click(); await d.waitForTimeout(500);
+    A.conHoja = await donde();
+    await atras(); A.hojaCerrada = await donde();
+    await atras(); A.vuelta3 = await donde();
+    // 4 · Hoja cerrada con la X: su entrada se quita sola (el siguiente Atrás no se «pierde»)
+    await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400);
+    await d.locator('#vista .mesl-t').first().click(); await d.waitForTimeout(500);
+    await d.mouse.click(5, 5); await d.waitForTimeout(500);
+    A.trasX = await donde();
+    await atras(); A.vuelta4 = await donde();
+    // 5 · Datos → Comunidades → una comunidad → Atrás → Comunidades → Atrás → Inicio
+    await d.click('#tabs [data-p="personas"]'); await d.waitForTimeout(400);
+    await d.click('[data-datos-tab="clientes"]'); await d.waitForTimeout(400);
+    A.comunidades = await donde();
+    await d.locator('#vista .lst .f').first().click(); await d.waitForTimeout(500);
+    A.ficha = await donde();
+    await atras(); A.vuelta5a = await donde();
+    await atras(); A.vuelta5b = await donde();
+    // 6 · el menú del perfil y la lista del mes se cierran con Atrás, sin cambiar de pantalla
+    await d.click('#yo'); await d.waitForTimeout(300);
+    A.perfil = await donde();
+    await atras(); A.perfilCerrado = await donde();
+    await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400);
+    await d.click('#mes-elegir'); await d.waitForTimeout(400);
+    A.lista = await donde();
+    await atras(); A.listaCerrada = await donde();
+    await atras(); A.vuelta6 = await donde();
+    // 7 · recargar en una pantalla interior: lo de antes no deja «Atrás» muertos (se saltan solos)
+    await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400);
+    await d.locator('#vista .mesl-t').first().click(); await d.waitForTimeout(400);
+    await d.reload(); await d.waitForTimeout(1500);
+    A.recarga = await donde();
+    await d.evaluate(() => { window.__sigo = 1; });
+    await atras(); A.trasRecarga = await donde().catch(() => null);
+    A.sigueVivo = await d.evaluate(() => window.__sigo === 1).catch(() => false);
+    if (A.sigueVivo && A.trasRecarga && A.trasRecarga.h1 !== A.inicio.h1) { await atras(); A.trasRecarga2 = await donde().catch(() => null); }
+    A.urlFinal = d.url();
+    const ini = A.inicio.h1;
+    const mal = [];
+    if (A.inicio.entrada) mal.push('inicio con entrada');
+    if (A.turnos.h1 === ini || !A.turnos.entrada) mal.push('turnos');
+    if (A.vuelta1.h1 !== ini || A.vuelta1.entrada) mal.push('vuelta1');
+    if (A.datos.h1 === ini || A.vuelta2.h1 !== ini || A.vuelta2.entrada) mal.push('vuelta2');
+    if (!A.conHoja.hoja || A.hojaCerrada.hoja || A.hojaCerrada.h1 !== A.turnos.h1 || A.vuelta3.h1 !== ini) mal.push('hoja');
+    if (A.trasX.hoja || A.vuelta4.h1 !== ini) mal.push('hojaX');
+    if (A.ficha.h1 === A.comunidades.h1 || A.vuelta5a.h1 !== A.comunidades.h1 || A.vuelta5b.h1 !== ini) mal.push('ficha');
+    if (!A.perfil.perfil || A.perfilCerrado.perfil || A.perfilCerrado.h1 !== ini) mal.push('perfil');
+    if (!(A.lista.dp || A.lista.hoja) || A.listaCerrada.dp || A.listaCerrada.hoja || A.listaCerrada.h1 !== A.turnos.h1 || A.vuelta6.h1 !== ini) mal.push('lista');
+    if (!A.trasRecarga || A.trasRecarga.h1 !== ini) mal.push('recarga');
+    if (mal.length) errores.push('atras: ' + mal.join(', ') + ' ' + JSON.stringify(A));
+  }
   res.corta = await corta(d);
   res.errores = errores;
   console.log(JSON.stringify(res, null, 1));

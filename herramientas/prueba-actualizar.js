@@ -5,6 +5,10 @@ const RAIZ = path.join(__dirname, '..');
 const srv = http.createServer((q, r) => { let u = decodeURIComponent(q.url.split('?')[0]); if (u === '/') u = '/index.html'; const f = path.join(RAIZ, u);
   fs.readFile(f, (e, d) => { if (e) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('.js') ? 'text/javascript' : f.endsWith('.css') ? 'text/css' : 'text/html' }); r.end(d); }); }).listen(8799);
 (async () => {
+  // v0.45 · fallo fijo: la firma de index.html («· v0.38») no se subía con cada versión y la app no veía las nuevas.
+  const firma = (/autonomIA Lab · v([0-9.]+)</.exec(fs.readFileSync(RAIZ + '/index.html', 'utf8')) || [])[1];
+  const vApp = (/var VERSION = '([0-9.]+)'/.exec(fs.readFileSync(RAIZ + '/js/app.js', 'utf8')) || [])[1];
+  if (firma !== vApp) { console.log(JSON.stringify({ firma, version: vApp }), 'ACTUALIZAR_MAL (la firma de index.html no es la versión de js/app.js)'); process.exitCode = 1; srv.close(); return; }
   const b = await chromium.launch(); const p = await b.newPage(); let cargas = 0, version = null;
   p.on('load', () => cargas++);
   await p.addInitScript(() => { window.TURNOS_AUTO_PRUEBA = true; });

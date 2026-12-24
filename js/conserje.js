@@ -10,8 +10,12 @@
   // cerrada cada vez que se vuelve a la app. En false, lo de antes (Hoy, Mañana y «Próximos días» siempre a la vista).
   var PASADO_MANANA = true;
   var PROXIMOS_PLEGADO = true;
-  var proxAbierto = false;
-  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () { if (document.hidden) proxAbierto = false; });
+  var proxAbierto = false, proxAtras = null, proxPoner = null;
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) return;
+    proxAbierto = false;
+    if (proxAtras != null && raiz.TurnosUI && raiz.TurnosUI.atrasQuitar) { raiz.TurnosUI.atrasQuitar(proxAtras); proxAtras = null; }
+  });
   // v0.10.29 (Carlos, 16 dic: «algo recto, como celdas de Excel, todas pegadas, cuadradas… que no haya diferencia
   // entre ellas»; «el turno de hoy lo vio ayer… ¿cuál ve primero?»): una tabla de tres filas iguales. Empieza por hoy
   // mientras su turno de hoy no haya terminado; cuando termina, empieza por mañana. La dirección, solo en la primera
@@ -209,8 +213,16 @@
         txt.textContent = proxAbierto ? 'Ocultar mis próximos turnos' : 'Ver mis próximos turnos';
         sub.hidden = proxAbierto || !PROX_HASTA;
       };
-      btn.onclick = function () { proxAbierto = !proxAbierto; poner(); if (proxAbierto && caja.scrollIntoView) caja.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
-      poner();
+      // v0.45 · «Atrás» del móvil vuelve a plegar «Mis próximos turnos» (después, sale de la app).
+      btn.onclick = function () {
+        proxAbierto = !proxAbierto; poner();
+        if (U.atrasAbrir) {
+          if (proxAbierto) proxAtras = U.atrasAbrir(function () { proxAtras = null; proxAbierto = false; if (proxPoner) { proxPoner(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+          else if (proxAtras != null) { U.atrasQuitar(proxAtras); proxAtras = null; }
+        }
+        if (proxAbierto && caja.scrollIntoView) caja.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      };
+      poner(); proxPoner = poner;
       cuerpo.appendChild(btn);
       cuerpo.appendChild(caja);
     }
