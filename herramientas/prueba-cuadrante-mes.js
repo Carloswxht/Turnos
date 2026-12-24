@@ -84,7 +84,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid',
       geolocation: { latitude: 37.37601, longitude: -5.99852 }, permissions: ['geolocation'] });
     await ctx.route('https://dorunbacwnkwdatfscri.supabase.co/**', supabaseFalso);
-    await ctx.addInitScript(() => { window.open = (u) => { window.__abierto = u; }; });
+    await ctx.addInitScript(() => { window.open = (u) => { window.__abierto = u; }; window.TURNOS_INICIO_VIEJO = !window.__inicioNuevo; });
     // v0.26.4: las preguntas son hojas de la app; se aceptan solas salvo en las pruebas que las miran (window.__pregManual).
     await ctx.addInitScript(() => { setInterval(() => { if (window.__pregManual) return; const b = document.getElementById('preg-si'); if (b && !b.__t) { b.__t = 1; setTimeout(() => b.click(), 120); } }, 100); });
     if (conVoz) await ctx.addInitScript(VOZ_SIMULADA);
@@ -449,6 +449,31 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     alto: await d.evaluate(() => Math.round(document.getElementById('enviar-mes').getBoundingClientRect().height)) };
   if (!res.estadoAntes.sinTarjeta || !/Borrador/.test(res.estadoAntes.titulo) || !/^Enviar a los conserjes de /.test(res.estadoAntes.boton)) errores.push('estadoAntes: ' + JSON.stringify(res.estadoAntes));
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m17-borrador.png' });
+  // v0.42 · Inicio del dueño «Su equipo»: lo pendiente de cada persona. Sin nadie de Administración, «Para usted».
+  await pestana(d, 'cuadrante');
+  await d.evaluate(() => { window.TURNOS_INICIO_VIEJO = false; }); await d.click('#tabs [data-p="menu"]'); await d.waitForSelector('#eq-adm');
+  await d.waitForTimeout(600);
+  const leerEq = () => d.evaluate(() => ({ h1: document.querySelector('#vista .tit h1').textContent, hoy: (document.getElementById('eq-hoy') || {}).textContent,
+    tarjetas: [...document.querySelectorAll('.eq-per')].map((x) => x.querySelector('.eq-cab').innerText.replace(/\n+/g, ' | ')),
+    tareas: [...document.querySelectorAll('#eq-adm .eq-tarea')].map((x) => x.id), cuadros: document.querySelectorAll('#menu-cuadros').length,
+    hist: !!document.getElementById('eq-historial') }));
+  res.equipoSolo = await leerEq();
+  if (res.equipoSolo.h1 !== 'Su equipo' || !/^Hoy:/.test(res.equipoSolo.hoy || '') || !/Para usted/.test(res.equipoSolo.tarjetas[0] || '') || !res.equipoSolo.tareas.length || res.equipoSolo.cuadros || !res.equipoSolo.hist) errores.push('equipoSolo: ' + JSON.stringify(res.equipoSolo));
+  // Con una persona de Administración y un Encargado, las tareas van a Administración y el Encargado sale «Al día».
+  await d.evaluate(async () => {
+    const eq = await window.TurnosBase.llamar('equipo_turnos');
+    const adm = eq.roles.find((r) => r.activo && r.permisos.includes('editar_cuadrante')), enc = eq.roles.find((r) => r.activo && r.nombre === 'Encargado');
+    await window.TurnosBase.llamar('dar_acceso_turnos', { p: { email: 'maria.prueba@ejemplo.es', rol_id: adm.id, trabajador_id: null, nombre: 'María Prueba' } });
+    if (enc) await window.TurnosBase.llamar('dar_acceso_turnos', { p: { email: 'juan.prueba@ejemplo.es', rol_id: enc.id, trabajador_id: null, nombre: 'Juan Prueba' } });
+  });
+  await pestana(d, 'cuadrante'); await d.click('#tabs [data-p="menu"]'); await d.waitForSelector('#eq-adm'); await d.waitForTimeout(900);
+  res.equipo = await leerEq();
+  const primeraTarea = res.equipo.tareas[0];
+  if (!/María Prueba/.test(res.equipo.tarjetas[0] || '') || !/pendiente/.test(res.equipo.tarjetas[0] || '') || !res.equipo.tarjetas.some((t) => /Juan Prueba.*Al día/.test(t)) || !primeraTarea) errores.push('equipo: ' + JSON.stringify(res.equipo));
+  await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m89-su-equipo.png' });
+  if (primeraTarea) { await d.click('#' + primeraTarea); await d.waitForTimeout(600); res.equipoAbre = await d.evaluate(() => ({ hoja: !document.getElementById('velo').hidden, titulo: document.querySelector('#vista .tit').innerText.replace(/\n+/g, ' | ') })); if (!res.equipoAbre.hoja && !/Turnos|Diciembre|Enero/.test(res.equipoAbre.titulo)) errores.push('equipoAbre: ' + JSON.stringify(res.equipoAbre)); }
+  await d.evaluate(() => { window.TURNOS_INICIO_VIEJO = true; window.TurnosUI.cerrarHoja(); });
+  await d.waitForTimeout(300);
   await pestana(d, 'cuadrante'); await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m29-inicio.png' });
   // v0.21: «Pendiente» en Inicio, y cada fila lleva a lo que toca.
   // v0.26.5: en el Inicio del dueño, «Pendiente» es una tarjeta; al tocarla se abre su pantalla con la lista.
