@@ -3262,6 +3262,7 @@
     if (tiene('preguntar')) return 'Pregunta por todos';
     if (tiene('ver_cuadrante')) return 'Ve el cuadrante';
     if (tiene('mis_turnos')) return 'Solo ve sus turnos';
+    if (tiene('tareas')) return 'Solo ve sus tareas';
     return 'Sin permisos';
   }
   async function pintarEquipo() {
@@ -3639,6 +3640,8 @@
     if (!PERFIL_CORTO && puede('gestionar_equipo')) cuadros.push(cuadro('equipo', 'Equipo', 'users', 'Quién entra en la app'));
     if (!PERFIL_CORTO && yo.es_dueno) cuadros.push(cuadro('aspecto', 'Aspecto', 'pincel', 'Nombre, color y logo'));
     if (!PERFIL_CORTO && ctx.verComo) cuadros.push(cuadro('vercomo', 'Ver como…', 'ojo', 'La app de cada rol'));
+    // v0.43: arriba, las tareas que le apuntó el dueño (si tiene alguna).
+    if (TAREAS_EQUIPO && TT() && !yo.es_dueno && !verComoActivo()) TT().bloque(c, { id: 'tr-adm' });
     if (INICIO_PENDIENTE && TRES_PESTANAS && veCuadrante() && datos && datos.comunidades && datos.comunidades.length && !inicioDueno()) c.appendChild(tarjetaPendiente());
     var rejilla = h('div', { clase: 'menu-cuadros', id: 'menu-cuadros' }, cuadros);
     var medios = cuadros.filter(function (q) { return !q.classList.contains('ancho'); });
@@ -3656,6 +3659,11 @@
   // apuntar tareas a mano. Las tarjetas Turnos, Novedades, Personas y Comunidades ya no salen: están en la barra.
   // En false (o con window.TURNOS_INICIO_VIEJO), las tarjetas de la v0.26.5.
   var INICIO_EQUIPO = true, equipoCache = null;
+  // v0.43 (paso 2; Carlos, 24 dic: «Sí, hazlo»): el dueño apunta tareas a una persona de su equipo («+ Apuntar una tarea»),
+  // con fecha si quiere; esa persona la ve en su app y la marca hecha. En cada tarjeta salen sus tareas (las hechas, en
+  // gris, 3 días). Toca la base (tareas_turnos). En false, como la v0.42.
+  var TAREAS_EQUIPO = true, tareasCache = null;
+  function TT() { return raiz.TurnosTareas; }
   function equipoInicio() {
     return INICIO_EQUIPO && !window.TURNOS_INICIO_VIEJO && inicioDueno() && TRES_PESTANAS && INICIO_ABAJO && veCuadrante() && !!datos && !!(datos.comunidades && datos.comunidades.length);
   }
@@ -3690,7 +3698,8 @@
     var linea = !tot ? 'Hoy no hay turnos' : sin.length ? (sin.length === 1 ? '1 turno sin cubrir' : sin.length + ' turnos sin cubrir') : (tot === 1 ? 'El turno está cubierto' : 'Los ' + tot + ' turnos, cubiertos');
     c.appendChild(h('button', { type: 'button', clase: 'eq-hoy' + (sin.length ? ' mal' : ' ok'), id: 'eq-hoy', onclick: function () { if (sin.length) abrirHueco(sin[0]); else { seccion = 'turnos'; ir('cuadrante'); } } },
       h('i', { clase: 'eq-pt', 'aria-hidden': 'true' }), h('span', {}, 'Hoy: ', h('b', { texto: linea }), sin.length ? ' de ' + tot : ''), ic('der', 18)));
-    c.appendChild(h('div', { clase: 'sec' }, h('h2', { texto: 'Pendiente por persona' })));
+    c.appendChild(h('div', { clase: 'sec eq-sec' }, h('h2', { texto: 'Pendiente por persona' }),
+      TAREAS_EQUIPO && TT() && puede('gestionar_equipo') ? h('button', { type: 'button', clase: 'eq-apuntar', id: 'eq-apuntar', onclick: function () { formTarea(null); } }, ic('mas', 16), 'Apuntar una tarea') : null));
     var lista = h('div', { id: 'eq-personas' });
     c.appendChild(lista);
     function pintarLista(eq) {
@@ -3702,9 +3711,24 @@
         var r = rolDe(m.rol_id); return r && !(r.permisos.length === 1 && r.permisos[0] === 'mis_turnos');
       });
       var adm = miembros.filter(function (m) { var r = rolDe(m.rol_id); return r && r.permisos.indexOf('editar_cuadrante') >= 0; });
+      // v0.43: las tareas apuntadas a mano, por persona (las hechas, 3 días, en gris y sin contar).
+      var manual = {}, hace3 = Date.now() - 3 * 864e5;
+      (TAREAS_EQUIPO && tareasCache || []).forEach(function (t) {
+        if (t.estado === 'anulada' || (t.estado === 'hecha' && !(new Date(t.cerrado_en).getTime() > hace3))) return;
+        (manual[t.miembro_id] = manual[t.miembro_id] || []).push(t);
+      });
+      function deMano(m, varios) {
+        return (manual[m.id] || []).map(function (t) {
+          var hecha = t.estado === 'hecha';
+          return { id: 'tm-' + t.id, manual: true, hecha: hecha, tono: hecha ? 'hecha' : TT().vencida(t) ? 'mal' : 'av', t: t.texto,
+            s: (varios ? m.nombre + ' · ' : '') + (hecha ? 'Hecha ' + TT().horaHecha(t) : TT().cuando(t) + ' · la apuntó usted'),
+            ir: function () { hojaTarea(t); } };
+        }).sort(function (a, b) { return a.hecha - b.hecha; });
+      }
       var resto = miembros.filter(function (m) { return adm.indexOf(m) < 0; });
       function tarjeta(id, nombre, rol, ts, ini) {
-        var n = ts.length, rojo = ts.some(function (t) { return t.tono === 'mal'; });
+        var abiertas = ts.filter(function (t) { return !t.hecha; });
+        var n = abiertas.length, rojo = abiertas.some(function (t) { return t.tono === 'mal'; });
         var card = h('div', { clase: 'eq-per', id: id },
           h('div', { clase: 'eq-cab' }, h('span', { clase: 'ava', texto: ini }), h('div', { clase: 't' }, h('b', { texto: nombre }), h('span', { texto: rol })),
             h('span', { clase: 'eq-est ' + (!n ? 'ok' : rojo ? 'mal' : 'av'), texto: !n ? 'Al día' : n === 1 ? '1 pendiente' : n + ' pendientes' })));
@@ -3719,15 +3743,76 @@
         var nombres = adm.map(function (m) { return m.nombre; });
         var junto = nombres.length === 1 ? nombres[0] : nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1];
         var r0 = rolDe(adm[0].rol_id);
-        lista.appendChild(tarjeta('eq-adm', junto, (r0 ? r0.nombre : 'Administración') + ' · turnos', tareas, U.iniciales(adm[0].nombre)));
+        var aMano = []; adm.forEach(function (m) { aMano = aMano.concat(deMano(m, adm.length > 1)); });
+        lista.appendChild(tarjeta('eq-adm', junto, (r0 ? r0.nombre : 'Administración') + ' · turnos', aMano.filter(function (t) { return !t.hecha; }).concat(tareas, aMano.filter(function (t) { return t.hecha; })), U.iniciales(adm[0].nombre)));
       } else if (tareas.length || !resto.length) {
         lista.appendChild(tarjeta('eq-adm', 'Para usted', 'Nadie tiene aún el rol de Administración', tareas, U.iniciales(yo.nombre || 'Usted')));
       }
-      resto.forEach(function (m) { var r = rolDe(m.rol_id); lista.appendChild(tarjeta('eq-m' + m.id, m.nombre, r ? r.nombre : '', [], U.iniciales(m.nombre))); });
+      resto.forEach(function (m) { var r = rolDe(m.rol_id); lista.appendChild(tarjeta('eq-m' + m.id, m.nombre, r ? r.nombre : '', deMano(m, false), U.iniciales(m.nombre))); });
     }
     pintarLista(equipoCache);
     B.llamar('equipo_turnos').then(function (eq) { equipoCache = eq; if (pestana === 'menu' && document.body.contains(lista)) pintarLista(eq); }, function () { if (!equipoCache) pintarLista({ roles: [], miembros: [] }); });
+    if (TAREAS_EQUIPO && TT()) TT().leer().then(function (l) { tareasCache = l || []; if (pestana === 'menu' && document.body.contains(lista)) pintarLista(equipoCache); }, function () {});
     if (HISTORIAL) c.appendChild(h('button', { type: 'button', clase: 'eq-hist', id: 'eq-historial', onclick: function () { ir('historial'); } }, ic('reloj', 18), h('span', { texto: 'Historial de cambios' }), ic('der', 16)));
+  }
+
+  // v0.43: quién puede recibir tareas: cuentas activas, no el dueño, no los conserjes (no tienen dónde verlas).
+  function receptoresTarea(eq) {
+    var roles = (eq && eq.roles) || [];
+    return ((eq && eq.miembros) || []).filter(function (m) {
+      if (!m.activo || m.es_dueno) return false;
+      var r = porId(roles, m.rol_id); return r && !(r.permisos.length === 1 && r.permisos[0] === 'mis_turnos');
+    });
+  }
+  function formTarea(t) {
+    var gente = receptoresTarea(equipoCache);
+    if (!gente.length) {
+      U.abrirHoja('Apuntar una tarea', h('div', {}, h('p', { clase: 'nota', texto: 'Aún no hay nadie de su equipo con cuenta en la app. Dé acceso a la persona (Ajustes → Equipo) y después apúntele la tarea.' }),
+        puede('gestionar_equipo') ? h('button', { type: 'button', clase: 'btn', onclick: function () { U.cerrarHoja(); ir('equipo'); } }, 'Ir a Equipo') : null));
+      return;
+    }
+    var rolDe = function (m) { var r = porId((equipoCache && equipoCache.roles) || [], m.rol_id); return r ? r.nombre : ''; };
+    var quien = selector('miembro', (gente.length > 1 && !t ? [['', '— Elija la persona —']] : []).concat(gente.map(function (m) { return [String(m.id), m.nombre + (rolDe(m) ? ' · ' + rolDe(m) : '')]; })), t ? String(t.miembro_id) : '');
+    var texto = h('textarea', { name: 'texto', rows: '3', maxlength: '200', placeholder: 'Por ejemplo: subir los datos de noviembre a la gestoría' });
+    if (t) texto.value = t.texto;
+    var para = h('input', { type: 'date', name: 'para', min: t && t.para && t.para < U.hoy() ? t.para : U.hoy(), value: t && t.para ? t.para : '' });
+    U.abrirHoja(t ? 'Cambiar la tarea' : 'Apuntar una tarea', formulario([
+      campo('¿Para quién?', quien),
+      campo('¿Qué tiene que hacer?', texto),
+      campo('¿Para cuándo? (opcional)', para, 'Si no pone fecha, queda pendiente hasta que la marque hecha.')
+    ], t ? 'Guardar los cambios' : 'Apuntar la tarea', async function (fm) {
+      var falta = !quien.value ? 'Elija para quién es la tarea.' : !texto.value.trim() ? 'Escriba qué tiene que hacer.' : '';
+      if (falta) { var er = fm.querySelector('.error'); er.textContent = falta; er.hidden = false; return; }
+      await B.llamar('guardar_tarea_turnos', { p: { id: t ? t.id : null, miembro_id: +quien.value, texto: texto.value.trim(), para: para.value || null } });
+      var m = porId(gente, +quien.value);
+      U.cerrarHoja(); U.avisar(t ? 'Tarea cambiada.' : 'Tarea apuntada. ' + (m ? m.nombre.split(' ')[0] : 'Esa persona') + ' la verá en su app.');
+      tareasCache = await TT().leer().catch(function () { return tareasCache; });
+      pintar();
+    }));
+  }
+  function hojaTarea(t) {
+    var hecha = t.estado === 'hecha';
+    function hacer(estado, aviso) {
+      return TT().cerrar(t, estado).then(async function () {
+        U.cerrarHoja(); U.avisar(aviso);
+        tareasCache = await TT().leer().catch(function () { return tareasCache; });
+        pintar();
+      }, function (e) { U.avisar(B.mensaje(e)); });
+    }
+    var cuerpoH = h('div', { clase: 'tr-hoja' },
+      h('p', { clase: 'tr-hoja-txt', texto: t.texto }),
+      h('p', { clase: 'nota', texto: t.nombre + ' · ' + (hecha ? 'Hecha ' + TT().horaHecha(t) + (t.cerrado_por && t.cerrado_por !== t.nombre ? ' (la marcó ' + t.cerrado_por + ')' : '') : TT().cuando(t)) }));
+    if (hecha) {
+      cuerpoH.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'tr-reabrir', onclick: function () { hacer('abierta', 'Tarea abierta otra vez.'); } }, 'Volver a abrir'));
+    } else {
+      cuerpoH.appendChild(h('button', { type: 'button', clase: 'btn', id: 'tr-hecha', onclick: function () { hacer('hecha', 'Tarea hecha.'); } }, 'Marcar como hecha'));
+      cuerpoH.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'tr-cambiar', onclick: function () { formTarea(t); } }, 'Cambiar la tarea'));
+      cuerpoH.appendChild(h('button', { type: 'button', clase: 'tr-anular', id: 'tr-anular', onclick: function () {
+        preguntar({ titulo: '¿Anular esta tarea?', texto: t.nombre + ' dejará de verla en su app.', si: 'Anular la tarea', peligro: true }, '¿Anular esta tarea?')
+          .then(function (ok) { if (ok) hacer('anulada', 'Tarea anulada.'); });
+      } }, 'Anular la tarea'));
+    }
+    U.abrirHoja('Tarea de ' + t.nombre.split(' ')[0], cuerpoH);
   }
 
   function menuLista() {

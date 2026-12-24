@@ -24,6 +24,8 @@
   function diaCorto(k) { return U.mayus(U.diaNombre(k)) + ' ' + U.deClave(k).getDate(); }
 
   // contenedor: donde se pinta; c: el cuadrante (como el de js/respuestas.js), de hoy en adelante.
+  var tareasN = 0, tareasTexto = '', tareasAbrir = null;
+  function tareas(n, texto, abrir) { if (arguments.length) { tareasN = n || 0; tareasTexto = texto || ''; tareasAbrir = abrir || null; } return tareasN; }
   function pintar(contenedor, c) {
     var hoy = U.hoy(), manana = CU.sumar(hoy, 1);
     if (!sel || sel < hoy) sel = hoy;
@@ -78,6 +80,10 @@
     // v0.26 (diseño premium): la fecha y la comunidad van en la zona oscura de arriba, fuera de la hoja clara.
     if (document.documentElement.classList.contains('premium')) contenedor.insertBefore(h('div', { clase: 'tit enc-tit' }, cabEl), cu);
     else cu.appendChild(cabEl);
+    // v0.43: si el dueño le apuntó tareas, un aviso arriba que abre la lista (con el botón «Hecha»).
+    if (tareasN && tareasAbrir) cu.appendChild(h('button', { type: 'button', clase: 'enc-tareas', id: 'enc-tareas', onclick: function () { toque(); tareasAbrir(); } },
+      h('i', {}, ic('check', 18)), h('span', { clase: 'et-t' }, h('b', { texto: tareasN === 1 ? 'Tiene 1 tarea del dueño' : 'Tiene ' + tareasN + ' tareas del dueño' }),
+        tareasN === 1 && tareasTexto ? h('small', { texto: tareasTexto }) : null), ic('der', 18)));
 
     if (!coms.length) { cu.appendChild(h('div', { clase: 'card vacio', texto: 'No hay comunidades en el cuadrante.' })); }
     else {
@@ -201,5 +207,5 @@
   // v0.10.21 (Carlos: «que cuando la cierra vuelva a hoy, que cuando la abra vuelva a hoy»): al volver a la app, otra vez hoy.
   function aHoy() { sel = null; cerrarCalendario(); }
 
-  raiz.TurnosEncargado = { pintar: pintar, ocultar: ocultar, aHoy: aHoy };
+  raiz.TurnosEncargado = { pintar: pintar, ocultar: ocultar, aHoy: aHoy, tareas: tareas };
 })(this);

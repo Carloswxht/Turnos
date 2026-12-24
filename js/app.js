@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.42';
+  var VERSION = '0.43';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -56,6 +56,7 @@
     if (puede('editar_cuadrante') || puede('gestionar_equipo') || (puede('ver_cuadrante') && !puede('preguntar'))) return 'gestion';
     if (puede('preguntar')) return 'voz';
     if (puede('mis_turnos')) return 'conserje';
+    if (TAREAS_EQUIPO && puede('tareas')) return 'tareas';   // v0.43: Contabilidad (solo sus tareas)
     return null;
   }
 
@@ -245,6 +246,7 @@
     firma(modo === 'ejemplo' ? 'Ejemplo · ' : '');
     if (modo === 'ejemplo') { marcaDeCuenta = true; marcaProducto(); }
     if (rol === 'conserje') return conserje();
+    if (rol === 'tareas') return pantallaTareas();
     if (rol === 'voz') {
       cabecera(modo === 'ejemplo' ? 'Demostración' : yo.nombre + ' · ' + (yo.rol || 'Encargado'), modo !== 'ejemplo');
       $('yo').hidden = true;   // el encargado no tiene menús (nada que se pueda romper)
@@ -339,8 +341,41 @@
   $('yo').addEventListener('click', function () {
     if (modo === 'ejemplo') { preguntarSalir(function () { location.href = M.conEnlace(location.pathname); }, true); return; }
     if (rol === 'voz' && ENCARGADO_SALIR) { preguntarSalir(salir); return; }
+    if (rol === 'tareas') { preguntarSalir(salir); return; }
     if (rol === 'gestion') window.TurnosGestion.menu();
   });
+
+  // ---------- v0.43 · tareas que apunta el dueño ----------
+  // Contabilidad (rol con solo «tareas»): una pantalla con sus tareas y el botón «Hecha». El encargado ve arriba de sus
+  // turnos un aviso «Tiene N tareas del dueño» que abre la lista. En false, como la v0.42.
+  var TAREAS_EQUIPO = true;
+  function pantallaTareas() {
+    cabecera(yo.nombre + ' · ' + (yo.rol || ''), false);
+    $('quien').hidden = true;
+    $('yo').hidden = false; $('yo').textContent = ''; $('yo').classList.add('solo-ico'); $('yo').appendChild(ic('salir', 20)); $('yo').setAttribute('aria-label', 'Salir');
+    vista.hidden = false; vista.innerHTML = '';
+    vista.appendChild(h('div', { clase: 'tit' }, h('small', { texto: U.fechaLarga(U.hoy()) }), h('h1', { texto: 'Sus tareas' })));
+    var c = h('div', { clase: 'cuerpo tr-pantalla' }); vista.appendChild(c);
+    window.TurnosTareas.bloque(c, { siempre: true, id: 'tr-mias' });
+    window.scrollTo(0, 0);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && rol === 'tareas' && modo === 'cuenta') pantallaTareas(); });
+  // Encargado: cuántas tareas abiertas tiene (se pinta arriba de sus turnos).
+  function tareasEncargado(c) {
+    if (!TAREAS_EQUIPO || modo !== 'cuenta' || vistaComo || !window.TurnosTareas) return;
+    window.TurnosTareas.leer().then(function (l) {
+      var ab = (l || []).filter(function (t) { return t.mia && t.estado === 'abierta'; });
+      var antes = window.TurnosEncargado.tareas();
+      window.TurnosEncargado.tareas(ab.length, ab[0] && ab[0].texto, abrirTareasEncargado);
+      if ((antes || 0) !== ab.length && rol === 'voz' && !$('enc-dias').hidden) window.TurnosEncargado.pintar(vista, c);
+    }, function () {});
+  }
+  function abrirTareasEncargado() {
+    var caja = h('div', {});
+    U.abrirHoja('Tareas del dueño', caja);
+    window.TurnosTareas.bloque(caja, { siempre: true, id: 'tr-enc', sinTitulo: true }).then(function () { if (cuadranteEnc) tareasEncargado(cuadranteEnc); });
+    caja.addEventListener('click', function (e) { if (e.target.closest('.tr-btn')) setTimeout(function () { if (cuadranteEnc) tareasEncargado(cuadranteEnc); }, 800); });
+  }
 
   // ---------- conserje: solo sus turnos ----------
   function leerMisTurnos() { try { return JSON.parse(localStorage.getItem(CLAVE_MIS) || 'null'); } catch (e) { return null; } }
@@ -631,6 +666,7 @@
       if (!c) { vista.innerHTML = ''; vista.appendChild(h('div', { clase: 'cuerpo' }, h('div', { clase: 'card vacio' }, 'Ahora no puedo leer el cuadrante. Compruebe que el móvil tiene internet.'),
         h('button', { type: 'button', clase: 'todos-volver', onclick: turnosEncargado }, 'Volver a intentarlo'))); return; }
       window.TurnosEncargado.pintar(vista, c);
+      tareasEncargado(c);
     });
   }
   // v0.10.21: cada vez que vuelve a la app (la cerró, cambió de app o se apagó la pantalla), su pantalla vuelve a «Hoy»
