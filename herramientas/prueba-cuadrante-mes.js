@@ -128,7 +128,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (await d.locator('#' + id + ':visible').count()) { await d.click('#' + id); return; }
     await d.click('#mes-comunidad'); await d.waitForTimeout(250); await d.click('#dp-' + (id === 'puestos' ? 'puestos' : id));
   };
-  const turnosDe = async () => { if (await d.locator('#vista button:has-text("Turnos de"):visible').count()) await d.click('#vista button:has-text("Turnos de")'); else await accion('puestos'); };
+  const turnosDe = async () => { await d.evaluate(() => { window.TURNOS_PUESTOS_HOJA = true; }); if (await d.locator('#vista button:has-text("Turnos de"):visible').count()) await d.click('#vista button:has-text("Turnos de")'); else await accion('puestos'); };
   await entrar(d, 'dueno@prueba.es', 'clave-dueno-1');
   res.pestanas = await d.$$eval('#tabs button', (bs) => bs.map((x) => x.innerText.trim()).join(','));
   await pestana(d, 'cuadrante');
@@ -158,6 +158,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.puestos = (await d.locator('#hoja').innerText()).replace(/\n+/g, ' | ');
   await d.screenshot({ path: CAP + '/m3-puestos.png' });
   await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await d.evaluate(() => { window.TURNOS_PUESTOS_HOJA = false; });
   // «Usar el horario habitual»
   await accion('usar-habitual'); await d.waitForTimeout(200);
   await d.screenshot({ path: CAP + '/m4-preparar.png' });
@@ -972,6 +973,19 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   const fc = res.fichaCom;
   if (!fc.titulo || fc.editar !== 1 || fc.turnos < 1 || fc.dias < 1 || fc.viejo !== 0 || fc.datosOn !== true || fc.formTurno !== 1 || !/^Datos de /.test(fc.hojaEditar) || fc.hojaNombre !== 1
     || fc.lista < 1 || fc.tituloNueva !== 'Añadir una comunidad' || fc.vacia !== 1 || fc.nueva !== 'Residencial Prueba' || fc.formNueva !== 1 || fc.enBase !== 1) errores.push('fichaCom: ' + JSON.stringify(fc));
+  // v0.41.1: «Turnos de siempre» del mes lleva a la página de la comunidad, y «‹ Turnos» vuelve al mes.
+  await d.evaluate(() => { window.TURNOS_PUESTOS_HOJA = false; });
+  await pestana(d, 'cuadrante'); await d.waitForTimeout(400);
+  const mesAntes = await d.$eval('#vista h1', (x) => x.innerText).catch(() => null);
+  await d.click('#turnos-siempre:visible'); await d.waitForTimeout(500);
+  res.siempreMes = { pagina: await d.locator('#vista .fc-tit').count(), hoja: await d.locator('#hoja:visible h3').count(),
+    volver: await d.$eval('#ficha-volver', (x) => x.innerText.trim()).catch(() => null), turnosOn: await d.$eval('#tabs [data-p="cuadrante"]', (x) => x.classList.contains('on')).catch(() => null) };
+  await d.screenshot({ path: CAP + '/m88-siempre-desde-mes.png' });
+  await d.click('#ficha-volver'); await d.waitForTimeout(500);
+  res.siempreMes.vuelta = await d.$eval('#vista h1', (x) => x.innerText).catch(() => null); res.siempreMes.mesAntes = mesAntes;
+  res.siempreMes.enMes = await d.locator('#turnos-siempre').count();
+  const sm = res.siempreMes;
+  if (sm.pagina !== 1 || sm.hoja !== 0 || !/Turnos/i.test(sm.volver || '') || sm.turnosOn !== true || sm.vuelta !== mesAntes || sm.enMes < 1) errores.push('siempreMes: ' + JSON.stringify(sm));
   res.corta = await corta(d);
   res.errores = errores;
   console.log(JSON.stringify(res, null, 1));

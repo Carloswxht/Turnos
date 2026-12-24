@@ -151,7 +151,7 @@
   function tabOn(id) {
     // v0.39: con la barra igual en todas, «Inicio» se resalta en Inicio y en lo que se abre desde él (Pendiente, Comunidades…).
     if (id === 'menu' && barraUnica()) return !['cuadrante', 'novedades', 'personas', 'horas'].some(tabOn);
-    return id === pestana || (id === 'personas' && (pestana === 'clientes' || pestana === 'comunidad') && datosUno()) || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
+    return id === pestana || (id === 'personas' && (pestana === 'clientes' || (pestana === 'comunidad' && !fichaDesdeTurnos())) && datosUno()) || (id === 'cuadrante' && fichaDesdeTurnos()) || (id === 'novedades' && pestana === 'nueva-novedad') || (id === 'cuadrante' && pestana === 'horario') || (TRES_PESTANAS && pestana === 'cambios' && id === (NOVEDADES ? 'novedades' : 'personas'))
       || (id === 'elegir-mes' && (pestana === 'cuadrante' || pestana === 'horario')) || (id === 'inf-tipo' && pestana === 'horas');
   }
   // v0.33 (Carlos, 21 dic: «que se toque esa franja y pueda cambiar la comunidad… el mes»; «Hazlo así»): la comunidad
@@ -2554,6 +2554,9 @@
 
   // Los turnos de una comunidad (una vez): horas, días y quién los hace normalmente.
   function hojaPuestos(com) {
+    // v0.41.1 (Carlos, 24 dic: «Sí, hazlo así»): «Turnos de siempre» del mes también lleva a la página de la comunidad;
+    // «‹ Turnos» vuelve al mes en el que estaba.
+    if (fichaOn() && !window.TURNOS_PUESTOS_HOJA) { var vuelve = pestana === 'comunidad' ? fichaVuelve : pestana; fichaVuelve = vuelve; fichaCom = com.id; ir('comunidad'); return; }
     var editar = puede('editar_cuadrante'), ps = puestosDe(com.id);
     var caja = h('div', { clase: 'card lst', style: 'box-shadow:0 0 0 1px var(--linea)' });
     ps.forEach(function (p) {
@@ -3139,9 +3142,10 @@
   // quién lo hace; «Sin persona habitual» en rojo) con «Añadir un turno»; al final, «Archivar esta comunidad» en rojo.
   // Una comunidad nueva se rellena en la misma página: nombre, dirección, «Añadir un turno» (guarda antes la comunidad) y
   // «Guardar la comunidad». En false, la hoja de antes (v0.40.2).
-  var FICHA_COMUNIDAD = true, fichaCom = null;
+  var FICHA_COMUNIDAD = true, fichaCom = null, fichaVuelve = 'clientes';
   function fichaOn() { return FICHA_COMUNIDAD && TRES_PESTANAS; }
-  function abrirFicha(com) { fichaCom = com ? com.id : 'nueva'; ir('comunidad'); }
+  function abrirFicha(com) { fichaCom = com ? com.id : 'nueva'; fichaVuelve = 'clientes'; ir('comunidad'); }
+  function fichaDesdeTurnos() { return pestana === 'comunidad' && fichaVuelve !== 'clientes'; }
   function personasPuesto(p) {
     var quien = {}, orden = [];
     Object.keys(p.personas || {}).sort().forEach(function (d) { if (!p.personas[d]) return; var n = nombreTra(p.personas[d]); if (!quien[n]) { quien[n] = []; orden.push(n); } quien[n].push(+d); });
@@ -3156,7 +3160,7 @@
     if (!nueva && !com) { pestana = 'clientes'; pintar(); return; }
     if (nueva && !editar) { pestana = 'clientes'; pintar(); return; }
     vista.appendChild(h('div', { clase: 'tit fc-tit' },
-      h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'ficha-volver', onclick: function () { ir('clientes'); } }, ic('izq', 15), 'Comunidades')),
+      h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'ficha-volver', onclick: function () { ir(fichaVuelve || 'clientes'); } }, ic('izq', 15), fichaVuelve && fichaVuelve !== 'clientes' ? (fichaVuelve === 'cuadrante' ? 'Turnos' : 'Volver') : 'Comunidades')),
       h('h1', { texto: nueva ? 'Añadir una comunidad' : com.nombre }),
       !nueva && editar ? h('button', { type: 'button', clase: 'fc-editar', id: 'ficha-editar', onclick: function () { formCliente(com); } }, 'Editar') : null));
     var c = cuerpo(); c.classList.add('ficha-com');
