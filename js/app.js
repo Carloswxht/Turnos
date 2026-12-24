@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.44';
+  var VERSION = '0.45';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -82,6 +82,7 @@
     m.setAttribute('content', c || '#F3F4F6');
   }
   function limpiarPantalla() {
+    if (U.atrasVaciar) U.atrasVaciar();   // v0.45: al cambiar de cuenta o de vista, «Atrás» empieza de cero
     $('tabs').hidden = true; $('tabs').innerHTML = ''; $('fab').hidden = true;
     document.body.classList.remove('con-tabs');
     preguntarSec.hidden = true; vista.hidden = false; vista.className = 'vista';

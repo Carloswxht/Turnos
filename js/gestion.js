@@ -104,6 +104,7 @@
     pestana = veCuadrante() ? (TRES_PESTANAS ? 'cuadrante' : 'semana') : (puede('gestionar_equipo') ? 'equipo' : 'preguntar');
     if (INICIO_ABAJO && ABRE_EN_INICIO && veCuadrante()) pestana = 'menu';
     volverDondeEstaba();
+    pilaInicial();
     pintarTabs();
     if (pestana === 'equipo') { datos = { comunidades: [], trabajadores: [], fijos: [], cambios: [] }; ir('equipo'); return; }
     recargar();
@@ -190,9 +191,11 @@
   // v0.16 (Carlos, 19 dic: «cuando abras mes y comunidades hazlo más profesional y que se despliegue arriba de la barra,
   // que no la tape»): un panel que sube desde la barra de abajo, que sigue a la vista; se cierra con la X, tocando
   // fuera o tocando otra vez el mismo botón. En false, la hoja de la v0.15.2.
+  var dpAtras = null;
   function cerrarDesplegable() {
     var v = document.getElementById('desplegable'); if (!v) return false;
     v.parentNode.removeChild(v);
+    if (dpAtras != null) { U.atrasQuitar(dpAtras); dpAtras = null; }
     var nav = $('tabs'); nav.classList.remove('con-desplegable');
     Array.prototype.forEach.call(nav.querySelectorAll('.abierto'), function (b) { b.classList.remove('abierto'); });
     return true;
@@ -211,6 +214,7 @@
     velo.style.bottom = (nav && !nav.hidden ? window.innerHeight - nav.getBoundingClientRect().top : 0) + 'px';
     document.body.appendChild(velo);
     nav.classList.add('con-desplegable'); if (boton) boton.classList.add('abierto');
+    if (U.atrasAbrir) dpAtras = U.atrasAbrir(function () { dpAtras = null; cerrarDesplegable(); });
     var on = caja.querySelector('.dp-f.on'); if (on) setTimeout(function () { on.scrollIntoView({ block: 'nearest' }); }, 0);
   }
   function filaDp(on, icono, titulo, sub, subRojo, pill, alElegir, attr) {
@@ -298,7 +302,48 @@
     desplegable('novedades', 'Novedades', filas, nueva);
   }
 
+  // v0.45 · «Atrás» del móvil (Carlos, 24 dic: «en la mayoría de aplicaciones le das hacia atrás y se va a una pantalla
+  // anterior»): cada pantalla que se abre apunta adónde volver. Entre las de la barra de abajo (Turnos, Novedades, Datos,
+  // Informes) no se acumulan: «Atrás» vuelve a donde se entró (normalmente Inicio). Volver a una pantalla que ya está
+  // detrás (con «‹ Volver» o la barra) quita lo de encima. En Inicio, «Atrás» sale de la app, como en cualquier app.
+  // En false, como antes. Las hojas, los paneles de abajo y el menú del perfil se cierran con «Atrás» (js/ui.js).
+  var ATRAS_PANTALLAS = true, pilaPant = [], volviendo = false;
+  var PANT_BARRA = ['cuadrante', 'novedades', 'personas', 'clientes', 'horas', 'semana', 'cambios', 'horario'];
+  function pantallaRaiz() { return INICIO_ABAJO && veCuadrante() ? 'menu' : TRES_PESTANAS ? 'cuadrante' : 'semana'; }
+  function fotoPantalla() {
+    return { p: pestana, s: seccion, c: comSel, m: mesSel, f: fichaCom, fv: fichaVuelve, it: infTipo, ic: infCom, hm: horasMesSel, y: window.scrollY || 0 };
+  }
+  function volverAFoto(f) {
+    seccion = f.s; comSel = f.c; mesSel = f.m; fichaCom = f.f; fichaVuelve = f.fv; infTipo = f.it; infCom = f.ic; horasMesSel = f.hm;
+    volviendo = true;
+    try { ir(f.p); } finally { volviendo = false; }
+    if (f.y) setTimeout(function () { window.scrollTo(0, f.y); }, 30);
+  }
+  function anotarPantalla(p) {
+    if (!ATRAS_PANTALLAS || volviendo || !U.atrasAbrir || p === pestana) return;
+    var cortar = function (i) { if (i < pilaPant.length) { U.atrasQuitar(pilaPant[i].id); pilaPant.length = i; } };
+    if (p === pantallaRaiz()) return cortar(0);
+    for (var i = pilaPant.length - 1; i >= 0; i--) if (pilaPant[i].foto.p === p) return cortar(i);
+    if (PANT_BARRA.indexOf(p) >= 0) {
+      if (PANT_BARRA.indexOf(pestana) >= 0 && pilaPant.length) return;   // de una de la barra a otra: no se acumula
+      // Desde algo abierto dentro de una de la barra (p. ej. la página de una comunidad), a la barra: se quita lo de encima.
+      for (var j = 0; j < pilaPant.length; j++) if (PANT_BARRA.indexOf(pilaPant[j].foto.p) >= 0) { cortar(j); if (pilaPant.length) return; break; }
+    }
+    var e = { foto: fotoPantalla() };
+    e.id = U.atrasAbrir(function () { var k = pilaPant.indexOf(e); if (k >= 0) pilaPant.length = k; volverAFoto(e.foto); });
+    pilaPant.push(e);
+  }
+  // Al abrir la app en otra pantalla (vuelve donde estaba), «Atrás» lleva primero a Inicio.
+  function pilaInicial() {
+    pilaPant = [];
+    if (!ATRAS_PANTALLAS || !U.atrasAbrir || pestana === pantallaRaiz() || !veCuadrante()) return;
+    var f = { p: pantallaRaiz(), s: null, c: comSel, m: mesSel, f: null, fv: 'clientes', it: infTipo, ic: infCom, hm: horasMesSel, y: 0 }, e = { foto: f };
+    e.id = U.atrasAbrir(function () { pilaPant = []; volverAFoto(f); });
+    pilaPant.push(e);
+  }
+
   function ir(p) {
+    anotarPantalla(p);
     pestana = p; cerrarPerfil(); cerrarDesplegable();
     if (typeof quitarSiguiente === 'function' && !irADia) quitarSiguiente();
     if (p === 'menu') seccion = null;
@@ -1091,8 +1136,10 @@
         h('button', { type: 'button', clase: 'ct-cerrar', 'aria-label': 'Cerrar', onclick: cerrar }, '×')),
       h('p', { clase: 'ct-nota' }, h('i', { clase: 'ct-rojo' }), 'En rojo, lo que no es lo de siempre. Gire el móvil para verlo más grande.'),
       cuerpoT);
-    function cerrar() { capa.remove(); document.body.classList.remove('sin-scroll'); }
+    var idA = null;
+    function cerrar() { capa.remove(); document.body.classList.remove('sin-scroll'); if (idA != null) U.atrasQuitar(idA); idA = null; }
     document.body.appendChild(capa); document.body.classList.add('sin-scroll');
+    if (U.atrasAbrir) idA = U.atrasAbrir(function () { idA = null; cerrar(); });
   }
 
   // Quién hace un turno: ese día, todos los mismos días de la semana del mes o hasta una fecha.
@@ -1164,13 +1211,15 @@
     return new Promise(function (resolver) {
       var av = document.getElementById('aviso'); if (av) av.hidden = true;
       var capa = h('div', { clase: 'conf-capa', id: 'conf-dia', role: 'dialog', 'aria-modal': 'true' });
-      function fin(v) { capa.remove(); resolver(v); }
+      var idA = null;
+      function fin(v) { capa.remove(); if (idA != null) U.atrasQuitar(idA); idA = null; resolver(v); }
       capa.appendChild(h('div', { clase: 'conf-caja' },
         total > 1 ? h('p', { clase: 'conf-n', texto: 'Día ' + n + ' de ' + total }) : null,
         h('p', { clase: 'conf-t' }, texto),
         h('button', { type: 'button', clase: 'btn', id: 'conf-si', texto: si, onclick: function () { fin(true); } }),
         h('button', { type: 'button', clase: 'btn sec', id: 'conf-no', texto: total > 1 ? 'No, este día no' : 'No', onclick: function () { fin(false); } })));
       document.body.appendChild(capa);
+      if (U.atrasAbrir) idA = U.atrasAbrir(function () { idA = null; fin(false); });
     });
   }
   async function confirmarDias(lst, elegido, com) {
@@ -2969,7 +3018,7 @@
       h('h1', { texto: x ? 'Cambiar la novedad' : 'Novedad' })));
     var c = cuerpo(); c.classList.add('nov-pantalla');
     if (sinDatos(c)) return;
-    c.appendChild(formNovedadCampos(x, function () { pestana = atras; novEdita = null; if (BARRA_SECCION && INICIO_ABAJO && !PESTANAS_ABAJO) pintarTabs(); }));
+    c.appendChild(formNovedadCampos(x, function () { anotarPantalla(atras); pestana = atras; novEdita = null; if (BARRA_SECCION && INICIO_ABAJO && !PESTANAS_ABAJO) pintarTabs(); }));
   }
   function formNovedadCampos(x, alTerminar) {
     var tras = datos.trabajadores.filter(function (t) { return t.activo || (x && String(t.id) === String(x.trabajador_id)); }).map(function (t) { return [t.id, t.nombre]; });
@@ -3201,8 +3250,8 @@
   function pintarFichaCom() {
     var editar = puede('editar_cuadrante'), nueva = fichaCom === 'nueva';
     var com = nueva ? null : datos.comunidades.filter(function (c) { return String(c.id) === String(fichaCom); })[0];
-    if (!nueva && !com) { pestana = 'clientes'; pintar(); return; }
-    if (nueva && !editar) { pestana = 'clientes'; pintar(); return; }
+    if (!nueva && !com) { anotarPantalla('clientes'); pestana = 'clientes'; pintar(); return; }
+    if (nueva && !editar) { anotarPantalla('clientes'); pestana = 'clientes'; pintar(); return; }
     vista.appendChild(h('div', { clase: 'tit fc-tit' },
       h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'ficha-volver', onclick: function () { ir(fichaVuelve || 'clientes'); } }, ic('izq', 15), fichaVuelve && fichaVuelve !== 'clientes' ? (fichaVuelve === 'cuadrante' ? 'Turnos' : 'Volver') : 'Comunidades')),
       h('h1', { texto: nueva ? 'Añadir una comunidad' : com.nombre }),
@@ -3219,7 +3268,7 @@
       c.appendChild(formulario(cc.nodos.concat([h('div', { clase: 'sec fc-sec' }, h('h2', { texto: 'Turnos de siempre' })), lista]), 'Guardar la comunidad', async function (fm) {
         var turno = irTurno; irTurno = false;
         var r = await B.llamar('guardar_comunidad_turnos', { p: cc.datos(fm) });
-        if (r && r.id) fichaCom = r.id; else { pestana = 'clientes'; }
+        if (r && r.id) fichaCom = r.id; else { anotarPantalla('clientes'); pestana = 'clientes'; }
         U.avisar('Comunidad añadida.');
         await recargar();
         if (turno && r && r.id) { var nc = datos.comunidades.filter(function (x) { return String(x.id) === String(r.id); })[0]; if (nc) formPuesto(null, nc); }
@@ -3619,9 +3668,12 @@
     var fondo = h('div', { clase: 'perfil-fondo', id: 'perfil-fondo', onclick: cerrarPerfil });
     document.body.appendChild(fondo); document.body.appendChild(pm);
     boton.setAttribute('aria-expanded', 'true');
+    if (U.atrasAbrir) perfilAtras = U.atrasAbrir(function () { perfilAtras = null; cerrarPerfil(); });
   }
+  var perfilAtras = null;
   function cerrarPerfil() {
     ['perfil-menu', 'perfil-fondo'].forEach(function (id) { var x = $(id); if (x) x.remove(); });
+    if (perfilAtras != null) { U.atrasQuitar(perfilAtras); perfilAtras = null; }
     if ($('yo')) $('yo').setAttribute('aria-expanded', 'false');
   }
 

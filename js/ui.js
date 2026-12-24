@@ -105,17 +105,58 @@
     return null;
   }
 
+  // ---------- v0.45 · el botón «Atrás» del móvil ----------
+  // Carlos (24 dic): «en la mayoría de aplicaciones le das hacia atrás y se va a una pantalla anterior; en esta se sale
+  // y hace cosas raras». Cada cosa que se abre (una hoja, un panel, el menú del perfil, otra pantalla) apunta una entrada
+  // en el historial del navegador; «Atrás» cierra lo último que se abrió. Si se cierra desde la app (la X, tocar fuera,
+  // Guardar), su entrada se quita sola. Una entrada que se quita y otra que se abre seguidas se reutilizan, sin moverse.
+  // En false (o con window.TURNOS_SIN_ATRAS), como antes: «Atrás» sale de la app.
+  var ATRAS = !raiz.TURNOS_SIN_ATRAS && !!(raiz.history && raiz.history.pushState);
+  var pilaAtras = [], atrasN = 0, sobran = 0, ignorar = 0, vaciar = null;
+  function atrasAbrir(alVolver) {
+    if (!ATRAS) return null;
+    var id = ++atrasN;
+    pilaAtras.push({ id: id, fn: alVolver });
+    try {
+      if (sobran > 0) { sobran--; history.replaceState({ turnosAtras: id }, ''); }
+      else history.pushState({ turnosAtras: id }, '');
+    } catch (e) {}
+    return id;
+  }
+  function atrasQuitar(id) {
+    if (!ATRAS || id == null) return;
+    for (var i = pilaAtras.length - 1; i >= 0; i--) if (pilaAtras[i].id === id) break;
+    if (i < 0) return;
+    sobran += pilaAtras.length - i; pilaAtras.length = i;
+    if (!vaciar) vaciar = setTimeout(function () {
+      vaciar = null;
+      if (sobran > 0) { var n = sobran; sobran = 0; ignorar++; history.go(-n); }
+    }, 0);
+  }
+  function atrasVaciar() { if (pilaAtras.length) atrasQuitar(pilaAtras[0].id); }
+  function atrasHay(id) { for (var i = 0; i < pilaAtras.length; i++) if (pilaAtras[i].id === id) return true; return false; }
+  if (ATRAS) raiz.addEventListener('popstate', function (ev) {
+    if (ignorar > 0) { ignorar--; return; }
+    var e = pilaAtras.pop();
+    if (e) { try { e.fn(); } catch (err) { if (raiz.console) console.error(err); } return; }
+    // Entradas que quedaron de antes de recargarse la app (se actualizó sola o el móvil la cerró): se saltan solas.
+    if (ev && ev.state && ev.state.turnosAtras) history.back();
+  });
+  function atrasCuenta() { return pilaAtras.length; }
+
   // ---------- hoja que sube desde abajo ----------
   var velo = document.getElementById('velo');
   var hojaCuerpo = document.getElementById('hoja');
+  var hojaAtras = null;
   function abrirHoja(titulo, cuerpo) {
     hojaCuerpo.innerHTML = '';
     if (titulo) hojaCuerpo.appendChild(typeof titulo === 'string' ? h('h3', { texto: titulo }) : titulo);
     hojaCuerpo.appendChild(cuerpo);
+    if (velo.hidden || !atrasHay(hojaAtras)) hojaAtras = atrasAbrir(function () { hojaAtras = null; cerrarHoja(); });
     velo.hidden = false;
     velo.querySelector('.hoja').scrollTop = 0;
   }
-  function cerrarHoja() { velo.hidden = true; hojaCuerpo.innerHTML = ''; }
+  function cerrarHoja() { velo.hidden = true; hojaCuerpo.innerHTML = ''; if (hojaAtras != null) { atrasQuitar(hojaAtras); hojaAtras = null; } }
   if (velo) velo.addEventListener('click', function (e) { if (e.target === velo) cerrarHoja(); });
 
   // v0.26.4 · Pregunta de la app (Carlos, 20 dic: «pasa las demás preguntas a la hoja de la app»): en lugar de la
@@ -124,7 +165,8 @@
   function preguntar(o) {
     return new Promise(function (listo) {
       var viejo = document.getElementById('preg'); if (viejo) viejo.remove();
-      var fin = function (r) { capa.remove(); document.removeEventListener('keydown', tecla); listo(r); };
+      var idA = null;
+      var fin = function (r) { capa.remove(); document.removeEventListener('keydown', tecla); if (idA != null) atrasQuitar(idA); idA = null; listo(r); };
       var tecla = function (e) { if (e.key === 'Escape') fin(false); };
       var capa = h('div', { clase: 'velo velo-preg', id: 'preg' },
         h('div', { clase: 'hoja salir-preg preg', role: 'alertdialog', 'aria-modal': 'true' },
@@ -137,6 +179,7 @@
       capa.addEventListener('click', function (e) { if (e.target === capa) fin(false); });
       document.addEventListener('keydown', tecla);
       document.body.appendChild(capa);
+      idA = atrasAbrir(function () { idA = null; fin(false); });
     });
   }
 
@@ -161,5 +204,6 @@
   raiz.TurnosUI = { h: h, ic: ic, hoy: hoy, deClave: deClave, mayus: mayus, diaNombre: diaNombre, diaCorto: diaCorto,
     fechaLarga: fechaLarga, fechaCorta: fechaCorta, fechaBanda: fechaBanda, diaMesC: diaMesC, rangoLargo: rangoLargo, rangoDias: rangoDias,
     iniciales: iniciales, mapa: mapa, abrirHoja: abrirHoja, cerrarHoja: cerrarHoja, preguntar: preguntar, avisar: avisar,
+    atrasAbrir: atrasAbrir, atrasQuitar: atrasQuitar, atrasHay: atrasHay, atrasVaciar: atrasVaciar, atrasCuenta: atrasCuenta,
     campo: campo, entrada: entrada, selector: selector, DIAS: DIAS, MESES: MESES };
 })(this);

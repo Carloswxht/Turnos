@@ -35,6 +35,11 @@
     var coms = c.comunidades.filter(function (x) { return x.activo !== false; });
 
     cerrarCalendario();
+    ultimo = { contenedor: contenedor, c: c };
+    if (U.atrasAbrir) {
+      if (sel !== hoy && diaAtras == null) diaAtras = U.atrasAbrir(function () { diaAtras = null; sel = U.hoy(); if (ultimo && document.body.contains(ultimo.contenedor)) pintar(ultimo.contenedor, ultimo.c); });
+      else if (sel === hoy && diaAtras != null) { U.atrasQuitar(diaAtras); diaAtras = null; }
+    }
     contenedor.innerHTML = '';
     document.body.classList.add('con-dias');
     var cu = h('div', { clase: 'cuerpo enc' });
@@ -128,10 +133,13 @@
   // v0.10.17: calendario de hoy hasta el último día programado, un mes debajo de otro (L a D), encima de la barra de abajo.
   // Los días con turnos se pueden tocar; los que no tienen, en gris. Hoy con un aro y el elegido relleno del color de la empresa.
   var LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
+  // v0.45 · «Atrás» del móvil: cierra el calendario y, mirando otro día, vuelve a hoy (después, sale de la app).
+  var calAtras = null, diaAtras = null, ultimo = null;
   function cerrarCalendario() {
     var v = document.getElementById('enc-cal');
     if (!v) return false;
     v.parentNode.removeChild(v);
+    if (calAtras != null) { U.atrasQuitar(calAtras); calAtras = null; }
     var b = document.querySelector('#enc-dias .abierto'); if (b) b.classList.remove('abierto');
     // v0.10.24: los que estaban elegidos vuelven a resaltar al cerrar el calendario.
     Array.prototype.forEach.call(document.querySelectorAll('#enc-dias .era-on'), function (x) { x.classList.remove('era-on'); x.classList.add('on'); });
@@ -176,6 +184,7 @@
     // v0.10.24: con el calendario abierto, solo resalta «Calendario» (no dos botones a la vez).
     Array.prototype.forEach.call(document.querySelectorAll('#enc-dias .on'), function (x) { if (x !== boton) { x.classList.remove('on'); x.classList.add('era-on'); } });
     boton.classList.add('abierto');
+    if (U.atrasAbrir) calAtras = U.atrasAbrir(function () { calAtras = null; cerrarCalendario(); });
     var elegido = caja.querySelector('.on') || caja.querySelector('.hoy');
     if (elegido) meses.scrollTop = Math.max(0, elegido.offsetTop - meses.offsetTop - 60);
   }
@@ -199,13 +208,14 @@
 
   function ocultar() {
     cerrarCalendario();
+    if (diaAtras != null) { U.atrasQuitar(diaAtras); diaAtras = null; }
     var dias = document.getElementById('enc-dias');
     if (dias) { dias.hidden = true; dias.innerHTML = ''; }
     document.body.classList.remove('con-dias');
   }
 
   // v0.10.21 (Carlos: «que cuando la cierra vuelva a hoy, que cuando la abra vuelva a hoy»): al volver a la app, otra vez hoy.
-  function aHoy() { sel = null; cerrarCalendario(); }
+  function aHoy() { sel = null; cerrarCalendario(); if (diaAtras != null) { U.atrasQuitar(diaAtras); diaAtras = null; } }
 
   raiz.TurnosEncargado = { pintar: pintar, ocultar: ocultar, aHoy: aHoy, tareas: tareas };
 })(this);
