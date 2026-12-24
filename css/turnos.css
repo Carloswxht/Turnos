@@ -1545,3 +1545,25 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .ficha-com .fc-archivar { display: block; width: 100%; margin: 26px 0 8px; min-height: 48px; background: none; border: 0; font: inherit; font-size: 15.5px; color: #C62828; }
 .ficha-com .fc-archivar.rec { color: var(--azul); }
 .ficha-com form > .btn[type=submit] { margin-top: 20px; }
+
+/* v0.42 · Inicio del dueño: «Su equipo» con lo pendiente de cada persona */
+.ini-equipo .eq-hoy { display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; border: 1px solid #E3E6E9; border-radius: 16px; padding: 14px 16px; margin-bottom: 22px; font: inherit; font-size: 16.5px; color: var(--texto, #15171A); text-align: left; }
+.ini-equipo .eq-hoy span { flex: 1; } .ini-equipo .eq-hoy b { font-weight: 600; }
+.ini-equipo .eq-hoy svg { color: #9AA0A8; flex: none; }
+.ini-equipo .eq-pt { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--ok); }
+.ini-equipo .mal > .eq-pt { background: var(--mal); } .ini-equipo .av > .eq-pt { background: #D9A21B; }
+.ini-equipo .eq-hoy.mal b { color: var(--mal); }
+.eq-per { background: #fff; border: 1px solid #E3E6E9; border-radius: 20px; margin-bottom: 14px; overflow: hidden; }
+.eq-cab { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.eq-cab .ava { width: 40px; height: 40px; border-radius: 50%; background: var(--marca-s); color: var(--marca-o, var(--azul)); display: grid; place-items: center; font-weight: 600; font-size: 15px; flex: none; }
+.eq-cab .t { flex: 1; min-width: 0; } .eq-cab .t b { display: block; font-size: 18px; font-weight: 600; } .eq-cab .t span { font-size: 13.5px; color: #7A808A; }
+.eq-est { font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 999px; flex: none; }
+.eq-est.mal { background: var(--mal-s); color: var(--mal); } .eq-est.av { background: #FBF3E0; color: #9A6B00; } .eq-est.ok { background: var(--ok-s); color: var(--ok); }
+.eq-tarea { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 16px; border: 0; border-top: 1px solid #EDEEF0; background: none; font: inherit; color: inherit; text-align: left; }
+.eq-tarea:active { background: var(--marca-s); }
+.eq-tarea .eq-pt { margin-top: 7px; } .eq-tarea svg { color: #B5BAC1; flex: none; margin-top: 3px; }
+.eq-txt { flex: 1; min-width: 0; } .eq-txt b { display: block; font-size: 16px; font-weight: 500; } .eq-txt small { display: block; font-size: 13.5px; color: #7A808A; margin-top: 2px; }
+.eq-tarea.mal .eq-txt small { color: var(--mal); }
+.eq-hist { display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 6px; margin-top: 6px; border: 0; background: none; font: inherit; font-size: 15.5px; color: var(--azul); font-weight: 600; text-align: left; }
+.eq-hist span { flex: 1; }
+.premium .eq-hist { color: var(--oscuro, var(--azul)); }
