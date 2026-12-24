@@ -1,6 +1,6 @@
 # PLATAFORMA · las bases de todo el plan de autonomIA Lab
 
-> **Versión de las bases: 25 (19 dic 2026).** Al empezar una sesión, comparar este número con la copia maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`); si la de aquí es más antigua, copiarse la maestra como dice «Cómo se actualiza este archivo» antes de trabajar. Cada cambio en este archivo sube el número.
+> **Versión de las bases: 26 (19 dic 2026).** Al empezar una sesión, comparar este número con la copia maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`); si la de aquí es más antigua, copiarse la maestra como dice «Cómo se actualiza este archivo» antes de trabajar. Cada cambio en este archivo sube el número.
 >
 > **Archivo común a todos los repositorios de autonomIA Lab.** Es idéntico en cada uno (`AutonomIA-Lab`, `multibar-platform`, `gymbro`, `SueloPro`, `Sueloslagiralda-web`, `Turnos` y los que vengan). La **copia maestra** está en el repositorio `AutonomIA-Lab` y solo se cambia allí; cada repositorio se copia la maestra él mismo. Lo propio de cada producto va en el `CLAUDE.md` de su repositorio, no aquí.
 
@@ -123,6 +123,17 @@ Revisión del 19 dic (solo leer): MultiBar sube el logo a Supabase Storage (buck
 4. **Lo que ya existe no se rompe:** un logo guardado de otra forma (`data:` en Gymbro, dirección pegada en SueloPro y Turnos) sigue funcionando hasta que el dueño suba uno nuevo; luego se pasa al bucket.
 5. **Pruebas (bases v22):** subir, ver el logo en la app, en la entrada con el enlace del negocio y en un correo de prueba; quitarlo; que el dueño de un negocio no pueda subir ni cambiar el logo de otro; archivo demasiado grande o que no es imagen.
 - **Cómo se pone en marcha:** como en la v22, cada sesión al copiarse estas bases revisa su app contra estos 5 puntos y se lo propone a Carlos en una línea («Logo v24: el dueño aún no puede subirlo. ¿Lo hago?»); lo hace con su «sí». Encargo para el `CLAUDE.md` de cada producto: «el dueño sube su logo desde su panel (bases v24)».
+
+## Decisiones del 19 dic (Carlos): prohibido borrar datos, y limpiar el código sin rehacerlo
+- **Prohibido borrar datos de la base**, en todos los productos y todas las sesiones. Ninguna sesión de Claude manda SQL con `DELETE`, `DROP` ni `TRUNCATE`, ni vacía o reemplaza tablas con datos de clientes (pedidos, socios, presupuestos, cuentas, turnos…). Lo que sobra se retira sin borrarlo: un dato, con un estado («de baja», «archivado»); una función, quitándole el permiso (`revoke`); una tabla vieja, pasándola a una carpeta de archivo. Si algún día hay que borrar algo de verdad (por ejemplo, porque una persona pide por ley que se borren sus datos), se explica a Carlos qué se borra y por qué, y lo pega él a mano en el SQL Editor.
+- **Lo que hace la app para el cliente** (por ejemplo, quitar un plato de la carta) se programa, siempre que se pueda, como «ocultar» o «de baja», no como borrar, para poder deshacerlo.
+- **Limpieza del código por partes, nunca rehacer una app desde cero:** cada arreglo vive en el código y rehacerla los perdería. En cada hito (una versión grande, antes del primer cliente de pago) se ordena una parte cada vez, con cuatro seguros:
+  1. Todo queda en el historial de GitHub y en la última etiqueta `…-estable`.
+  2. Solo se quita lo que se demuestra que nadie usa (buscando en el código y en la base); lo que se retira va a la carpeta de archivo.
+  3. Las pruebas pasan antes y después; si falla una, no se publica.
+  4. **La limpieza toca solo el código, nunca la base.** Si la base necesita un cambio, va aparte: su `.sql` en `datos/cambios/`, probado antes y con el «sí» de Carlos.
+- Cada limpieza va en su propio PR, solo de orden (sin funciones nuevas), dice qué se quitó y por qué, y espera el «fusiona» de Carlos.
+- Antes de una app o una función grande: una ficha corta (qué hace, pantallas, qué guarda) con el «sí» de Carlos, y se construye de una vez; así hay menos parches.
 
 ## Repositorios, dominios y sesiones
 - `Carloswxht/multibar-platform` → MultiBar, `https://carta.autonomialab.es` (GitHub Pages).
