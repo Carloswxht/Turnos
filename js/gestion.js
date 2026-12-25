@@ -3286,6 +3286,9 @@
   // Una comunidad nueva se rellena en la misma página: nombre, dirección, «Añadir un turno» (guarda antes la comunidad) y
   // «Guardar la comunidad». En false, la hoja de antes (v0.40.2).
   var FICHA_COMUNIDAD = true, fichaCom = null, fichaVuelve = 'clientes';
+  // v0.48 (Carlos, 25 dic): «Editar» debajo de la tarjeta de datos, a la derecha; «Turnos de siempre | 4 turnos» en una línea;
+  // la tarjeta de datos en el color suave de la empresa, como la de «Cambiar turno». En false, como la v0.41.
+  var FICHA_EDITAR_ABAJO = true;
   function fichaOn() { return FICHA_COMUNIDAD && TRES_PESTANAS; }
   function abrirFicha(com) { fichaCom = com ? com.id : 'nueva'; fichaVuelve = 'clientes'; ir('comunidad'); }
   function fichaDesdeTurnos() { return pestana === 'comunidad' && fichaVuelve !== 'clientes'; }
@@ -3305,7 +3308,7 @@
     vista.appendChild(h('div', { clase: 'tit fc-tit' },
       h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'ficha-volver', onclick: function () { ir(fichaVuelve || 'clientes'); } }, ic('izq', 15), fichaVuelve && fichaVuelve !== 'clientes' ? (fichaVuelve === 'cuadrante' ? 'Turnos' : 'Volver') : 'Comunidades')),
       h('h1', { texto: nueva ? 'Añadir una comunidad' : com.nombre }),
-      !nueva && editar ? h('button', { type: 'button', clase: 'fc-editar', id: 'ficha-editar', onclick: function () { formCliente(com); } }, 'Editar') : null));
+      !nueva && editar && !(FICHA_EDITAR_ABAJO && esPremium()) ? h('button', { type: 'button', clase: 'fc-editar', id: 'ficha-editar', onclick: function () { formCliente(com); } }, 'Editar') : null));
     var c = cuerpo(); c.classList.add('ficha-com');
     function anadirFila(alTocar) {
       return h('button', { type: 'button', clase: 'f fc-add', id: 'ficha-anadir-turno', onclick: alTocar }, h('span', { clase: 'fc-mas' }, ic('mas', 16)), 'Añadir un turno');
@@ -3333,7 +3336,12 @@
     if (!com.activo) datosCaja.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('small', { texto: 'Estado' }), h('b', { clase: 'gris', texto: 'Archivada: no sale en el cuadrante' }))));
     c.appendChild(datosCaja);
     var ps = puestosDe(com.id).filter(function (p) { return p.activo !== false; });
-    c.appendChild(h('div', { clase: 'sec fc-sec' }, h('h2', { texto: 'Turnos de siempre' }), ps.length ? h('span', { clase: 'fc-n', texto: ps.length + (ps.length === 1 ? ' turno' : ' turnos') }) : null));
+    var nTxt = ps.length ? ps.length + (ps.length === 1 ? ' turno' : ' turnos') : '';
+    if (FICHA_EDITAR_ABAJO && esPremium()) {
+      datosCaja.classList.add('fc-suave');
+      if (editar) c.appendChild(h('div', { clase: 'fc-acc' }, h('button', { type: 'button', clase: 'fc-editar2', id: 'ficha-editar', onclick: function () { formCliente(com); } }, ic('lapiz', 16), 'Editar datos')));
+      c.appendChild(h('div', { clase: 'sec fc-sec fc-sec2' }, h('h2', {}, 'Turnos de siempre', nTxt ? h('span', { clase: 'fc-n2' }, h('i', { clase: 'fc-barra' }), nTxt) : null)));
+    } else c.appendChild(h('div', { clase: 'sec fc-sec' }, h('h2', { texto: 'Turnos de siempre' }), nTxt ? h('span', { clase: 'fc-n', texto: nTxt }) : null));
     var lista = h('div', { clase: 'card lst fc-turnos', id: 'ficha-turnos' });
     ps.forEach(function (p) {
       var txt = personasPuesto(p);

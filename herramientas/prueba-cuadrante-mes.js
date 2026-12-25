@@ -1039,6 +1039,11 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.fichaCom = { titulo: await d.$eval('#vista .fc-tit h1', (x) => x.innerText).catch(() => null), editar: await d.locator('#ficha-editar').count(),
     turnos: await d.locator('#ficha-turnos .fc-turno').count(), dias: await d.locator('#ficha-turnos .fc-dias i.si').count(),
     viejo: await d.locator('#ficha-siempre').count(), datosOn: await d.$eval('#tabs [data-p="personas"]', (x) => x.classList.contains('on')).catch(() => null) };
+  // v0.48: «Editar datos» debajo de la tarjeta (no arriba), «Turnos de siempre | N turnos» en una línea, tarjeta en el color suave.
+  res.fichaCom.v48 = await d.evaluate(() => { const e = document.querySelector('#ficha-editar'), dc = document.querySelector('.fc-datos'), sec = document.querySelector('.fc-sec2 h2');
+    return { arriba: !!document.querySelector('.fc-tit #ficha-editar'), debajo: !!(e && dc && e.getBoundingClientRect().top > dc.getBoundingClientRect().bottom), derecha: !!(e && e.getBoundingClientRect().right > innerWidth - 40),
+      titulo: sec ? sec.innerText.replace(/\s+/g, ' ') : null, suave: dc ? getComputedStyle(dc).backgroundColor !== 'rgb(255, 255, 255)' : null, ancho: document.documentElement.scrollWidth <= innerWidth }; });
+  if (res.fichaCom.v48.arriba || !res.fichaCom.v48.debajo || !res.fichaCom.v48.derecha || !/^Turnos de siempre \d+ turnos?$/.test(res.fichaCom.v48.titulo || '') || !res.fichaCom.v48.suave || !res.fichaCom.v48.ancho) errores.push('v0.48 ficha: ' + JSON.stringify(res.fichaCom.v48));
   await d.screenshot({ path: CAP + '/m86-ficha-comunidad.png' });
   await d.click('#ficha-turnos .fc-turno >> nth=0'); await d.waitForTimeout(300);
   res.fichaCom.formTurno = await d.locator('#hoja input[name=desde]').count();
