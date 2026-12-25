@@ -231,7 +231,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.evaluate(() => { document.querySelector('#velo .hoja').scrollTop = 0; }); await d.waitForTimeout(350);
   tp.mini.subir = await miniVer();
   tp.mini.desc = await d.evaluate(() => { const sm = [...document.querySelectorAll('#hoja .op small')]; return { ceros: sm.filter((x) => /: 0 h/.test(x.textContent)).length, rojosMal: sm.filter((x) => /^Sin descanso/.test(x.textContent) && (!x.classList.contains('sin-desc') || getComputedStyle(x).color !== 'rgb(180, 35, 24)')).length, rojos: sm.filter((x) => /^Sin descanso/.test(x.textContent)).length }; });
-  if (!tp.mini.antes || tp.mini.antes.on || !tp.mini.abajo.on || !tp.mini.abajo.arriba || !/\d+ · \d+:\d\d a \d+:\d\d/.test(tp.mini.abajo.texto) || !tp.mini.abajo.cabe || tp.mini.subir.on || tp.mini.desc.ceros || tp.mini.desc.rojosMal)
+  // v0.63: franja apagada (Carlos: «quítala»): al bajar no debe salir.
+  if (tp.mini.antes || tp.mini.abajo || tp.mini.subir || tp.mini.desc.ceros || tp.mini.desc.rojosMal) errores.push('turnoMiniApagada: ' + JSON.stringify(tp.mini));
+  else if (false && (!tp.mini.antes || tp.mini.antes.on || !tp.mini.abajo.on || !tp.mini.abajo.arriba || !/\d+ · \d+:\d\d a \d+:\d\d/.test(tp.mini.abajo.texto) || !tp.mini.abajo.cabe || tp.mini.subir.on || tp.mini.desc.ceros || tp.mini.desc.rojosMal))
     errores.push('turnoMini: ' + JSON.stringify(tp.mini));
   await d.click('#turno-cerrar'); await d.waitForTimeout(250);
   tp.cierra = await d.locator('#velo').isHidden();

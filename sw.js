@@ -1,7 +1,7 @@
 /* Turnos · funciona aunque falle la conexión (la voz sí necesita internet). */
-var VERSION = 'turnos-v0.62';
-var ARCHIVOS = ['./', 'index.html', 'css/turnos.css?v=0.62', 'js/vendor/supabase-2.120.0.js', 'js/conexion.js?v=0.62', 'js/marca.js?v=0.62', 'js/cuadrante.js?v=0.62',
-  'js/datos-ejemplo.js?v=0.62', 'js/respuestas.js?v=0.62', 'js/ui.js?v=0.62', 'js/conserje.js?v=0.62', 'js/tareas.js?v=0.62', 'js/encargado.js?v=0.62', 'js/todos.js?v=0.62', 'js/informe-pdf.js?v=0.62', 'js/excel.js?v=0.62', 'js/gestion.js?v=0.62', 'js/app.js?v=0.62',
+var VERSION = 'turnos-v0.63';
+var ARCHIVOS = ['./', 'index.html', 'css/turnos.css?v=0.63', 'js/vendor/supabase-2.120.0.js', 'js/conexion.js?v=0.63', 'js/marca.js?v=0.63', 'js/cuadrante.js?v=0.63',
+  'js/datos-ejemplo.js?v=0.63', 'js/respuestas.js?v=0.63', 'js/ui.js?v=0.63', 'js/conserje.js?v=0.63', 'js/tareas.js?v=0.63', 'js/encargado.js?v=0.63', 'js/todos.js?v=0.63', 'js/informe-pdf.js?v=0.63', 'js/excel.js?v=0.63', 'js/gestion.js?v=0.63', 'js/app.js?v=0.63',
   'fuentes/inter.woff2', 'manifest.json', 'icons/icono-192.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));
