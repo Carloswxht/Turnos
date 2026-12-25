@@ -123,6 +123,12 @@ for f in datos/cambios/2026-12-24-turnos-limpiadora.sql datos/cambios/2026-12-24
   psql -q -X -v ON_ERROR_STOP=1 -d turnos_limpiadora -f $f
 done
 psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_limpiadora -f pruebas/limpiadora.test.sql | tail -1
+# v0.54: «Permiso sin sueldo» y «Falta sin justificar» (dos veces: no rompe).
+dropdb --if-exists turnos_matiz && createdb turnos_matiz
+for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql datos/cambios/2026-12-13-turnos-plataforma.sql datos/cambios/2026-12-13-turnos-enlaces.sql datos/cambios/2026-12-13-turnos-roles.sql datos/cambios/2026-12-13-turnos-cuatro-roles.sql datos/cambios/2026-12-14-turnos-cuadrante-mes.sql datos/cambios/2026-12-18-turnos-borrador.sql datos/cambios/2026-12-18-turnos-novedades.sql datos/cambios/2026-12-19-turnos-manifiesto.sql datos/cambios/2026-12-19-turnos-icono.sql datos/cambios/2026-12-19-turnos-telefonos.sql datos/cambios/2026-12-20-turnos-envio-comunidad.sql datos/cambios/2026-12-20-turnos-esperas.sql datos/cambios/2026-12-20-turnos-historial.sql datos/cambios/2026-12-24-turnos-tareas.sql datos/cambios/2026-12-24-turnos-limpiadora.sql datos/cambios/2026-12-25-turnos-novedades-gestoria.sql datos/cambios/2026-12-25-turnos-novedades-gestoria.sql; do
+  psql -q -X -v ON_ERROR_STOP=1 -d turnos_matiz -f $f
+done
+psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_matiz -f pruebas/matiz.test.sql | tail -1
 
 # La empresa de prueba pasa a ser Timón (como en Supabase), y repetirlo no cambia nada.
 dropdb --if-exists turnos_timon && createdb turnos_timon

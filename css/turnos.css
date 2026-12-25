@@ -1763,3 +1763,7 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 /* v0.53 · «Cambiar turno»: los nombres de los grupos («Suelen trabajar aquí», «Otros libres a esa hora») a la derecha */
 .cm-hoja .opciones .etq.grupo { text-align: right; }
 .premium .to-clara .etq.tc-por { margin-bottom: 4px; }
+
+/* v0.54 · Conserje: «Cómo llegar» arriba a la derecha, frente a la hora; «Fichar entrada» debajo de la comunidad */
+.ctab-u .cu-fila.llegar-arriba { align-items: flex-start; }
+.ctab-u .llegar-arriba .como-llegar { flex: 0 0 auto; margin: 0 -4px 0 8px; padding: 0 4px; white-space: nowrap; font-size: 16px; }

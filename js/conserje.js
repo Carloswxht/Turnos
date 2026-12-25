@@ -86,6 +86,7 @@
   // pequeña, sin botón) debajo de la comunidad y «Fichar entrada» debajo; las franjas de los demás días en gris neutro y
   // sin mapa. En false, la v0.50 («Mapa» en cada turno).
   var HOY_DESTACADO = true;
+  var LLEGAR_ARRIBA = true;
   function comoLlegar(t) {
     var url = U.mapa(t);
     if (!url) return null;
@@ -186,7 +187,10 @@
             if (ficha) fichaPuesto = true;
             if (HOY_DESTACADO) {
               // v0.51: «Cómo llegar» solo en el primer día de la tabla (normalmente hoy), debajo de la comunidad.
-              der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-txt' }, hh, cc, n === 0 ? comoLlegar(t) : null), ficha ? botonFichar() : null));
+              // v0.54 (Carlos: «Ver mapa… arriba, a la derecha… enfrente del horario y fichar debajo de la comunidad»):
+              // «Cómo llegar» a la derecha de la hora y «Fichar entrada» justo debajo de la comunidad.
+              if (LLEGAR_ARRIBA) der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila llegar-arriba' }, h('div', { clase: 'cu-txt' }, hh, cc), n === 0 ? comoLlegar(t) : null), ficha ? botonFichar() : null));
+              else der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-txt' }, hh, cc, n === 0 ? comoLlegar(t) : null), ficha ? botonFichar() : null));
               return;
             }
             der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila' }, h('div', { clase: 'cu-txt' }, hh, cc), mapaTurno(t)), ficha ? botonFichar() : null));
