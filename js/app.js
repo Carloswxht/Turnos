@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.46';
+  var VERSION = '0.47';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -30,6 +30,11 @@
   var DISENO_PREMIUM = true;
   var premium = DISENO_PREMIUM && !window.TURNOS_SIN_PREMIUM;
   document.documentElement.classList.toggle('premium', premium);
+  // v0.47 · Cada día del mes con su banda de color (Carlos, 25 dic: «cada fecha debería tener un fondito… para que se
+  // diferencien los días»): banda suave del color de la empresa que se queda arriba al deslizar; hoy, rellena del
+  // color oscuro; los días pasados, gris. Estilo en css/turnos.css (bloque «v0.47»). En false, la fecha sin fondo.
+  var BANDA_FECHA = true;
+  document.documentElement.classList.toggle('banda-fecha', premium && BANDA_FECHA);
   var partesMarca = { avatar: $('logo'), titulo: CABECERA_PRODUCTO ? null : $('empresa') };
   var marcaDeCuenta = false, marcaEnlace = null;
   function ponerMarca(marca, guardarla) {

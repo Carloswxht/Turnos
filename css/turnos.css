@@ -1694,3 +1694,17 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .premium .velo-pag .tc-quitar { margin-bottom: 18px; }
 .premium .tp-cab .q b[data-de="empresa"] { font-size: 13px; font-weight: 500; letter-spacing: 2.4px; text-transform: uppercase; color: rgba(255, 255, 255, .72); text-indent: 2.4px;
   line-height: 1.2; white-space: normal; display: block; }
+
+/* v0.47 · Banda de color en la fecha de cada día del mes (Carlos, 25 dic). Se queda arriba al deslizar. */
+html.premium.banda-fecha .mesl.limpia .banda-dia { margin-top: 14px; }
+html.premium.banda-fecha .mesl.limpia .banda-dia:first-of-type { margin-top: 4px; }
+html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-f,
+html.premium.banda-fecha .mesl.limpia .banda-dia:first-of-type .mesl-f {
+  background: color-mix(in srgb, var(--azul) 9%, #fff); border: 0; border-radius: 10px; padding: 11px 14px; }
+html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-f b { font-size: 12.5px; font-weight: 700; letter-spacing: 1.6px; color: var(--oscuro); }
+html.premium.banda-fecha .mesl.limpia .banda-dia.hoy .mesl-f { background: var(--oscuro); }
+html.premium.banda-fecha .mesl.limpia .banda-dia.hoy .mesl-f b { color: #fff; }
+html.premium.banda-fecha .mesl-dia.pasado .mesl-f { background: #EEEFF1 !important; }
+html.premium.banda-fecha .mesl-dia.pasado .mesl-f b { color: #9AA0A8 !important; }
+html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t { padding-left: 14px; }
+html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
