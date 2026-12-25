@@ -749,6 +749,22 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     // v0.57: el enlace pequeño lleva a Gestoría.
     await d.click('#horas-ir-gestoria'); await d.waitForSelector('#ges-res'); per.irGes = await d.evaluate(() => document.querySelector('#inf-pest .on').textContent);
     await d.click('#inf-pest [data-inf-tab="personas"]'); await d.waitForSelector('#horas-per');
+    // v0.58: al tocar una persona, su página con la tabla día a día; el total = sus horas en la lista y = la suma de las filas.
+    const hpLista = await d.evaluate(() => { const f = document.querySelector('#horas-per .hm-f[data-per]'); return f && { id: f.getAttribute('data-per'), nombre: f.querySelector('b').textContent, horas: f.querySelector('.hm-h').textContent, turnos: f.querySelector('small').textContent }; });
+    await d.click('#horas-per .hm-f[data-per="' + hpLista.id + '"]'); await d.waitForSelector('#hp-tabla');
+    per.hp = await d.evaluate(() => {
+      const num = (t) => parseFloat(String(t).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+      const filas = [...document.querySelectorAll('#hp-tabla .hp-f:not(.hp-cab):not(.hp-tot)')];
+      return { h1: document.querySelector('.tit h1').textContent, total: document.querySelector('#hp-total .hp-h').textContent, res: document.querySelector('#hp-res b').textContent,
+        n: filas.length, suma: Math.round(filas.reduce((a, f) => a + num(f.querySelector('.hp-h').textContent), 0) * 10) / 10,
+        primera: filas[0] && filas[0].innerText, ancho: document.documentElement.scrollWidth, sinSalir: filas.every((f) => f.getBoundingClientRect().right <= 391) };
+    });
+    per.hp.lista = hpLista;
+    await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m97-horas-persona.png' });
+    await d.goBack(); await d.waitForSelector('#horas-per'); per.hp.atras = await d.evaluate(() => document.querySelector('#inf-pest .on').textContent);
+    if (!(per.hp.h1 === hpLista.nombre && per.hp.total === hpLista.horas && per.hp.res === hpLista.horas && per.hp.n === parseInt(hpLista.turnos, 10)
+      && Math.abs(per.hp.suma - (parseFloat(hpLista.horas.replace(/[^\d,]/g, '').replace(',', '.')) || 0)) < 0.11 && per.hp.ancho <= 390 && per.hp.sinSalir && per.hp.atras === 'Horas'))
+      errores.push('horasPersona: ' + JSON.stringify(per.hp));
     await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m81-informes-personas.png' });
     // Sustituciones de la comunidad elegida.
     await d.click('#inf-pest [data-inf-tab="sust"]'); await d.waitForSelector('#ser-sust');
