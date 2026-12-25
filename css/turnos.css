@@ -1745,3 +1745,13 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 .premium .ctab-u .fichar-btn { background: var(--oscuro, var(--marca)); }
 .ctab-u .fichar-btn:active { transform: scale(.98); }
 .ctab-u .fichar-nota { margin: 8px 2px 0; font-size: 15px; color: #4B5260; text-align: center; }
+
+/* v0.51 · Conserje: hoy en el verde claro de la empresa con «Cómo llegar» y «Fichar entrada»; los demás días con franja gris */
+.ctab.v51 .ctab-b { background: #F1F2F4; color: #6B717B; }
+.ctab.v51 .ctab-b b { color: #3F4550; }
+.ctab.v51 .ctab-b.hoy-dest { background: color-mix(in srgb, var(--marca) 16%, #fff); color: #5F6670; }
+.ctab.v51 .ctab-b.hoy-dest b { color: var(--marca-o, var(--marca)); }
+.ctab.v51 .ctab-t.hoy-dest { background: color-mix(in srgb, var(--marca) 8%, #fff); }
+.ctab-u .como-llegar { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 2px 0 -6px -2px; padding: 0 2px;
+  font-size: 17px; font-weight: 600; color: var(--marca-o, var(--marca)); text-decoration: none; }
+.ctab-u .como-llegar:active { opacity: .7; }

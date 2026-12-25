@@ -10,7 +10,7 @@
   var DIAS_VISTA = 14;   // de hoy a dos semanas
   var TIPO = { vacaciones: 'Vacaciones', permiso: 'Permiso', ausencia: 'Ausencia' };
 
-  function horas(c, t) { var x = CU.horasDe(t, c.franjas || {}); return x.desde ? x.desde + ' – ' + x.hasta : ''; }
+  function horas(c, t) { var x = CU.horasDe(t, c.franjas || {}); return x.desde ? x.desde + ' a ' + x.hasta : ''; }
   function porHora(a, b) { return (ORDEN[a.franja] - ORDEN[b.franja]) || CU.ordenHora(a.desde) - CU.ordenHora(b.desde); }
   function nombre(lista, id) { for (var i = 0; i < lista.length; i++) if (lista[i].id === id) return lista[i].nombre; return ''; }
 

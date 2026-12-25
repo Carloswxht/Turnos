@@ -209,7 +209,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const tabs = document.getElementById('tabs'), velo = document.getElementById('velo');
     return { hay: !!(tit && cla && card), tituloOscuro: tit ? rgb(tit).reduce((a, b) => a + b) < 300 : false, h1: tit ? tit.querySelector('h1').textContent : '',
       soloTitulo: tit ? !tit.querySelector('.tc-quien, .tc-contacto, .hi-turno') : false,
-      tarjetaClara: card ? rgb(card).reduce((a, b) => a + b) > 650 : false, horaEnTarjeta: card ? /\d:\d\d – \d/.test(card.querySelector('.tp-hora').textContent) : false,
+      tarjetaClara: card ? rgb(card).reduce((a, b) => a + b) > 650 : false, horaEnTarjeta: card ? /\d:\d\d a \d/.test(card.querySelector('.tp-hora').textContent) : false,
       claraDebajo: tit && cla ? cla.getBoundingClientRect().top < tit.getBoundingClientRect().bottom : false,
       cabecera: !!document.querySelector('#hoja .tp-cab'),
       barra: tabs && !tabs.hidden && tabs.getBoundingClientRect().top >= velo.getBoundingClientRect().bottom - 1,
