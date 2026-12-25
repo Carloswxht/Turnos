@@ -26,7 +26,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_app && createdb turnos_app');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql', 'datos/cambios/2026-12-25-turnos-vistos.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_app' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -316,6 +316,17 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await c.reload(); await c.waitForTimeout(1200);
   res.conserjeManana = (await c.locator(await c.$('#cons-tabla') ? '#cons-tabla' : '.hero >> nth=1').innerText()).replace(/\n+/g, ' | ');
   await c.screenshot({ path: CAP + '/c2-conserje-permiso.png', fullPage: true });
+  // v0.60: el conserje ve «Tiene un cambio en sus turnos» con el día de mañana; al tocar «Entendido» se va y no vuelve.
+  res.cambioAviso = await c.evaluate(() => { const x = document.getElementById('cons-cambio'); return x ? x.innerText.replace(/\n+/g, ' | ') : null; });
+  await c.screenshot({ path: CAP + '/c3-conserje-cambio.png', fullPage: true });
+  if (!res.cambioAviso || !/Tiene un cambio en sus turnos/.test(res.cambioAviso) || !/ahora tiene permiso/.test(res.cambioAviso)) errores.push('cambioAviso: ' + res.cambioAviso);
+  if (await c.locator('#cons-cambio').count()) { await c.click('#cons-entendido'); await c.waitForTimeout(700); }
+  res.cambioVisto = { quitado: await c.locator('#cons-cambio').count() === 0 };
+  await c.reload(); await c.waitForTimeout(1500);
+  res.cambioVisto.trasRecargar = await c.locator('#cons-cambio').count() === 0;
+  if (!res.cambioVisto.quitado || !res.cambioVisto.trasRecargar) errores.push('cambioVisto: ' + JSON.stringify(res.cambioVisto));
+  res.cambioOtros = ['Pepa', 'Antonio', 'Rafael', 'Manuel', 'Lola', 'Carmen'].filter((n) => (res.cambioAviso || '').includes(n));
+  if (res.cambioOtros.length) errores.push('cambio con nombres de otros: ' + res.cambioOtros);
 
   // 5) Administración: todo menos el equipo y el aspecto.
   const ad = await pagina('/', true);

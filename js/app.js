@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.59';
+  var VERSION = '0.60';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -384,6 +384,11 @@
   }
 
   // ---------- conserje: solo sus turnos ----------
+  function fotoIgual(a, b) {
+    if (!a || !b || a.hasta !== b.hasta) return false;
+    var ka = Object.keys(a.dias || {}), kb = Object.keys(b.dias || {});
+    return ka.length === kb.length && kb.every(function (k) { return a.dias[k] === b.dias[k]; });
+  }
   function leerMisTurnos() { try { return JSON.parse(localStorage.getItem(CLAVE_MIS) || 'null'); } catch (e) { return null; } }
   var relojConserje = null;
   function conserje() {
@@ -410,7 +415,21 @@
         d.nombre = yo && yo.nombre;
         if (d.marca) ponerMarca(d.marca, true);
         try { localStorage.setItem(CLAVE_MIS, JSON.stringify(d)); } catch (e) { /* nada */ }
-        window.TurnosConserje.pintar(vista, d);
+        if (!window.TurnosConserje.avisoCambio) { window.TurnosConserje.pintar(vista, d); return; }
+        // v0.60 · aviso «Tiene un cambio en sus turnos»: se compara con la última foto que vio (guardada en la base).
+        // La primera vez solo se guarda; con cambios, la foto nueva se guarda al tocar «Entendido».
+        var TC = window.TurnosConserje, nueva = TC.foto(d);
+        var guardar = function () { B.llamar('guardar_vistos_turnos', { p: nueva }).catch(function () { /* se intentará la próxima vez */ }); };
+        B.llamar('mis_vistos_turnos', {}).then(function (vieja) {
+          if (rol !== 'conserje' || vistaComo) return;
+          if (!vieja) guardar();
+          else {
+            var cs = TC.cambios(vieja, d);
+            if (cs.length) { d._cambios = cs; d._alVer = guardar; }
+            else if (!fotoIgual(vieja, nueva)) guardar();
+          }
+          TC.pintar(vista, d);
+        }).catch(function () { TC.pintar(vista, d); });
       }).catch(function (e) {
         if (/SESION_CADUCADA|CUENTA_DESACTIVADA|SIN_ROL|SIN_PERMISO/.test(e.message || '')) {
           try { localStorage.removeItem(CLAVE_MIS); } catch (x) { /* nada */ }

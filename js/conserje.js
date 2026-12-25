@@ -116,6 +116,65 @@
     return '';
   }
 
+  // v0.60 (Carlos, 25 dic: «Sí, hazlos los cuatro y fusiona», tras la opinión y la maqueta):
+  // 1 · si la tabla empieza con días libres, el primero dice cuándo y dónde vuelve; 2 · «Cómo llegar» en el primer día
+  // con turno (no solo en el primero de la tabla); 3 · al final de la lista, que no hay más días publicados;
+  // 4 · aviso «Tiene un cambio en sus turnos» hasta que toca «Entendido» (la foto de lo visto se guarda en la base).
+  var VUELVE_LIBRE = true, LLEGAR_PRIMER_TURNO = true, FIN_PUBLICADO = true, AVISO_CAMBIO = true;
+  var AUS_TXT = { vacaciones: 'ahora está de vacaciones', permiso: 'ahora tiene permiso', ausencia: 'ahora tiene una ausencia' };
+  function proximoCorto(datos, k, hoy) {
+    for (var d = CU.sumar(k, 1), n = 0; n < 31; d = CU.sumar(d, 1), n++) {
+      var ts = delDia(datos, d);
+      if (ts.length) {
+        var cuando = d === CU.sumar(hoy, 1) ? 'mañana' : d === CU.sumar(hoy, 2) ? 'pasado mañana' : U.diaNombre(d) + ' ' + U.deClave(d).getDate();
+        return h('div', { clase: 'vuelve', id: 'cons-vuelve' }, 'Su próximo turno: ', h('b', { texto: cuando + ' a las ' + ts[0].desde }), ', en ' + ts[0].comunidad + '.');
+      }
+    }
+    return null;
+  }
+  // Lo que tiene un día, en una línea que se puede comparar: «Edificio Sur 7:00-15:00», «aus:permiso» o «libre».
+  function textoDia(datos, k) {
+    var ts = delDia(datos, k);
+    if (ts.length) return ts.map(function (t) { return t.comunidad + ' ' + t.desde + '-' + t.hasta; }).join(' | ');
+    var a = ausenciaDe(datos, k);
+    return a ? 'aus:' + a.motivo : 'libre';
+  }
+  // El último día con algo suyo (lo publicado), como mucho 30 días desde hoy.
+  function ultimoDia(datos, hoy) {
+    var tope = CU.sumar(hoy, 30), u = hoy;
+    (datos.turnos || []).forEach(function (t) { if (t.fecha > u && t.fecha <= tope) u = t.fecha; });
+    (datos.ausencias || []).forEach(function (a) { var fin = a.hasta > tope ? tope : a.hasta; if (fin > u) u = fin; });
+    return u;
+  }
+  function foto(datos, ahora) {
+    var hoy = CU.clave(ahora || new Date()), hasta = ultimoDia(datos, hoy), dias = {};
+    for (var k = hoy; k <= hasta; k = CU.sumar(k, 1)) dias[k] = textoDia(datos, k);
+    return { hasta: hasta, dias: dias };
+  }
+  // Los días de hoy en adelante que han cambiado desde la foto que ya vio (solo dentro de lo que ya estaba publicado).
+  function cambios(vieja, datos, ahora) {
+    if (!vieja || !vieja.dias) return [];
+    var hoy = CU.clave(ahora || new Date()), out = [];
+    for (var k = hoy; vieja.hasta && k <= vieja.hasta; k = CU.sumar(k, 1)) {
+      var antes = vieja.dias[k] || 'libre', ya = textoDia(datos, k);
+      if (antes === ya) continue;
+      var ts = delDia(datos, k), txt;
+      if (ts.length) txt = 'ahora ' + ts.map(function (t) { return 'de ' + t.desde + ' a ' + t.hasta + ', en ' + t.comunidad; }).join(' y ');
+      else { var a = ausenciaDe(datos, k); txt = a ? AUS_TXT[a.motivo] || AUS_TXT.ausencia : 'ahora es día libre'; }
+      out.push({ fecha: k, texto: U.mayus(U.diaNombre(k)) + ' ' + U.deClave(k).getDate() + ': ' + txt + '.' });
+    }
+    return out;
+  }
+  function avisoCambio(lista, alVer) {
+    var caja = h('div', { clase: 'cons-cambio', id: 'cons-cambio', role: 'status' }, h('b', { texto: lista.length > 1 ? 'Tiene cambios en sus turnos' : 'Tiene un cambio en sus turnos' }));
+    lista.slice(0, 3).forEach(function (c) { caja.appendChild(h('p', { texto: c.texto })); });
+    if (lista.length > 3) caja.appendChild(h('p', { texto: 'Y ' + (lista.length - 3) + ' más: mírelos en «Ver mis próximos turnos».' }));
+    var b = h('button', { type: 'button', clase: 'cons-entendido', id: 'cons-entendido', texto: 'Entendido' });
+    b.onclick = function () { caja.remove(); document.querySelectorAll('.conserje .cambiado').forEach(function (x) { x.classList.remove('cambiado'); }); if (alVer) alVer(); };
+    caja.appendChild(b);
+    return caja;
+  }
+
   function pintar(cont, datos, ahora) {
     ahora = ahora || new Date();
     var hoy = CU.clave(ahora), manana = CU.sumar(hoy, 1);
@@ -131,6 +190,11 @@
       return;
     }
 
+    var cambiados = {};
+    if (AVISO_CAMBIO && datos._cambios && datos._cambios.length) {
+      datos._cambios.forEach(function (c) { cambiados[c.fecha] = true; });
+      cuerpo.appendChild(avisoCambio(datos._cambios, datos._alVer));
+    }
     // ---- HOY (y el turno de noche de ayer, si aún no ha terminado) ----
     var hoyTs = delDia(datos, hoy);
     var ayerNoche = delDia(datos, CU.sumar(hoy, -1)).filter(function (t) {
@@ -175,7 +239,7 @@
       var claseTabla = 'ctab' + (HOY_DESTACADO && SIN_DIRECCION && CONSERJE_BANDAS ? ' v51' : '');
       var grupo = HOY_SEPARADO ? h('div', { clase: 'ctab-grupo', id: 'cons-tabla' }) : null;
       var tabla = h('div', grupo ? { clase: claseTabla } : { clase: claseTabla, id: 'cons-tabla' });
-      var yaGracias = false, fichaPuesto = false;
+      var yaGracias = false, fichaPuesto = false, llegarPuesto = false, hayTurnoAntes = false;
       var verFichar = FICHAR_BOTON && !!(datos.demo || datos.vistaPrevia || (typeof window !== 'undefined' && window.TURNOS_FICHAR));
       for (var n = 0; n < 3; n++) {
         var k = CU.sumar(inicio, n), ts = k === hoy ? hoyTs : delDia(datos, k);
@@ -192,8 +256,10 @@
               // v0.51: «Cómo llegar» solo en el primer día de la tabla (normalmente hoy), debajo de la comunidad.
               // v0.54 (Carlos: «Ver mapa… arriba, a la derecha… enfrente del horario y fichar debajo de la comunidad»):
               // «Cómo llegar» a la derecha de la hora y «Fichar entrada» justo debajo de la comunidad.
-              if (LLEGAR_ARRIBA) der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila llegar-arriba' }, h('div', { clase: 'cu-txt' }, hh, cc), n === 0 ? comoLlegar(t) : null), ficha ? botonFichar() : null));
-              else der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-txt' }, hh, cc, n === 0 ? comoLlegar(t) : null), ficha ? botonFichar() : null));
+              var llegar = LLEGAR_PRIMER_TURNO ? (!llegarPuesto ? comoLlegar(t) : null) : (n === 0 ? comoLlegar(t) : null);
+              if (llegar) llegarPuesto = true;
+              if (LLEGAR_ARRIBA) der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila llegar-arriba' }, h('div', { clase: 'cu-txt' }, hh, cc), llegar), ficha ? botonFichar() : null));
+              else der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-txt' }, hh, cc, llegar), ficha ? botonFichar() : null));
               return;
             }
             der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila' }, h('div', { clase: 'cu-txt' }, hh, cc), mapaTurno(t)), ficha ? botonFichar() : null));
@@ -204,10 +270,16 @@
         else {
           var aus = ausenciaDe(datos, k);
           // v0.20.3: el día libre, igual de alto que un día con turno; en el primero, una frase de agradecimiento.
-          var frase = LIBRE_GRACIAS && !aus && !yaGracias ? LIBRE_FRASE : null; if (frase) yaGracias = true;
+          // v0.60: si la tabla aún no ha enseñado ningún turno, el primer día sin turno dice cuándo y dónde vuelve
+          // (en lugar del agradecimiento); si ya trabajó antes en la tabla, el agradecimiento de siempre.
+          var vuelve = VUELVE_LIBRE && CONSERJE_BANDAS && SIN_DIRECCION && !hayTurnoAntes && !yaGracias ? proximoCorto(datos, k, hoy) : null;
+          var frase = !vuelve && LIBRE_GRACIAS && !aus && !yaGracias ? LIBRE_FRASE : null;
+          if (frase || vuelve) yaGracias = true;
           der.appendChild(h('div', { clase: 'ctab-u' + (LIBRE_ALTO ? ' alto' : '') }, h('div', { clase: 'est ' + (aus ? 'av' : 'ok'), texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : 'Día libre' }),
-            frase ? h('div', { clase: 'gracias', texto: frase }) : null));
+            vuelve || (frase ? h('div', { clase: 'gracias', texto: frase }) : null)));
         }
+        if (ts.length) hayTurnoAntes = true;
+        if (cambiados[k]) der.classList.add('cambiado');
         if (CONSERJE_BANDAS) {
           var semana = nombre === U.mayus(U.diaNombre(k));
           if (HOY_DESTACADO && SIN_DIRECCION && k === hoy) der.classList.add('hoy-dest');
@@ -227,10 +299,10 @@
     }
 
     // ---- PRÓXIMOS DÍAS: todos los que hay en el cuadrante, desde pasado mañana hasta el último día con algo suyo ----
-    var desde = desdeProx || CU.sumar(hoy, PASADO_MANANA ? 3 : 2), hasta = desde;
+    var desde = desdeProx || CU.sumar(hoy, PASADO_MANANA ? 3 : 2), hasta = FIN_PUBLICADO ? CU.sumar(desde, -1) : desde;
     (datos.turnos || []).forEach(function (t) { if (t.fecha > hasta) hasta = t.fecha; });
     (datos.ausencias || []).forEach(function (a) { var fin = a.hasta > CU.sumar(hoy, 30) ? CU.sumar(hoy, 30) : a.hasta; if (fin > hasta) hasta = fin; });
-    if (hasta < CU.sumar(hoy, 8)) hasta = CU.sumar(hoy, 8);
+    if (!FIN_PUBLICADO && hasta < CU.sumar(hoy, 8)) hasta = CU.sumar(hoy, 8);
     var fechas = U.deClave(desde).getMonth() === U.deClave(hasta).getMonth()
       ? U.deClave(desde).getDate() + ' al ' + U.diaMesC(hasta) : U.diaMesC(desde) + ' al ' + U.diaMesC(hasta);
     var lista = h('div', { clase: 'lista' });
@@ -245,16 +317,23 @@
       var ts = delDia(datos, k);
       var dia = h('div', { clase: 'd' }, U.diaCorto(k) + ' ', h('b', { texto: String(U.deClave(k).getDate()) }));
       if (ts.length) ts.forEach(function (t, i) {
-        lista.appendChild(h('div', { clase: 'fila' }, i ? h('div', { clase: 'd' }) : dia,
+        lista.appendChild(h('div', { clase: 'fila' + (cambiados[k] ? ' cambiado' : '') }, i ? h('div', { clase: 'd' }) : dia,
           h('div', { clase: 'c', texto: t.comunidad }), h('div', { clase: 'h', texto: t.desde + (SIN_DIRECCION ? ' a ' : ' – ') + t.hasta })));
       });
       else {
         var a = ausenciaDe(datos, k);
-        lista.appendChild(h('div', { clase: 'fila' }, dia, h('div', { clase: 'c' }),
+        lista.appendChild(h('div', { clase: 'fila' + (cambiados[k] ? ' cambiado' : '') }, dia, h('div', { clase: 'c' }),
           h('div', { clase: 'h' }, h('span', { clase: 'pill ' + (a ? 'av' : 'ok'), texto: a ? MOTIVO[a.motivo] || 'Ausencia' : 'Día libre' }))));
       }
     }
-    var caja = h('div', { clase: (CONSERJE_TABLA ? 'ctab-prox' : 'card') + ' caja', id: 'cons-proximos' }, banda('banda', 'Próximos días', fechas), lista);
+    // v0.60: la lista llega hasta el último día publicado y lo dice, para que nadie piense que después no trabaja.
+    // Si lo cargado llega al tope (30 días), los demás días los verá cuando se acerquen.
+    var ultimo = hasta >= CU.sumar(hoy, 30);
+    if (FIN_PUBLICADO) lista.appendChild(h('p', { clase: 'cons-fin-pub', id: 'cons-fin-pub', texto: ultimo
+      ? 'Los días siguientes los verá aquí cuando se acerque la fecha.'
+      : 'Hasta aquí está publicado. Cuando su encargado publique más días, los verá aquí.' }));
+    var vacia = FIN_PUBLICADO && desde > hasta;
+    var caja = h('div', { clase: (CONSERJE_TABLA ? 'ctab-prox' : 'card') + ' caja', id: 'cons-proximos' }, vacia ? null : banda('banda', 'Próximos días', fechas), lista);
     if (!PROXIMOS_PLEGADO) cuerpo.appendChild(caja);
     else {
       var txt = h('b'), sub = h('small', { texto: 'Hasta el ' + U.fechaLarga(hasta).replace(/^[^ ]+ /, '') });
@@ -307,5 +386,5 @@
     };
   }
 
-  raiz.TurnosConserje = { pintar: pintar, ejemplo: ejemplo };
+  raiz.TurnosConserje = { pintar: pintar, ejemplo: ejemplo, foto: foto, cambios: cambios, avisoCambio: AVISO_CAMBIO };
 })(this);
