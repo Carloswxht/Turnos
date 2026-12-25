@@ -374,7 +374,7 @@ Antes de construir el fichaje, decidir 1, 2, 3, 5 y 6 (cambian el diseño). Al c
 - **App abierta con código viejo (Turnos, 19 dic):** una web de páginas fijas abierta en una pestaña o instalada no se recarga sola; si el móvil la mantiene en memoria horas o días, sigue con la versión vieja aunque se hayan publicado otras (Carlos veía pantallas de hace varias versiones). Regla: cada app mira la versión publicada al volver a primer plano y cada pocos minutos (petición sin copia, `cache: 'no-store'`) y se recarga sola una vez por versión, nunca con un formulario abierto. Prueba: `herramientas/prueba-actualizar.js` de Turnos. Ojo: la primera vez, la app vieja que ya está abierta no sabe actualizarse; hay que avisar al usuario de que la cierre y la abra una vez (o esperar a que el móvil la cierre solo). Conviene ponerlo en cada app cuanto antes, para que no vuelva a hacer falta.
 
 ## Dónde lo dejamos (25 dic 2026)
-- **v0.50 (conserje con «Mapa» a la derecha y el sitio de «Fichar entrada»):** en PR, esperando el «fusiona» de Carlos.
+- **v0.50 (conserje con «Mapa» a la derecha y el sitio de «Fichar entrada»):** PR #126, fusionado y comprobado en la web.
 - **Apuntado «Fallos posibles del conserje y del fichaje»** (33 puntos; Carlos pidió seguir buscando y avisarle de cada uno nuevo, y añadirlo a esa lista).
 - **Apuntado en «Venta al primer cliente y fichaje»:** Puntualis y Bixpe, la estrategia de venta de Carlos, las preguntas para la empresa, el botón de fichar y los avisos (sin construir; cada paso con su «sí»).
 - **v0.49:** PR #123, fusionado y comprobado en la web.
