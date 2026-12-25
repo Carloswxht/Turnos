@@ -1871,7 +1871,7 @@ html.premium.cab-fija .vista > .tit ~ .cuerpo { margin-top: 0; border-radius: 0;
    js/app.js; FIJOS_SUB y TP_FIJA en js/gestion.js. Las pestañas de Datos e Informes se pegan bajo el título; al deslizar,
    el título pasa a una línea pequeña. No en el encargado ni en el conserje. */
 html.premium.cab-fija .cuerpo > .fijo-sub { position: sticky; top: calc(var(--fija-tit, 0px) + var(--tit-alto, 0px) - 1px); z-index: 10;
-  display: flow-root; background: var(--hoja); margin: -12px -16px -12px; padding: 12px 16px 0; }
+  display: flow-root; background: var(--hoja); margin: -12px -16px 0; padding: 12px 16px 0; }
 html.premium.cab-fija .cuerpo > .fijo-sub > :last-child { margin-bottom: 14px; }
 html.premium.cab-fija .mesl, html.premium.cab-fija .hoyl-turnos { overscroll-behavior: contain; }
 html.encoge .vista > .tit { transition: padding .2s ease; }
