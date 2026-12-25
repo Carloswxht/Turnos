@@ -1103,6 +1103,18 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.evaluate(() => window.scrollTo(0, 0)); await d.waitForTimeout(350);
   res.encoge.arriba = await estadoTit();
   if (!res.encoge.abajo.enc || res.encoge.arriba.enc || res.encoge.abajo.alto >= res.encoge.arriba.alto - 30 || res.encoge.abajo.h1 > 26 || Math.abs(res.encoge.abajo.tit) > 1) errores.push('encoge: ' + JSON.stringify(res.encoge));
+  // v0.64.1: la franja fija de las pestañas no se monta sobre lo de debajo (tapaba media «Añadir una persona»).
+  const huecoSub = () => d.evaluate(() => { const s = document.querySelector('#vista .fijo-sub'), n = s && s.nextElementSibling;
+    return s && n ? Math.round(n.getBoundingClientRect().top - s.getBoundingClientRect().bottom) : null; });
+  res.subMonta = {};
+  await d.evaluate(() => window.scrollTo(0, 0));
+  await d.click('#tabs [data-p="personas"]'); await d.waitForTimeout(500);
+  for (const n of ['Personas', 'Comunidades']) { await d.locator('#datos-pest button:has-text("' + n + '")').first().click(); await d.waitForTimeout(400); await d.evaluate(() => window.scrollTo(0, 0)); res.subMonta[n] = await huecoSub(); }
+  await d.locator('#datos-pest button:has-text("Personas")').first().click(); await d.waitForTimeout(300);
+  await d.click('#tabs [data-p="horas"]'); await d.waitForTimeout(900);
+  for (const n of ['Servicio', 'Horas', 'Sustituciones', 'Gestoría']) { await d.locator('#inf-pest button:has-text("' + n + '")').first().click(); await d.waitForTimeout(500); await d.evaluate(() => window.scrollTo(0, 0)); res.subMonta[n] = await huecoSub(); }
+  await d.locator('#inf-pest button:has-text("Servicio")').first().click(); await d.waitForTimeout(400);
+  if (Object.values(res.subMonta).some((v) => v === null || v < 0)) errores.push('subMonta: ' + JSON.stringify(res.subMonta));
   // v0.64: en Datos y en Informes, las pestañas se quedan pegadas bajo el título (se añade un relleno alto para poder bajar).
   const bajarConRelleno = async () => { await d.evaluate(() => { const c = document.querySelector('#vista > .cuerpo'); c.appendChild(Object.assign(document.createElement('div'), { style: 'height:1800px;flex:none' })); });
     await d.evaluate(() => window.scrollTo(0, 100)); await d.waitForTimeout(150); await d.evaluate(() => window.scrollTo(0, 900)); await d.waitForTimeout(400); };
