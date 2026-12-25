@@ -16,6 +16,17 @@
   // v0.10.24 (Carlos, 15 dic: «Hoy con ese apoyo para diferenciarlo me confunde… hazlos todos igual»): en false, «Hoy»
   // ya no se rellena al mirar otro día (en true vuelve lo de la v0.10.21).
   var HOY_RESALTADO = false;
+  // v0.61 (Carlos, 25 dic: «perder los turnos sin saber qué está pasando no sirve de nada»):
+  // 1) aviso arriba y «N sin cubrir» en el botón de cada comunidad; 2) de madrugada, quien sigue trabajando desde
+  // anoche; 3) «Ahora» en el turno que está pasando. En false, como la v0.60.
+  var ENC_SIN_CUBRIR = true, ENC_DESDE_ANOCHE = true, ENC_AHORA = true;
+  function minAhora() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  function tramo(c, t) {   // minutos de entrar y salir; cruza = pasa de medianoche
+    var x = CU.horasDe(t, c.franjas || {});
+    if (!x.desde) return null;
+    var a = CU.minutos(x.desde), b = CU.minutos(x.hasta);
+    return { a: a, b: b, cruza: b <= a };
+  }
   function toque() { if (VIBRAR && navigator.vibrate) { try { navigator.vibrate(8); } catch (e) { /* nada */ } } }
 
   function porId(lista, id) { for (var i = 0; i < lista.length; i++) if (lista[i].id === id) return lista[i]; return null; }
@@ -93,6 +104,20 @@
     if (!coms.length) { cu.appendChild(h('div', { clase: 'card vacio', texto: 'No hay comunidades en el cuadrante.' })); }
     else {
       var delDia = c.turnos.filter(function (t) { return t.fecha === sel; });
+      var ahoraM = minAhora(), ayer = CU.sumar(hoy, -1);
+      // Turnos de anoche que pasan de medianoche y aún no han terminado (solo en «Hoy»).
+      var anoche = sel === hoy && ENC_DESDE_ANOCHE ? c.turnos.filter(function (t) {
+        var r = t.fecha === ayer && tramo(c, t); return r && r.cruza && ahoraM < r.b;
+      }) : [];
+      var terminado = function (t) { if (sel !== hoy) return false; var r = tramo(c, t); return !!r && !r.cruza && ahoraM >= r.b; };
+      var enCurso = function (t, deAnoche) {
+        if (sel !== hoy || !ENC_AHORA) return false;
+        if (deAnoche) return true;
+        var r = tramo(c, t); return !!r && ahoraM >= r.a && (r.cruza || ahoraM < r.b);
+      };
+      // Sin cubrir de cada comunidad ese día (en «Hoy», los que aún no han terminado, también los de anoche).
+      var sinCubrir = {};
+      if (ENC_SIN_CUBRIR) delDia.concat(anoche).forEach(function (t) { if (!t.trabajador && !terminado(t)) (sinCubrir[t.comunidad] = sinCubrir[t.comunidad] || []).push(t); });
       // Al abrir, la primera comunidad que tiene turnos ese día; después, la que elija él.
       if (!comSel || !porId(coms, comSel)) {
         var conTurnos = coms.filter(function (x) { return delDia.some(function (t) { return t.comunidad === x.id; }); })[0];
@@ -102,19 +127,35 @@
       var barra = h('div', { clase: 'hoyl-barra', role: 'tablist', 'aria-label': 'Comunidades' });
       var pintarPanel = function () {
         var com = porId(coms, comSel), ts = delDia.filter(function (t) { return t.comunidad === com.id; }).sort(porHora);
+        var previos = anoche.filter(function (t) { return t.comunidad === com.id; });
         panel.innerHTML = '';
         tituloEl.textContent = (ENC_FECHA_ARRIBA ? '' : prefijo) + com.nombre;
         panel.appendChild(h('div', { clase: 'hoyl-p sin-nombre' }));
-        if (!ts.length) panel.appendChild(h('p', { clase: 'hoyl-n', texto: (sel === hoy ? 'Hoy' : sel === manana ? 'Mañana' : 'Ese día') + ' no hay turnos en esta comunidad.' }));
-        ts.forEach(function (t) {
-          var p = t.trabajador ? porId(c.trabajadores, t.trabajador) : null;
-          panel.appendChild(h('div', { clase: 'hoyl-t' + (p ? '' : ' x') }, h('span', { clase: 'hh', texto: horas(c, t) }), h('strong', { texto: p ? p.nombre : 'Sin cubrir' })));
-        });
+        if (!ts.length && !previos.length) panel.appendChild(h('p', { clase: 'hoyl-n', texto: (sel === hoy ? 'Hoy' : sel === manana ? 'Mañana' : 'Ese día') + ' no hay turnos en esta comunidad.' }));
+        var fila = function (t, deAnoche) {
+          var p = t.trabajador ? porId(c.trabajadores, t.trabajador) : null, ya = enCurso(t, deAnoche);
+          var lab = ya || deAnoche ? h('div', { clase: 'enc-lab' }, ya ? h('span', { clase: 'enc-ahora', texto: 'Ahora' }) : null,
+            deAnoche ? h('span', { clase: 'enc-anoche', texto: 'Desde anoche' }) : null) : null;
+          panel.appendChild(h('div', { clase: 'hoyl-t' + (p ? '' : ' x') + (ya ? ' enc-ya' : '') }, lab, h('span', { clase: 'hh', texto: horas(c, t) }), h('strong', { texto: p ? p.nombre : 'Sin cubrir' })));
+        };
+        previos.forEach(function (t) { fila(t, true); });
+        ts.forEach(function (t) { fila(t, false); });
         Array.prototype.forEach.call(barra.children, function (b) { var on = b.dataset.id === String(comSel); b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
       };
       coms.forEach(function (com) {
-        barra.appendChild(h('button', { type: 'button', role: 'tab', 'data-id': String(com.id), onclick: function () { toque(); comSel = com.id; pintarPanel(); } }, h('span', { texto: com.nombre })));
+        var n = (sinCubrir[com.id] || []).length;
+        barra.appendChild(h('button', { type: 'button', role: 'tab', 'data-id': String(com.id), onclick: function () { toque(); comSel = com.id; pintarPanel(); } }, h('span', { texto: com.nombre }),
+          n ? h('small', { clase: 'enc-sc', texto: n + ' sin cubrir' }) : null));
       });
+      // Aviso arriba (solo en «Hoy»): toca y abre la comunidad.
+      var faltan = coms.filter(function (x) { return sinCubrir[x.id]; });
+      if (sel === hoy && faltan.length) {
+        var total = faltan.reduce(function (s, x) { return s + sinCubrir[x.id].length; }, 0), uno = sinCubrir[faltan[0].id][0];
+        var donde = faltan.length === 1 ? 'En ' + faltan[0].nombre + (total === 1 && horas(c, uno) ? ', de ' + horas(c, uno) : '') + '.'
+          : 'En ' + faltan.slice(0, -1).map(function (x) { return x.nombre; }).join(', ') + ' y ' + faltan[faltan.length - 1].nombre + '.';
+        cu.appendChild(h('button', { type: 'button', clase: 'enc-falta', id: 'enc-falta', onclick: function () { toque(); comSel = faltan[0].id; pintarPanel(); } },
+          h('span', { clase: 'et-t' }, h('b', { texto: 'Hoy hay ' + total + (total === 1 ? ' turno sin cubrir' : ' turnos sin cubrir') }), h('small', { texto: donde })), ic('der', 18)));
+      }
       var bloque = h('div', { clase: 'hoyl' }, panel, barra);
       cu.appendChild(bloque);
       pintarPanel();
@@ -128,7 +169,13 @@
     }
 
     window.scrollTo(0, 0);
+    // v0.61: con la app abierta, «Ahora» y lo sin cubrir se ponen al día cada 5 min (solo en «Hoy» y sin el calendario).
+    clearTimeout(refresco);
+    if (ENC_AHORA || ENC_SIN_CUBRIR) refresco = setTimeout(function () {
+      if (document.body.contains(contenedor) && !document.hidden && sel === U.hoy() && !document.getElementById('enc-cal')) pintar(contenedor, c);
+    }, 5 * 60 * 1000);
   }
+  var refresco = null;
 
   // v0.10.17: calendario de hoy hasta el último día programado, un mes debajo de otro (L a D), encima de la barra de abajo.
   // Los días con turnos se pueden tocar; los que no tienen, en gris. Hoy con un aro y el elegido relleno del color de la empresa.
