@@ -2121,7 +2121,8 @@
   // v0.59 · Carlos (25 dic: «toca desplazar hacia abajo y se pierde lo de arriba»; tras la opinión y la maqueta, «Sí»):
   // en «Cambiar turno», al bajar por la lista, la tarjeta del turno se queda resumida en una franja fija arriba
   // («Vie 25 · 19:00 a 7:00 · <comunidad> · lo hace <nombre>»); al subir, vuelve la tarjeta. En false, sin franja.
-  var TURNO_MINI = true;
+  // v0.63 (Carlos, 25 dic: «quítala»): apagada; no se borra.
+  var TURNO_MINI = false;
   function turnoMini() { return TURNO_MINI && turnoPagina(); }
   function turnoPagina() { return TURNO_PAGINA && turnoOscuro(); }
   function veloHoja() { return document.getElementById('velo'); }

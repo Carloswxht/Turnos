@@ -1859,3 +1859,10 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 .enc .enc-lab { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 2px; }
 .enc .enc-ahora { font-size: 13px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; background: #E3F4EA; color: #17703F; border-radius: 999px; padding: 3px 10px; }
 .enc .enc-anoche { font-size: 13.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5F6670; }
+
+/* v0.62 · arriba y abajo quietos al deslizar: la cabecera y el título oscuro pegados arriba (la barra de abajo ya es fija) */
+html.premium.cab-fija .cab { position: sticky; top: var(--fija-cab, 0px); z-index: 12; }
+html.premium.cab-fija .vercomo { z-index: 13; }
+html.premium.cab-fija .vista > .tit { position: sticky; top: var(--fija-tit, 0px); z-index: 11; }
+html.premium.cab-fija .vista > .tit::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 27px; background: var(--hoja); border-radius: 26px 26px 0 0; pointer-events: none; }
+html.premium.cab-fija .vista > .tit ~ .cuerpo { margin-top: 0; border-radius: 0; padding-top: 0; }

@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.61';
+  var VERSION = '0.63';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -35,6 +35,23 @@
   // color oscuro; los días pasados, gris. Estilo en css/turnos.css (bloque «v0.47»). En false, la fecha sin fondo.
   var BANDA_FECHA = true;
   document.documentElement.classList.toggle('banda-fecha', premium && BANDA_FECHA);
+  // v0.62 · Arriba (la zona del color de la empresa) y la barra de abajo se quedan quietas al deslizar (Carlos, 25 dic:
+  // «deja estable la parte de arriba… y la parte de abajo del menú… déjala estática»): la cabecera y el título oscuro
+  // de cada pantalla quedan pegados arriba y lo de debajo pasa por detrás. Estilo en css/turnos.css (bloque «v0.62»).
+  var CABECERA_FIJA = true;
+  if (premium && CABECERA_FIJA) {
+    document.documentElement.classList.add('cab-fija');
+    var altos = function () {
+      var vc = $('vercomo'), cab = $('cab'), r = document.documentElement.style;
+      var a = vc && !vc.hidden ? vc.offsetHeight : 0, b = cab && !cab.hidden ? cab.offsetHeight : 0;
+      r.setProperty('--fija-cab', a + 'px'); r.setProperty('--fija-tit', (a + b) + 'px');
+    };
+    altos();
+    window.addEventListener('resize', altos);
+    if (window.ResizeObserver) { var ro = new ResizeObserver(altos); ro.observe($('cab')); if ($('vercomo')) ro.observe($('vercomo')); }
+    if (window.MutationObserver) new MutationObserver(altos).observe(document.getElementById('app'), { attributes: true, subtree: false, childList: false, attributeFilter: ['hidden'] });
+    [$('cab'), $('vercomo')].forEach(function (el) { if (el && window.MutationObserver) new MutationObserver(altos).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+  }
   var partesMarca = { avatar: $('logo'), titulo: CABECERA_PRODUCTO ? null : $('empresa') };
   var marcaDeCuenta = false, marcaEnlace = null;
   function ponerMarca(marca, guardarla) {

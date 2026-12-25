@@ -231,7 +231,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.evaluate(() => { document.querySelector('#velo .hoja').scrollTop = 0; }); await d.waitForTimeout(350);
   tp.mini.subir = await miniVer();
   tp.mini.desc = await d.evaluate(() => { const sm = [...document.querySelectorAll('#hoja .op small')]; return { ceros: sm.filter((x) => /: 0 h/.test(x.textContent)).length, rojosMal: sm.filter((x) => /^Sin descanso/.test(x.textContent) && (!x.classList.contains('sin-desc') || getComputedStyle(x).color !== 'rgb(180, 35, 24)')).length, rojos: sm.filter((x) => /^Sin descanso/.test(x.textContent)).length }; });
-  if (!tp.mini.antes || tp.mini.antes.on || !tp.mini.abajo.on || !tp.mini.abajo.arriba || !/\d+ · \d+:\d\d a \d+:\d\d/.test(tp.mini.abajo.texto) || !tp.mini.abajo.cabe || tp.mini.subir.on || tp.mini.desc.ceros || tp.mini.desc.rojosMal)
+  // v0.63: franja apagada (Carlos: «quítala»): al bajar no debe salir.
+  if (tp.mini.antes || tp.mini.abajo || tp.mini.subir || tp.mini.desc.ceros || tp.mini.desc.rojosMal) errores.push('turnoMiniApagada: ' + JSON.stringify(tp.mini));
+  else if (false && (!tp.mini.antes || tp.mini.antes.on || !tp.mini.abajo.on || !tp.mini.abajo.arriba || !/\d+ · \d+:\d\d a \d+:\d\d/.test(tp.mini.abajo.texto) || !tp.mini.abajo.cabe || tp.mini.subir.on || tp.mini.desc.ceros || tp.mini.desc.rojosMal))
     errores.push('turnoMini: ' + JSON.stringify(tp.mini));
   await d.click('#turno-cerrar'); await d.waitForTimeout(250);
   tp.cierra = await d.locator('#velo').isHidden();
@@ -1073,6 +1075,13 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (!/Rellenó diciembre con los turnos de siempre/.test(hx) || !/Deshizo un cambio: volvió a poner a Eloy Cinco en el turno del/.test(hx) || !/Puso a \S+ \S+ en el turno del/.test(hx) || !/Dejó sin cubrir/.test(hx)
     || !/Quitó el turno del/.test(hx) || !/Antes: /.test(hx) || !/^Usted/.test(res.historial[0] || '') || !/^hoy$/i.test(res.historialDias[0] || '') || await corta(d))
     errores.push('historial: ' + JSON.stringify([res.historial.slice(0, 8), res.historialDias]));
+  // v0.62: al deslizar hasta el final, la cabecera y el título oscuro siguen arriba y la barra abajo.
+  await d.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await d.waitForTimeout(300);
+  res.fija = await d.evaluate(() => { const cab = document.getElementById('cab').getBoundingClientRect(), tit = document.querySelector('#vista > .tit').getBoundingClientRect(), tabs = document.getElementById('tabs').getBoundingClientRect();
+    return { scroll: Math.round(scrollY), cab: Math.round(cab.top), tit: Math.round(tit.top - cab.bottom), tabs: Math.round(innerHeight - tabs.bottom) }; });
+  await d.screenshot({ path: CAP + '/m99-fija.png' });
+  if (!(res.fija.scroll > 100 && res.fija.cab === 0 && Math.abs(res.fija.tit) <= 1 && Math.abs(res.fija.tabs) <= 1)) errores.push('fija: ' + JSON.stringify(res.fija));
+  await d.evaluate(() => window.scrollTo(0, 0));
   // Encargado (Ver como): preguntar por voz y «Todos los turnos».
   await menu(d, 'vercomo'); await d.waitForTimeout(200);
   await d.click('#hoja [data-vista="encargado"]'); await d.waitForTimeout(800);
