@@ -221,6 +221,18 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   const tp = res.turnoPagina;
   if (!tp.hay || !tp.tituloOscuro || tp.h1 !== 'Cambiar turno' || !tp.soloTitulo || !tp.tarjetaClara || !tp.horaEnTarjeta || !tp.claraDebajo || !tp.cabecera || !tp.barra
     || !tp.volver || tp.h2 !== undefined || !tp.orden || !tp.cabe) errores.push('turnoPagina: ' + JSON.stringify(tp));
+  // v0.59: al bajar por la lista, franja fija arriba con el turno; al subir, se va. «Sin descanso» en rojo, nunca «0 h».
+  const miniVer = () => d.evaluate(() => { const m = document.getElementById('tp-mini'), r = m && m.getBoundingClientRect(), v = document.getElementById('velo').getBoundingClientRect();
+    return m && { on: m.classList.contains('on'), arriba: Math.abs(r.top - v.top) < 2, texto: m.innerText.replace(/\n+/g, ' | '), cabe: r.right <= 391 }; });
+  tp.mini = { antes: await miniVer() };
+  await d.evaluate(() => { const c = document.querySelector('#velo .hoja'); c.scrollTop = c.scrollHeight; }); await d.waitForTimeout(350);
+  tp.mini.abajo = await miniVer();
+  await d.screenshot({ path: CAP + '/m98-turno-franja.png' });
+  await d.evaluate(() => { document.querySelector('#velo .hoja').scrollTop = 0; }); await d.waitForTimeout(350);
+  tp.mini.subir = await miniVer();
+  tp.mini.desc = await d.evaluate(() => { const sm = [...document.querySelectorAll('#hoja .op small')]; return { ceros: sm.filter((x) => /: 0 h/.test(x.textContent)).length, rojosMal: sm.filter((x) => /^Sin descanso/.test(x.textContent) && !x.classList.contains('sin-desc')).length }; });
+  if (!tp.mini.antes || tp.mini.antes.on || !tp.mini.abajo.on || !tp.mini.abajo.arriba || !/\d+ · \d+:\d\d a \d+:\d\d/.test(tp.mini.abajo.texto) || !tp.mini.abajo.cabe || tp.mini.subir.on || tp.mini.desc.ceros || tp.mini.desc.rojosMal)
+    errores.push('turnoMini: ' + JSON.stringify(tp.mini));
   await d.click('#turno-cerrar'); await d.waitForTimeout(250);
   tp.cierra = await d.locator('#velo').isHidden();
   if (!tp.cierra) errores.push('turnoPagina cierra');

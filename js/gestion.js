@@ -1207,9 +1207,14 @@
   // v0.24.1 (Carlos: «antes libre, guion, después libre… si no, antes 8 horas, después 16 horas»): «Antes: libre – Después:
   // 16 h». Libre = 24 h o más sin turno. En false, la frase de la v0.20.9 («Libre antes y después del turno»).
   var DESCANSO_CORTO = true;
+  // v0.59 · Carlos (25 dic, tras la opinión y la maqueta: «Sí»): «0 h» de descanso pasaba desapercibido; ahora dice
+  // «Sin descanso antes/después del turno» en rojo (se puede elegir igual). En false, «Antes: 0 h – Después: …».
+  var SIN_DESCANSO_ROJO = true;
   function lineaDescanso(d) {
     d = d || {};
     if (DESCANSO_CORTO) {
+      if (SIN_DESCANSO_ROJO && (d.antes === 0 || d.despues === 0))
+        return d.antes === 0 && d.despues === 0 ? 'Sin descanso antes ni después del turno' : d.antes === 0 ? 'Sin descanso antes del turno' : 'Sin descanso después del turno';
       var lado = function (m) { return m == null ? 'libre' : horasTexto(m); };
       return 'Antes: ' + lado(d.antes) + ' – Después: ' + lado(d.despues);
     }
@@ -2113,6 +2118,11 @@
   // va en una tarjeta del color suave de la empresa al principio de la parte clara; la barra de abajo sigue a la vista.
   // En false, la hoja de la v0.44.
   var TURNO_PAGINA = true;
+  // v0.59 · Carlos (25 dic: «toca desplazar hacia abajo y se pierde lo de arriba»; tras la opinión y la maqueta, «Sí»):
+  // en «Cambiar turno», al bajar por la lista, la tarjeta del turno se queda resumida en una franja fija arriba
+  // («Vie 25 · 19:00 a 7:00 · <comunidad> · lo hace <nombre>»); al subir, vuelve la tarjeta. En false, sin franja.
+  var TURNO_MINI = true;
+  function turnoMini() { return TURNO_MINI && turnoPagina(); }
   function turnoPagina() { return TURNO_PAGINA && turnoOscuro(); }
   function veloHoja() { return document.getElementById('velo'); }
   function paginaAbierta() { var v = veloHoja(); return !!(v && !v.hidden && v.classList.contains('velo-pag')); }
@@ -2538,7 +2548,7 @@
       var conHoras = horasMes && id !== '' && id != null;
       var b = h('button', { type: 'button', clase: 'op' + (String(id) === elegido ? ' on' : ''), role: 'radio', 'aria-checked': String(String(id) === elegido), 'data-id': String(id) },
         h('i'), h('span', {}, texto, conHoras && !oscuro ? h('span', { clase: 'op-horas', texto: ' | ' + textoHoras(horasMes[String(id)]) }) : null,
-          sub ? h('small', { texto: sub }) : null),
+          sub ? h('small', { clase: SIN_DESCANSO_ROJO && /^Sin descanso/.test(sub) ? 'sin-desc' : '', texto: sub }) : null),
         conHoras && oscuro ? h('span', { clase: 'op-horas op-der', texto: textoHoras(horasMes[String(id)]) }) : null);
       b.addEventListener('click', function () { elegido = String(id); Array.prototype.forEach.call(hoja.querySelectorAll('.op[data-id]'), function (x) { x.classList.toggle('on', x.dataset.id === elegido); x.setAttribute('aria-checked', String(x.dataset.id === elegido)); }); if (AVISAR_CONSERJE) mostrarAvisar(b, id, t, com); rotular(); });
       return b;
@@ -2656,7 +2666,11 @@
               h('p', { clase: 'tc-quien tp-n' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null),
               CONTACTO_PUESTO && t.trabajador && !t.sustituye_a ? contactoPuesto(t, com) : null),
             historialDelTurno(t));
-          hoja = h('div', { clase: 'cm-hoja to-hoja tp-hoja' }, cabCopia(),
+          var mini = turnoMini() ? h('div', { clase: 'tp-mini-anc', 'aria-hidden': 'true' }, h('div', { clase: 'tp-mini', id: 'tp-mini' },
+            h('button', { type: 'button', clase: 'tp-mini-v', tabindex: '-1', 'aria-label': 'Volver a ' + com.nombre, onclick: function () { U.cerrarHoja(); } }, ic('izq', 20)),
+            h('div', { clase: 'tp-mini-t' }, h('b', { texto: U.mayus(U.diaCorto(t.fecha)) + ' ' + U.deClave(t.fecha).getDate() + ' · ' + CU.hora(t.desde) + RANGO + CU.hora(t.hasta) }),
+              h('span', { texto: com.nombre + ' · ' + (rojo ? 'sin cubrir' : (t.sustituye_a ? 'le tocaba a ' : 'lo hace ') + quien) })))) : null;
+          hoja = h('div', { clase: 'cm-hoja to-hoja tp-hoja' }, mini, cabCopia(),
             h('div', { clase: 'tp-tit' },
               h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'turno-cerrar', 'aria-label': 'Volver a ' + com.nombre, onclick: function () { U.cerrarHoja(); } }, ic('izq', 15), com.nombre)),
               h('h1', { texto: 'Cambiar turno' })),
@@ -2672,6 +2686,11 @@
           U.abrirHoja(null, hoja, 'velo-pag');
           var tb = $('tabs'), v = veloHoja();
           v.style.setProperty('--tp-bajo', tb && !tb.hidden ? tb.offsetHeight + 'px' : '0px');
+          if (mini) {
+            var caja = v.querySelector('.hoja'), mm = mini.firstChild;
+            var mirar = function () { var ver = tarjeta.getBoundingClientRect().bottom < caja.getBoundingClientRect().top + 10; mm.classList.toggle('on', ver); mini.setAttribute('aria-hidden', String(!ver)); mm.querySelector('button').tabIndex = ver ? 0 : -1; };
+            caja.addEventListener('scroll', mirar, { passive: true }); mirar();
+          }
           return;
         }
         var arriba = h('div', { clase: 'tc-caja to-osc' },
