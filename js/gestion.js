@@ -32,8 +32,10 @@
   function nombreCom(id) { var c = porId(datos.comunidades, id); return c ? c.nombre : '—'; }
   function nombreTra(id) { var t = porId(datos.trabajadores, id); return t ? t.nombre : '—'; }
   function F() { return CU.franjas(datos && datos.franjas); }
-  function horario(f) { var x = F()[f]; return x.desde + ' – ' + x.hasta; }
-  function horasT(t) { return t.desde ? t.desde + ' – ' + t.hasta : horario(t.franja); }
+  // v0.51 (Carlos, 25 dic: «aplícalo en toda la app»): las horas con «a» («8:00 a 20:00»), no con guion. En false, el guion.
+  var HORAS_CON_A = true, RANGO = HORAS_CON_A ? ' a ' : ' – ';
+  function horario(f) { var x = F()[f]; return x.desde + RANGO + x.hasta; }
+  function horasT(t) { return t.desde ? t.desde + RANGO + t.hasta : horario(t.franja); }
   function horasCortas(f) { var x = F()[f]; return x.desde.replace(':00', '') + '–' + x.hasta.replace(':00', ''); }
   function lunesDe(k) { return CU.sumar(k, 1 - CU.diaSemana(k)); }
   function activas() { return datos.comunidades.filter(function (c) { return c.activo; }); }
@@ -768,7 +770,7 @@
         var antes = t.sustituye_a ? porId(cu.trabajadores, t.sustituye_a) : null;
         tarjeta.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'cm-p' + (t.trabajador ? '' : ' x'),
           onclick: editar ? function () { elegirPersonaTurno(t, com); } : null },
-          h('span', { clase: 'h' }, t.desde + ' – ' + t.hasta, t.nombre ? h('small', { texto: t.nombre }) : null),
+          h('span', { clase: 'h' }, t.desde + RANGO + t.hasta, t.nombre ? h('small', { texto: t.nombre }) : null),
           h('span', { clase: 'n' }, t.trabajador ? porId(cu.trabajadores, t.trabajador).nombre : 'Sin cubrir',
             antes ? h('small', { texto: 'Le tocaba a ' + antes.nombre }) : null),
           editar ? h('span', { clase: 'ed', 'aria-hidden': 'true' }, ic('pincel', 16)) : null));
@@ -1119,7 +1121,7 @@
       var tb = h('tbody');
       orden.forEach(function (kf) {
         var f = filas[kf];
-        var tr = h('tr', {}, h('th', { clase: 'ct-h' }, f.desde + ' – ' + f.hasta, f.nombre ? h('small', { texto: f.nombre }) : null));
+        var tr = h('tr', {}, h('th', { clase: 'ct-h' }, f.desde + RANGO + f.hasta, f.nombre ? h('small', { texto: f.nombre }) : null));
         dias.forEach(function (k) {
           var t = k && celda[kf + '|' + k];
           if (!t) { tr.appendChild(h('td', { clase: k ? '' : 'fuera' })); return; }
@@ -1554,7 +1556,7 @@
     var filas = ts.map(function (x) {
       var de = x.desde, a = x.hasta;
       if ((!de || !a) && x.franja && F()[x.franja]) { de = F()[x.franja].desde; a = F()[x.franja].hasta; }
-      return { dia: U.mayus(U.diaNombre(x.fecha)).slice(0, 3) + ' ' + U.deClave(x.fecha).getDate(), horario: CU.hora(de) + ' – ' + CU.hora(a),
+      return { dia: U.mayus(U.diaNombre(x.fecha)).slice(0, 3) + ' ' + U.deClave(x.fecha).getDate(), horario: CU.hora(de) + RANGO + CU.hora(a),
         persona: x.trabajador ? (nom[String(x.trabajador).replace(/^t/, '')] || 'Asignado') : null };
     });
     var hoy = U.hoy(), mesMin = MESES_T[U.deClave(m).getMonth()].toLowerCase(), anio = U.deClave(m).getFullYear();
@@ -2556,7 +2558,7 @@
         if (turnoPagina()) {
           var tarjeta = h('div', { clase: 'tc-caja tp-card' },
             h('p', { clase: 'tp-k', texto: 'Turno a cambiar' }),
-            h('p', { clase: 'tp-hora', texto: CU.hora(t.desde) + ' – ' + CU.hora(t.hasta) }),
+            h('p', { clase: 'tp-hora', texto: CU.hora(t.desde) + RANGO + CU.hora(t.hasta) }),
             h('p', { clase: 'tp-dia', texto: U.mayus(U.fechaLarga(t.fecha)) + (t.nombre ? ' · ' + t.nombre : '') }),
             h('div', { clase: 'tp-sep' }),
             h('p', { clase: 'tp-k', texto: etqQuien }),
@@ -2587,7 +2589,7 @@
           h('div', { clase: 'to-f1' }, h('p', { clase: 'to-k', texto: com.nombre + ' · Turno a cambiar' }),
             h('button', { type: 'button', clase: 'to-x', id: 'turno-cerrar', 'aria-label': 'Cerrar', onclick: function () { U.cerrarHoja(); } }, ic('x', 16))),
           h('p', { clase: 'tc-hora to-dia' }, h('b', { texto: U.mayus(U.diaNombre(t.fecha)) + ' ' + fd.getDate() + ' ' + MC[fd.getMonth()] }),
-            h('span', { texto: ' · ' + CU.hora(t.desde) + ' – ' + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
+            h('span', { texto: ' · ' + CU.hora(t.desde) + RANGO + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
           h('div', { clase: 'to-lin' }),
           h('p', { clase: 'to-k', texto: etqQuien }),
           h('p', { clase: 'tc-quien to-n' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null),
@@ -2621,7 +2623,7 @@
       return;
     }
     var hoja = h('div', { clase: 'cm-hoja' },
-      h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: com.nombre + ' · ' + U.fechaLarga(t.fecha) + ' · ' + t.desde + ' – ' + t.hasta + (t.nombre ? ' · ' + t.nombre : '') }),
+      h('p', { clase: 'nota', style: 'padding:2px 0 0', texto: com.nombre + ' · ' + U.fechaLarga(t.fecha) + ' · ' + t.desde + RANGO + t.hasta + (t.nombre ? ' · ' + t.nombre : '') }),
       t.sustituye_a ? h('p', { clase: 'nota', style: 'padding:6px 0 0', texto: 'Le tocaba a ' + nombreTra(t.sustituye_a.slice(1)) + (motivoFalta(t) ? ', que ese día no está' + motivoFalta(t).replace(' · ', ' (') + ').' : ', que ese día no trabaja (vacaciones o permiso).') }) : null,
       cajaEsperas(t, com), err, libres ? (DESCANSO_LINEA ? null : h('p', { clase: 'etq', texto: 'Libres a esa hora' })) : primeros.length ? h('p', { clase: 'etq', texto: 'De ' + com.nombre }) : null, lista, verMas, mas, nadie,
       soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta, guardar, quitar);
@@ -2706,7 +2708,7 @@
       var quien = {}; Object.keys(p.personas || {}).forEach(function (d) { var n = nombreTra(p.personas[d]); (quien[n] = quien[n] || []).push(+d); });
       var txt = Object.keys(quien).map(function (n) { return n + (Object.keys(quien).length > 1 ? ' (' + quien[n].map(function (d) { return DIAS_L[d - 1]; }).join(' ') + ')' : ''); }).join(', ');
       caja.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'f', onclick: editar ? function () { formPuesto(p, com); } : null },
-        h('div', { clase: 't' }, h('b', { texto: p.desde + ' – ' + p.hasta + (p.nombre ? ' · ' + p.nombre : '') }),
+        h('div', { clase: 't' }, h('b', { texto: p.desde + RANGO + p.hasta + (p.nombre ? ' · ' + p.nombre : '') }),
           h('span', { texto: textoDiasP(p.dias) + (txt ? ' · ' + txt : ' · sin persona habitual') })),
         editar ? ic('der', 18) : null));
     });
@@ -3349,7 +3351,7 @@
     ps.forEach(function (p) {
       var txt = personasPuesto(p);
       lista.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'f fc-turno', onclick: editar ? function () { formPuesto(p, com); } : null },
-        h('div', { clase: 't' }, h('b', { texto: p.desde + ' – ' + p.hasta + (p.nombre ? ' · ' + p.nombre : '') }), diasCuadritos(p.dias),
+        h('div', { clase: 't' }, h('b', { texto: p.desde + RANGO + p.hasta + (p.nombre ? ' · ' + p.nombre : '') }), diasCuadritos(p.dias),
           h('span', { clase: txt ? '' : 'mal', texto: txt || 'Sin persona habitual' })),
         editar ? ic('der', 18) : null));
     });

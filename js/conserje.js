@@ -82,6 +82,16 @@
     if (!url) return null;
     return h('a', { clase: 'mapa-t enlace-mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Cómo llegar a ' + (t.comunidad || '') }, pinMapas(), 'Mapa');
   }
+  // v0.51 (Carlos, 25 dic; maquetas aprobadas): el turno de hoy en el verde claro de la empresa, con «Cómo llegar» (chincheta
+  // pequeña, sin botón) debajo de la comunidad y «Fichar entrada» debajo; las franjas de los demás días en gris neutro y
+  // sin mapa. En false, la v0.50 («Mapa» en cada turno).
+  var HOY_DESTACADO = true;
+  function comoLlegar(t) {
+    var url = U.mapa(t);
+    if (!url) return null;
+    var pin = pinMapas(); var sv = pin.querySelector('svg'); sv.setAttribute('width', '18'); sv.setAttribute('height', '18');
+    return h('a', { clase: 'como-llegar enlace-mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Cómo llegar a ' + (t.comunidad || '') }, pin, 'Cómo llegar');
+  }
   function botonFichar() {
     var nota = h('p', { clase: 'fichar-nota', hidden: true, texto: 'Vista previa: el fichaje aún no está activo.' });
     var b = h('button', { type: 'button', clase: 'fichar-btn', id: 'cons-fichar' }, ic('reloj', 24), 'Fichar entrada');
@@ -155,7 +165,7 @@
         return fin > ini && ya >= fin;                                      // el que pasa de medianoche no ha acabado
       });
       var inicio = hoyAcabado ? manana : hoy;
-      var tabla = h('div', { clase: 'ctab', id: 'cons-tabla' });
+      var tabla = h('div', { clase: 'ctab' + (HOY_DESTACADO && SIN_DIRECCION && CONSERJE_BANDAS ? ' v51' : ''), id: 'cons-tabla' });
       var yaGracias = false, fichaPuesto = false;
       var verFichar = FICHAR_BOTON && !!(datos.demo || datos.vistaPrevia || (typeof window !== 'undefined' && window.TURNOS_FICHAR));
       for (var n = 0; n < 3; n++) {
@@ -165,10 +175,15 @@
           h('span', { texto: (nombre === U.mayus(U.diaNombre(k)) ? '' : U.diaCorto(k) + ' ') + U.deClave(k).getDate() + ' ' + U.diaMesC(k).replace(/^\d+ /, '') }));
         var der = h('div', { clase: 'ctab-t' });
         if (ts.length) ts.forEach(function (t) {
-          var cc = h('div', { clase: 'c', texto: t.comunidad }), hh = h('div', { clase: 'hh', texto: t.desde + ' – ' + t.hasta });
+          var cc = h('div', { clase: 'c', texto: t.comunidad }), hh = h('div', { clase: 'hh', texto: t.desde + (SIN_DIRECCION ? ' a ' : ' – ') + t.hasta });
           if (SIN_DIRECCION && CONSERJE_BANDAS) {
             var ficha = verFichar && !fichaPuesto && k === hoy && !hoyAcabado;
             if (ficha) fichaPuesto = true;
+            if (HOY_DESTACADO) {
+              // v0.51: «Cómo llegar» solo en el primer día de la tabla (normalmente hoy), debajo de la comunidad.
+              der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-txt' }, hh, cc, n === 0 ? comoLlegar(t) : null), ficha ? botonFichar() : null));
+              return;
+            }
             der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila' }, h('div', { clase: 'cu-txt' }, hh, cc), mapaTurno(t)), ficha ? botonFichar() : null));
             return;
           }
@@ -183,8 +198,9 @@
         }
         if (CONSERJE_BANDAS) {
           var semana = nombre === U.mayus(U.diaNombre(k));
-          tabla.appendChild(semana ? h('div', { clase: 'ctab-b' }, h('b', { texto: U.mayus(U.fechaBanda(k)) }))
-            : h('div', { clase: 'ctab-b' }, h('b', { texto: nombre }), h('span', { texto: '·' }), h('span', { texto: U.mayus(U.fechaBanda(k)) })));
+          if (HOY_DESTACADO && SIN_DIRECCION && k === hoy) der.classList.add('hoy-dest');
+          tabla.appendChild(semana ? h('div', { clase: 'ctab-b' + (HOY_DESTACADO && SIN_DIRECCION && k === hoy ? ' hoy-dest' : '') }, h('b', { texto: U.mayus(U.fechaBanda(k)) }))
+            : h('div', { clase: 'ctab-b' + (HOY_DESTACADO && SIN_DIRECCION && k === hoy ? ' hoy-dest' : '') }, h('b', { texto: nombre }), h('span', { texto: '·' }), h('span', { texto: U.mayus(U.fechaBanda(k)) })));
           der.classList.add('una');
           tabla.appendChild(der);
         } else tabla.appendChild(h('div', { clase: 'ctab-f' }, izq, der));
@@ -217,7 +233,7 @@
       var dia = h('div', { clase: 'd' }, U.diaCorto(k) + ' ', h('b', { texto: String(U.deClave(k).getDate()) }));
       if (ts.length) ts.forEach(function (t, i) {
         lista.appendChild(h('div', { clase: 'fila' }, i ? h('div', { clase: 'd' }) : dia,
-          h('div', { clase: 'c', texto: t.comunidad }), h('div', { clase: 'h', texto: t.desde + ' – ' + t.hasta })));
+          h('div', { clase: 'c', texto: t.comunidad }), h('div', { clase: 'h', texto: t.desde + (SIN_DIRECCION ? ' a ' : ' – ') + t.hasta })));
       });
       else {
         var a = ausenciaDe(datos, k);
