@@ -378,7 +378,7 @@ Antes de construir el fichaje, decidir 1, 2, 3, 5 y 6 (cambian el diseño). Al c
 - **App abierta con código viejo (Turnos, 19 dic):** una web de páginas fijas abierta en una pestaña o instalada no se recarga sola; si el móvil la mantiene en memoria horas o días, sigue con la versión vieja aunque se hayan publicado otras (Carlos veía pantallas de hace varias versiones). Regla: cada app mira la versión publicada al volver a primer plano y cada pocos minutos (petición sin copia, `cache: 'no-store'`) y se recarga sola una vez por versión, nunca con un formulario abierto. Prueba: `herramientas/prueba-actualizar.js` de Turnos. Ojo: la primera vez, la app vieja que ya está abierta no sabe actualizarse; hay que avisar al usuario de que la cierre y la abra una vez (o esperar a que el móvil la cierre solo). Conviene ponerlo en cada app cuanto antes, para que no vuelva a hacer falta.
 
 ## Dónde lo dejamos (25 dic 2026)
-- **v0.54 (novedades para la gestoría y «Cómo llegar» junto a la hora):** en PR, esperando que Carlos diga que se aplique la base y se fusione.
+- **v0.54 (novedades para la gestoría y «Cómo llegar» junto a la hora):** base aplicada en Supabase con el «Sí, aplica la base y fusiona» de Carlos (2 funciones con md5 igual a la copia probada; columna `matiz` creada; `anon` sigue con dos; la web sin acceso a la tabla); PR #131 fusionado y comprobado en la web (marca v0.54, `NOVEDAD_GESTORIA` y `LLEGAR_ARRIBA`, status 200).
 - **v0.53 («Cambiar turno» sin «¿Quién lo hace?»):** PR #130, fusionado con el «fusiona» de Carlos.
 - **v0.52 (hoy como tarjeta aparte en el conserje):** PR #129, fusionado con el «Sí» de Carlos.
 - **v0.51 (conserje con hoy en verde y «Cómo llegar»; horas con «a»):** fusionada con el «fusiona» de Carlos.
