@@ -2687,9 +2687,13 @@
           var tb = $('tabs'), v = veloHoja();
           v.style.setProperty('--tp-bajo', tb && !tb.hidden ? tb.offsetHeight + 'px' : '0px');
           if (mini) {
-            var caja = v.querySelector('.hoja'), mm = mini.firstChild;
-            var mirar = function () { var ver = tarjeta.getBoundingClientRect().bottom < caja.getBoundingClientRect().top + 10; mm.classList.toggle('on', ver); mini.setAttribute('aria-hidden', String(!ver)); mm.querySelector('button').tabIndex = ver ? 0 : -1; };
-            caja.addEventListener('scroll', mirar, { passive: true }); mirar();
+            var mm = mini.firstChild;
+            var mirar = function () {
+              if (!document.contains(tarjeta)) { v.removeEventListener('scroll', mirar, true); return; }
+              var ver = tarjeta.getBoundingClientRect().bottom < v.getBoundingClientRect().top + 10;
+              mm.classList.toggle('on', ver); mini.setAttribute('aria-hidden', String(!ver)); mm.querySelector('button').tabIndex = ver ? 0 : -1;
+            };
+            v.addEventListener('scroll', mirar, { capture: true, passive: true }); mirar();
           }
           return;
         }

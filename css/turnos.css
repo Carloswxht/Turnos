@@ -1831,5 +1831,5 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 .premium .tp-mini-t { min-width: 0; line-height: 1.3; }
 .premium .tp-mini-t b { display: block; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .premium .tp-mini-t span { display: block; font-size: 14.5px; opacity: .8; overflow-wrap: anywhere; }
-.op small.sin-desc { color: #B42318; font-weight: 600; }
+.op small.sin-desc, .premium #hoja .op small.sin-desc { color: #B42318; font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .premium .tp-mini { transition: none; } }
