@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.63';
+  var VERSION = '0.64';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -51,6 +51,42 @@
     if (window.ResizeObserver) { var ro = new ResizeObserver(altos); ro.observe($('cab')); if ($('vercomo')) ro.observe($('vercomo')); }
     if (window.MutationObserver) new MutationObserver(altos).observe(document.getElementById('app'), { attributes: true, subtree: false, childList: false, attributeFilter: ['hidden'] });
     [$('cab'), $('vercomo')].forEach(function (el) { if (el && window.MutationObserver) new MutationObserver(altos).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+  }
+  // v0.64 · Lo de arriba quieto en todas las pantallas y el título que se encoge (Carlos, 25 dic: «que quedaran fijos
+  // también los otros menús… en datos, comunidades y personas… en informes, los informes fijos y los otros se mueven»;
+  // «Sí, hazlo con el título que se encoge»). Las pestañas de cada pantalla (.fijo-sub) se quedan pegadas debajo del
+  // título; al deslizar (la página o la lista del mes), el título grande pasa a una línea pequeña y, al volver arriba
+  // del todo, crece otra vez. No en el encargado ni en el conserje (letra grande). Estilo en el bloque «v0.64».
+  // En false, como la v0.63.
+  var FIJOS_ENCOGE = true;
+  if (premium && CABECERA_FIJA && FIJOS_ENCOGE) {
+    var raizH = document.documentElement, vistaEl = $('vista'), encogido = false;
+    raizH.classList.add('encoge');
+    var titDe = function () { return vistaEl ? vistaEl.querySelector(':scope > .tit') : null; };
+    var sinEncoger = function () { return !titDe() || vistaEl.classList.contains('conserje') || !!vistaEl.querySelector(':scope > .tit.enc-tit'); };
+    var altoTit = function () { var t = titDe(); raizH.style.setProperty('--tit-alto', (t ? t.offsetHeight : 0) + 'px'); };
+    var roTit = window.ResizeObserver ? new ResizeObserver(altoTit) : null;
+    var poner = function (on) { if (on === encogido) return; encogido = on; raizH.classList.toggle('tit-encogido', on); };
+    var mirar = function (ev) {
+      var velo = $('velo'); if (velo && !velo.hidden) return;   // las hojas llevan lo suyo
+      var el = ev && ev.target && ev.target.nodeType === 1 ? ev.target : null, s, max;
+      if (el) {
+        if (!vistaEl.contains(el) || !el.matches('.mesl, .hoyl-turnos')) return;
+        s = el.scrollTop; max = el.scrollHeight - el.clientHeight;
+      } else { s = window.scrollY || 0; max = raizH.scrollHeight - window.innerHeight; }
+      if (sinEncoger()) { poner(false); return; }
+      // Margen a los dos lados para que no tiemble: se encoge pasados 48 px (si hay sitio de sobra) y crece al llegar arriba.
+      if (!encogido && s > 48 && max > 150) poner(true);
+      else if (encogido && s <= 4) poner(false);
+    };
+    document.addEventListener('scroll', mirar, { capture: true, passive: true });
+    var otraPantalla = function () {
+      var lista = vistaEl.querySelector('.mesl, .hoyl-turnos');
+      if (sinEncoger() || ((window.scrollY || 0) <= 4 && (!lista || lista.scrollTop <= 4))) poner(false);
+      altoTit(); if (roTit) { roTit.disconnect(); var t = titDe(); if (t) roTit.observe(t); }
+    };
+    if (vistaEl && window.MutationObserver) new MutationObserver(otraPantalla).observe(vistaEl, { childList: true });
+    otraPantalla();
   }
   var partesMarca = { avatar: $('logo'), titulo: CABECERA_PRODUCTO ? null : $('empresa') };
   var marcaDeCuenta = false, marcaEnlace = null;
