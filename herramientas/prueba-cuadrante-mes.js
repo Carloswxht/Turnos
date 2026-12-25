@@ -121,6 +121,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   for (const n of ['Ana Uno', 'Bea Dos', 'Ciro Tres', 'Dani Cuatro', 'Eloy Cinco']) await db.query(`insert into turnos.trabajadores_turnos (negocio_id, nombre) values ($1, $2)`, [neg, n]);
 
   const d = await pagina('/?e=prueba', true);
+  // Cerrar la hoja «tocando fuera»; la de cambiar un turno es una página (v0.46): se cierra con «‹ <comunidad>».
+  const fuera = async () => { if (await d.evaluate(() => document.getElementById('velo').classList.contains('velo-pag'))) await d.click('#turno-cerrar'); else await d.click('#velo', { position: { x: 10, y: 10 } }); };
   // v0.19: los botones de la comunidad están en el panel «Comunidad» de la barra si no están en la tarjeta.
   // v0.19.2: «Turnos de siempre» y «Ver el cuadrante completo» ya no salen en el panel; la prueba los vuelve a encender para usarlos.
   const accion = async (id) => {
@@ -157,7 +159,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await turnosDe(); await d.waitForTimeout(200);
   res.puestos = (await d.locator('#hoja').innerText()).replace(/\n+/g, ' | ');
   await d.screenshot({ path: CAP + '/m3-puestos.png' });
-  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await fuera(); await d.waitForTimeout(200);
   await d.evaluate(() => { window.TURNOS_PUESTOS_HOJA = false; });
   // «Usar el horario habitual»
   await accion('usar-habitual'); await d.waitForTimeout(200);
@@ -190,23 +192,36 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.botonFijo.despues = await boton();
   res.botonFijo.quitarAlFinal = await d.evaluate(() => { const q = document.getElementById('quitar-turno'), p = document.getElementById('tc-pie'); return !!(q && p && (p.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING)) && q.classList.contains('tc-quitar'); });
   await d.screenshot({ path: CAP + '/m54-boton-fijo.png' });
-  // v0.44: el turno arriba en la zona oscura (con la X) y la elección abajo en claro; horas a la derecha del nombre.
-  res.turnoOscuro = await d.evaluate(() => {
-    const osc = document.querySelector('#hoja .to-osc'), cla = document.querySelector('#hoja .to-clara');
+  // v0.46: «Cambiar turno» como una página: arriba solo el título en el color de la empresa; el turno en una tarjeta clara;
+  // la barra de abajo sigue a la vista; horas a la derecha del nombre.
+  res.turnoPagina = await d.evaluate(() => {
+    const tit = document.querySelector('#hoja .tp-tit'), cla = document.querySelector('#hoja .tp-clara'), card = document.querySelector('#hoja .tp-card');
     const rgb = (e) => getComputedStyle(e).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
     const op = [...document.querySelectorAll('#hoja .to-clara .op[data-id]')].find((o) => o.dataset.id !== '' && o.offsetParent);
     const nom = op && op.querySelector('span'), hr = op && op.querySelector('.op-der'), ci = op && op.querySelector('i');
-    return { hay: !!(osc && cla), oscuro: osc ? rgb(osc).reduce((a, b) => a + b) < 300 : false, claro: cla ? rgb(cla).reduce((a, b) => a + b) > 700 : false,
-      claraDebajo: osc && cla ? cla.getBoundingClientRect().top < osc.getBoundingClientRect().bottom && cla.getBoundingClientRect().top > osc.getBoundingClientRect().top : false,
-      x: !!document.getElementById('turno-cerrar'), h2: (document.querySelector('#hoja .to-h2') || {}).textContent,
+    const tabs = document.getElementById('tabs'), velo = document.getElementById('velo');
+    return { hay: !!(tit && cla && card), tituloOscuro: tit ? rgb(tit).reduce((a, b) => a + b) < 300 : false, h1: tit ? tit.querySelector('h1').textContent : '',
+      soloTitulo: tit ? !tit.querySelector('.tc-quien, .tc-contacto, .hi-turno') : false,
+      tarjetaClara: card ? rgb(card).reduce((a, b) => a + b) > 650 : false, horaEnTarjeta: card ? /\d:\d\d – \d/.test(card.querySelector('.tp-hora').textContent) : false,
+      claraDebajo: tit && cla ? cla.getBoundingClientRect().top < tit.getBoundingClientRect().bottom : false,
+      cabecera: !!document.querySelector('#hoja .tp-cab'),
+      barra: tabs && !tabs.hidden && tabs.getBoundingClientRect().top >= velo.getBoundingClientRect().bottom - 1,
+      volver: !!document.getElementById('turno-cerrar'), h2: (document.querySelector('#hoja .to-h2') || {}).textContent,
       orden: nom && hr && ci ? nom.getBoundingClientRect().right <= hr.getBoundingClientRect().left && hr.getBoundingClientRect().right <= ci.getBoundingClientRect().left : false,
       cabe: [...document.querySelectorAll('#hoja *')].every((e) => e.getBoundingClientRect().right <= 391) };
   });
-  if (!res.turnoOscuro.hay || !res.turnoOscuro.oscuro || !res.turnoOscuro.claro || !res.turnoOscuro.claraDebajo || !res.turnoOscuro.x || res.turnoOscuro.h2 !== '¿Quién lo hace?' || !res.turnoOscuro.orden || !res.turnoOscuro.cabe)
-    errores.push('turnoOscuro: ' + JSON.stringify(res.turnoOscuro));
+  await d.screenshot({ path: CAP + '/m93-cambiar-turno.png' });
+  const tp = res.turnoPagina;
+  if (!tp.hay || !tp.tituloOscuro || tp.h1 !== 'Cambiar turno' || !tp.soloTitulo || !tp.tarjetaClara || !tp.horaEnTarjeta || !tp.claraDebajo || !tp.cabecera || !tp.barra
+    || !tp.volver || tp.h2 !== '¿Quién lo hace?' || !tp.orden || !tp.cabe) errores.push('turnoPagina: ' + JSON.stringify(tp));
   await d.click('#turno-cerrar'); await d.waitForTimeout(250);
-  res.turnoOscuro.cierra = await d.locator('#velo').isHidden();
-  if (!res.turnoOscuro.cierra) errores.push('turnoOscuro cierra');
+  tp.cierra = await d.locator('#velo').isHidden();
+  if (!tp.cierra) errores.push('turnoPagina cierra');
+  // Tocar «Turnos» en la barra con la página abierta vuelve al mes.
+  await d.click('#dia-2026-12-17 .cm-p >> nth=0'); await d.waitForTimeout(250);
+  await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(300);
+  tp.barraCierra = await d.locator('#velo').isHidden();
+  if (!tp.barraCierra) errores.push('turnoPagina barra');
   await d.click('#dia-2026-12-17 .cm-p >> nth=0'); await d.waitForTimeout(200);
   if (!res.botonFijo.antes.apagado || !/^Elija quién/.test(res.botonFijo.antes.texto) || !res.botonFijo.antes.visible || res.botonFijo.despues.apagado
     || !/^Poner a .+\n(en lugar de .+|en este turno)$/.test(res.botonFijo.despues.texto) || !res.botonFijo.despues.visible || !res.botonFijo.quitarAlFinal) errores.push('botonFijo: ' + JSON.stringify(res.botonFijo));
@@ -318,7 +333,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#vista button[type=submit]'); await d.waitForTimeout(900);
   res.avisoNovedad = (await d.locator('#hoja').innerText()).replace(/\n+/g, ' | ');
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m24-novedad-aviso.png' });
-  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await fuera(); await d.waitForTimeout(200);
   // Baja de Dani sin fecha de vuelta, desde el 2 de enero.
   await d.click('#nueva-novedad'); await d.waitForTimeout(200);
   await d.selectOption('#vista select[name=persona]', { label: 'Dani Cuatro' });
@@ -334,7 +349,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#dia-2026-12-18 .cm-p.x'); await d.waitForTimeout(300);
   res.libres = await d.$$eval('#hoja .opciones .op', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')).join(' | '));
   // v0.20.10: comunidad de título, «Turno a cambiar» con quién lo tenía y cómo está, y «Cambiar por».
-  res.cabeceraTurno = (await d.locator('#hoja').innerText()).split('\n').filter(Boolean).slice(0, 8).join(' | ');
+  res.cabeceraTurno = (await d.locator('#hoja').innerText()).split('\n').filter(Boolean).slice(0, 14).join(' | ');
   if (!/Turno a cambiar/i.test(res.cabeceraTurno) || !/Cambiar por/i.test(res.cabeceraTurno) || !/Está de vacaciones/.test(res.cabeceraTurno)) errores.push('cabecera: ' + res.cabeceraTurno);
   // v0.20.9: grupos «Suelen trabajar aquí» / «Otros libres», del más descansado al menos, con la línea del descanso.
   res.descanso = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
@@ -344,7 +359,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#ver-ocupados'); await d.waitForTimeout(150);
   res.ocupados = await d.$$eval('#hoja .op[data-id]', (bs) => bs.filter((x) => x.closest('[hidden]') === null && !x.closest('.opciones')).map((x) => x.innerText.replace(/\n/g, ' · ')).join(' | '));
   await d.screenshot({ path: CAP + '/m20-ocupados.png' });
-  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await fuera(); await d.waitForTimeout(200);
   // v0.20.9: un turno de día, con horas de descanso antes y después.
   await d.click('#dia-2026-12-16 .cm-p >> nth=0'); await d.waitForTimeout(300);
   res.descanso16 = await d.$$eval('#hoja .opciones > *', (bs) => bs.map((x) => x.innerText.replace(/\n/g, ' · ')));
@@ -362,7 +377,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.avisarOtro = { cajas: await d.locator('#avisar').count(), anadir: await d.locator('#avisar #av-anadir').count() };
   if (res.avisar.llamar !== 'tel:612345678' || !/^https:\/\/wa\.me\/34612345678\?text=Hola Ana, ¿puede hacer el turno del miércoles 16 de diciembre, de 23:00 a 7:00, en Edificio Sur\?$/.test(res.avisar.wa)
     || !/no es válido/.test(res.telMalo) || res.avisarOtro.cajas !== 1 || res.avisarOtro.anadir !== 1) errores.push('avisar: ' + JSON.stringify([res.telMalo, res.avisar, res.avisarOtro]));
-  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await fuera(); await d.waitForTimeout(200);
   // v0.35: un turno que ya tiene a Ana (con teléfono) lleva «Llamar» y «WhatsApp» debajo de su nombre; uno de Eloy (sin teléfono), no.
   const abrirDe = async (nombre) => { await d.locator('#mes-lista .cm-p, .cm-p', { hasText: nombre }).first().click(); await d.waitForSelector('#hoja .tc-caja'); await d.waitForTimeout(300); };
   await abrirDe('Ana Uno');
@@ -371,10 +386,10 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     wa: document.getElementById('tc-wa') ? decodeURIComponent(document.getElementById('tc-wa').getAttribute('href')) : null,
     cabe: [...document.querySelectorAll('#tc-contacto a')].every((x) => x.getBoundingClientRect().right <= 390) }));
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m82-contacto-puesto.png' });
-  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await fuera(); await d.waitForTimeout(200);
   await abrirDe('Eloy Cinco');
   res.puestoSinTel = await d.locator('#tc-llamar').count();
-  await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(200);
+  await fuera(); await d.waitForTimeout(200);
   if (res.puesto.quien !== 'Ana Uno' || res.puesto.llamar !== 'tel:612345678' || !/^https:\/\/wa\.me\/34612345678\?text=Hola Ana, le escribo por su turno del [a-záéíóú]+ \d+ de [a-z]+, de \d+:\d\d a \d+:\d\d, en .+\.$/.test(res.puesto.wa || '') || !res.puesto.cabe || res.puestoSinTel)
     errores.push('contactoPuesto: ' + JSON.stringify([res.puesto, res.puestoSinTel]));
   // v0.24: «Esperando respuesta». Un turno sin cubrir de hoy en adelante: WhatsApp a Ana → «¿Apunto que espera…?» →
@@ -412,7 +427,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     res.deshacer = await d.locator('#av-esperando').count();
     await d.click('#av-wa'); await d.waitForSelector('#av-esperando #av-deshacer');
     if (res.deshacer) errores.push('deshacer: sigue la caja');
-    await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(600);
+    await fuera(); await d.waitForTimeout(600);
     await huecoFuturo();
     res.esperandoMes = await d.evaluate((id) => Array.from(document.querySelectorAll('#' + id + ' .mesl-t.espera')).map((x) => x.innerText.replace(/\n+/g, ' ')), diaHueco);
     await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
@@ -433,12 +448,12 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       await d.click('#esperas .esp-no'); await d.waitForTimeout(1200);
       res.trasNo = { hoja: await d.locator('#velo').isVisible(), caja: await d.locator('#esperas').count() };
       if (!res.trasNo.hoja || res.trasNo.caja) errores.push('trasNo: ' + JSON.stringify(res.trasNo));
-      await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(300);
+      await fuera(); await d.waitForTimeout(300);
       await huecoFuturo();
       res.trasNoMes = await d.evaluate((id) => document.querySelectorAll('#' + id + ' .mesl-t.espera').length, diaHueco);
       if (res.trasNoMes) errores.push('trasNoMes: sigue en ámbar');
       // Otra vez, y ahora «Dijo que sí»: con la pregunta de siempre, Ana queda en el turno y la espera se cierra.
-      await abrirWa('Ana Uno'); await d.click('#velo', { position: { x: 10, y: 10 } }); await d.waitForTimeout(600);
+      await abrirWa('Ana Uno'); await fuera(); await d.waitForTimeout(600);
       await huecoFuturo(); await d.click('[data-prueba="hueco"]'); await d.waitForSelector('#esperas');
       await d.click('#esperas .esp-si'); await d.waitForSelector('#conf-si'); await d.click('#conf-si'); await d.waitForTimeout(1200);
       res.trasSi = await d.evaluate((id) => Array.from(document.querySelectorAll('#' + id + ' .mesl-t')).map((x) => x.innerText.replace(/\n+/g, ' ')), diaHueco);
@@ -1086,7 +1101,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     // 4 · Hoja cerrada con la X: su entrada se quita sola (el siguiente Atrás no se «pierde»)
     await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400);
     await d.locator('#vista .mesl-t').first().click(); await d.waitForTimeout(500);
-    await d.mouse.click(5, 5); await d.waitForTimeout(500);
+    await fuera(); await d.waitForTimeout(500);
     A.trasX = await donde();
     await atras(); A.vuelta4 = await donde();
     // 5 · Datos → Comunidades → una comunidad → Atrás → Comunidades → Atrás → Inicio

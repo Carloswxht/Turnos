@@ -343,6 +343,7 @@
   }
 
   function ir(p) {
+    if (paginaAbierta()) U.cerrarHoja();
     anotarPantalla(p);
     pestana = p; cerrarPerfil(); cerrarDesplegable();
     if (typeof quitarSiguiente === 'function' && !irADia) quitarSiguiente();
@@ -2016,6 +2017,26 @@
   // y una X) y debajo, en claro, «Cambiar por · ¿Quién lo hace?» con la lista (horas a la derecha, círculo al final).
   // El botón dice el cambio entero: «Poner a Ana Dos» y debajo «en lugar de Pedro Uno». En false, como la v0.43.
   var TURNO_OSCURO = true;
+  // v0.46 · «Cambiar turno» como una página más (Carlos, 24 dic: «arriba en la parte de color empresarial me confunde: hay
+  // información que no son títulos»): arriba, en el color de la empresa, solo «‹ <comunidad>» y «Cambiar turno»; el turno
+  // va en una tarjeta del color suave de la empresa al principio de la parte clara; la barra de abajo sigue a la vista.
+  // En false, la hoja de la v0.44.
+  var TURNO_PAGINA = true;
+  function turnoPagina() { return TURNO_PAGINA && turnoOscuro(); }
+  function veloHoja() { return document.getElementById('velo'); }
+  function paginaAbierta() { var v = veloHoja(); return !!(v && !v.hidden && v.classList.contains('velo-pag')); }
+  // Copia de la cabecera de la app (logo, «TURNOS», cuenta) para la página; al tocar la cuenta, cierra y abre la de verdad.
+  function cabCopia() {
+    var o = $('cab'); if (!o || o.hidden) return null;
+    var c = o.cloneNode(true); c.removeAttribute('id'); c.classList.add('tp-cab'); c.removeAttribute('hidden');
+    Array.prototype.forEach.call(c.querySelectorAll('[id]'), function (e) { e.setAttribute('data-de', e.id); e.removeAttribute('id'); });
+    c.addEventListener('click', function (ev) {
+      var x = ev.target.closest('[data-de]'); while (x && x.tagName !== 'BUTTON' && x.parentElement && x.parentElement.closest) x = x.parentElement.closest('[data-de]');
+      var orig = x && document.getElementById(x.getAttribute('data-de')); if (!orig || orig.tagName !== 'BUTTON') return;
+      U.cerrarHoja(); setTimeout(function () { orig.click(); }, 0);
+    });
+    return c;
+  }
   function turnoOscuro() { return TURNO_OSCURO && TURNO_CABECERA && document.documentElement.classList.contains('premium'); }
   // v0.20.13 (Carlos: «en la tarjetica de cada conserje que va a hacer el turno, colocar llamarlo o mensaje a
   // WhatsApp… hay que avisarle antes de hacer el cambio»): al elegir a alguien en «¿Quién hace este turno?», debajo de
@@ -2532,6 +2553,35 @@
       if (oscuro) {
         var MC = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], fd = U.deClave(t.fecha);
         var etqQuien = t.sustituye_a ? 'Le tocaba a' : t.trabajador ? 'Lo hace ahora' : 'Ahora';
+        if (turnoPagina()) {
+          var tarjeta = h('div', { clase: 'tc-caja tp-card' },
+            h('p', { clase: 'tp-k', texto: 'Turno a cambiar' }),
+            h('p', { clase: 'tp-hora', texto: CU.hora(t.desde) + ' – ' + CU.hora(t.hasta) }),
+            h('p', { clase: 'tp-dia', texto: U.mayus(U.fechaLarga(t.fecha)) + (t.nombre ? ' · ' + t.nombre : '') }),
+            h('div', { clase: 'tp-sep' }),
+            h('p', { clase: 'tp-k', texto: etqQuien }),
+            h('div', { clase: 'tp-quien' },
+              h('p', { clase: 'tc-quien tp-n' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null),
+              CONTACTO_PUESTO && t.trabajador && !t.sustituye_a ? contactoPuesto(t, com) : null),
+            historialDelTurno(t));
+          hoja = h('div', { clase: 'cm-hoja to-hoja tp-hoja' }, cabCopia(),
+            h('div', { clase: 'tp-tit' },
+              h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'turno-cerrar', 'aria-label': 'Volver a ' + com.nombre, onclick: function () { U.cerrarHoja(); } }, ic('izq', 15), com.nombre)),
+              h('h1', { texto: 'Cambiar turno' })),
+            h('div', { clase: 'to-clara tp-clara' },
+              tarjeta,
+              cajaEsperas(t, com),
+              h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
+              h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
+              err, lista, verMas, mas, nadie),
+            soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta,
+            BOTON_FIJO ? h('div', { clase: 'tc-pie', id: 'tc-pie' }, guardar) : guardar, quitar);
+          rotular();
+          U.abrirHoja(null, hoja, 'velo-pag');
+          var tb = $('tabs'), v = veloHoja();
+          v.style.setProperty('--tp-bajo', tb && !tb.hidden ? tb.offsetHeight + 'px' : '0px');
+          return;
+        }
         var arriba = h('div', { clase: 'tc-caja to-osc' },
           h('div', { clase: 'to-asa' }),
           h('div', { clase: 'to-f1' }, h('p', { clase: 'to-k', texto: com.nombre + ' · Turno a cambiar' }),

@@ -148,15 +148,17 @@
   var velo = document.getElementById('velo');
   var hojaCuerpo = document.getElementById('hoja');
   var hojaAtras = null;
-  function abrirHoja(titulo, cuerpo) {
+  // v0.46: clase opcional para el velo (p. ej. «velo-pag», la hoja que se ve como una página entera).
+  function abrirHoja(titulo, cuerpo, clase) {
     hojaCuerpo.innerHTML = '';
+    velo.className = 'velo' + (clase ? ' ' + clase : '');
     if (titulo) hojaCuerpo.appendChild(typeof titulo === 'string' ? h('h3', { texto: titulo }) : titulo);
     hojaCuerpo.appendChild(cuerpo);
     if (velo.hidden || !atrasHay(hojaAtras)) hojaAtras = atrasAbrir(function () { hojaAtras = null; cerrarHoja(); });
     velo.hidden = false;
     velo.querySelector('.hoja').scrollTop = 0;
   }
-  function cerrarHoja() { velo.hidden = true; hojaCuerpo.innerHTML = ''; if (hojaAtras != null) { atrasQuitar(hojaAtras); hojaAtras = null; } }
+  function cerrarHoja() { velo.hidden = true; velo.className = 'velo'; hojaCuerpo.innerHTML = ''; if (hojaAtras != null) { atrasQuitar(hojaAtras); hojaAtras = null; } }
   if (velo) velo.addEventListener('click', function (e) { if (e.target === velo) cerrarHoja(); });
 
   // v0.26.4 · Pregunta de la app (Carlos, 20 dic: «pasa las demás preguntas a la hoja de la app»): en lugar de la

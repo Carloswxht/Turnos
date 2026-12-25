@@ -1660,3 +1660,37 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
 .premium .to-clara .avisar .av-b a, .premium .to-clara .avisar .av-anadir { flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 500;
   background: none; color: var(--oscuro); border: 1px solid var(--borde-p); width: auto; }
 .premium .to-clara .avisar .av-nuevo input { border-radius: 12px; border: 1px solid var(--borde-p); }
+
+/* v0.46 · «Cambiar turno» como una página más (Carlos, 24 dic: «arriba… hay información que no son títulos»): la hoja
+   ocupa la pantalla hasta la barra de abajo; arriba, en el color de la empresa, la cabecera de la app, «‹ <comunidad>» y
+   «Cambiar turno»; el turno en una tarjeta del color suave de la empresa. TURNO_PAGINA en js/gestion.js. */
+.premium .velo-pag { background: none; align-items: stretch; bottom: var(--tp-bajo, 0px); }
+.premium .velo-pag .hoja { max-width: none; max-height: none; height: 100%; border-radius: 0; background: var(--hoja); padding: 0 20px 0; }
+.premium .velo-pag .hoja > .asa { display: none; }
+.premium .tp-hoja .tp-cab { margin: 0 -20px; display: grid; }
+.premium .tp-tit { margin: 0 -20px; padding: 18px 20px 46px; background: var(--oscuro); color: #fff; }
+.premium .tp-tit small { display: block; }
+.premium .tp-tit .volver { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 6px 0; margin: -6px 0;
+  font-size: 12.5px; font-weight: 500; letter-spacing: 2.6px; text-transform: uppercase; color: rgba(255, 255, 255, .62); min-height: 0; }
+.premium .tp-tit .volver svg { stroke-width: 2; }
+.premium .tp-tit h1 { font-size: 40px; font-weight: 300; letter-spacing: -1.1px; line-height: 1.08; color: #fff; margin: 8px 0 0; }
+.premium .to-clara.tp-clara { margin-top: -26px; padding-top: 22px; border-radius: 26px 26px 0 0; }
+.premium .tc-caja.tp-card { overflow: visible; background: color-mix(in srgb, var(--azul) 8%, #fff); border: 1px solid color-mix(in srgb, var(--marca) 18%, transparent); border-radius: 20px; padding: 16px 18px 14px; margin-bottom: 24px; }
+.premium .tp-k { margin: 0; font-size: 11.5px; font-weight: 500; letter-spacing: 1.8px; text-transform: uppercase; color: color-mix(in srgb, var(--marca-o) 72%, #fff); }
+.premium .tp-hora { margin: 6px 0 0; font-size: 30px; font-weight: 500; letter-spacing: -.6px; line-height: 1.15; color: var(--oscuro); font-variant-numeric: tabular-nums; }
+.premium .tp-dia { margin: 2px 0 0; font-size: 16px; color: #3D4A4C; }
+.premium .tp-sep { height: 1px; background: color-mix(in srgb, var(--marca) 16%, transparent); margin: 13px 0 11px; }
+.premium .tp-quien { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 10px; margin-top: 4px; }
+.premium .tc-quien.tp-n { padding: 0; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+.premium .tc-quien.tp-n b { font-size: 20px; font-weight: 600; color: var(--tinta, #15171A); }
+.premium .tc-quien.tp-n.rojo b { color: var(--mal); }
+.premium .tp-n .tc-estado { color: var(--mal); font-size: 14px; font-weight: 500; }
+.premium .tp-quien .tc-contacto { padding: 0; gap: 8px; justify-content: flex-start; }
+.premium .tp-quien .tc-contacto a { flex: none; min-height: 38px; padding: 0 13px; gap: 6px; border-radius: 999px; font-size: 14.5px; font-weight: 500;
+  background: #fff; color: var(--marca-o); border: 1px solid color-mix(in srgb, var(--marca) 26%, transparent); }
+.premium .tp-card .hi-turno { margin-top: 12px; }
+.premium .tp-card .hi-ult { background: none; border: 0; padding: 0; color: color-mix(in srgb, var(--marca-o) 80%, #fff); }
+.premium .velo-pag .tc-pie { bottom: 0; padding-bottom: 12px; }
+.premium .velo-pag .tc-quitar { margin-bottom: 18px; }
+.premium .tp-cab .q b[data-de="empresa"] { font-size: 13px; font-weight: 500; letter-spacing: 2.4px; text-transform: uppercase; color: rgba(255, 255, 255, .72); text-indent: 2.4px;
+  line-height: 1.2; white-space: normal; display: block; }
