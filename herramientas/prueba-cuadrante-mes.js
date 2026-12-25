@@ -755,7 +755,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     per.hp = await d.evaluate(() => {
       const num = (t) => parseFloat(String(t).replace(/[^\d,]/g, '').replace(',', '.')) || 0;
       const filas = [...document.querySelectorAll('#hp-tabla .hp-f:not(.hp-cab):not(.hp-tot)')];
-      return { h1: document.querySelector('.tit h1').textContent, total: document.querySelector('#hp-total .hp-h').textContent, res: document.querySelector('#hp-res b').textContent,
+      return { h1: document.querySelector('.eqp-tit h1').textContent, total: document.querySelector('#hp-total .hp-h').textContent, res: document.querySelector('#hp-res b').textContent,
         n: filas.length, suma: Math.round(filas.reduce((a, f) => a + num(f.querySelector('.hp-h').textContent), 0) * 10) / 10,
         primera: filas[0] && filas[0].innerText, ancho: document.documentElement.scrollWidth, sinSalir: filas.every((f) => f.getBoundingClientRect().right <= 391) };
     });
