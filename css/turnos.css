@@ -1846,3 +1846,16 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 .conserje .lista .fila.cambiado { background: #FFF7E6; }
 .conserje .lista .fila.cambiado .c::after { content: ' · cambiado'; color: #9A5B00; font-weight: 600; font-size: 14px; }
 .conserje .cons-fin-pub { padding: 16px 18px 18px; font-size: 17px; line-height: 1.42; color: #4B5563; }
+
+/* v0.61 · encargado: sin cubrir a la vista, «Desde anoche» y «Ahora» */
+.enc .enc-falta { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border-radius: 16px; border: 1px solid #F1C77A; background: #FFF7E6; font: inherit; color: #7A4A00; text-align: left; min-height: 56px; }
+.enc .enc-falta .et-t { flex: 1; min-width: 0; }
+.enc .enc-falta b { display: block; font-size: 18px; font-weight: 700; }
+.enc .enc-falta small { display: block; font-size: 16.5px; margin-top: 2px; color: #2B3038; }
+.enc .enc-falta:active { transform: scale(.985); }
+.enc .hoyl-barra button .enc-sc { display: block; font-size: 13.5px; font-weight: 700; color: #B42318; margin-top: 3px; line-height: 1.2; }
+.enc .hoyl-barra button.on .enc-sc { color: #FFD0D0; }
+.enc .hoyl-barra button:has(.enc-sc) { flex-direction: column; align-items: flex-start; justify-content: center; }
+.enc .enc-lab { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 2px; }
+.enc .enc-ahora { font-size: 13px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; background: #E3F4EA; color: #17703F; border-radius: 999px; padding: 3px 10px; }
+.enc .enc-anoche { font-size: 13.5px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: #5F6670; }

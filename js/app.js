@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.60';
+  var VERSION = '0.61';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -666,7 +666,8 @@
   var DIAS_ENCARGADO = 90;   // de hoy en adelante (la base da 93 días de una vez)
   var cuadranteEnc = null;
   function leerAdelante() {
-    var hoy = U.hoy(), hasta = CU.sumar(hoy, DIAS_ENCARGADO);
+    // v0.61: desde ayer, para ver de madrugada a quien sigue trabajando desde anoche.
+    var hoy = CU.sumar(U.hoy(), -1), hasta = CU.sumar(U.hoy(), DIAS_ENCARGADO);
     if (modo === 'ejemplo') return Promise.resolve(window.TurnosDatos.crearCuadranteEjemplo(new Date()));
     return Promise.race([B.llamar('datos_turnos', { p_desde: hoy, p_hasta: hasta }),
       new Promise(function (_, mal) { setTimeout(function () { mal(new Error('Failed: plazo')); }, 8000); })]).then(function (d) {
