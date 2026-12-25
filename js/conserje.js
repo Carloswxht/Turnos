@@ -165,7 +165,12 @@
         return fin > ini && ya >= fin;                                      // el que pasa de medianoche no ha acabado
       });
       var inicio = hoyAcabado ? manana : hoy;
-      var tabla = h('div', { clase: 'ctab' + (HOY_DESTACADO && SIN_DIRECCION && CONSERJE_BANDAS ? ' v51' : ''), id: 'cons-tabla' });
+      // v0.52 (Carlos, 25 dic): hoy queda como una tarjeta aparte, separada de mañana por un hueco del color del fondo;
+      // las esquinas del corte van rectas (abajo en hoy, arriba en mañana) para que se vea que es todo lo mismo. En false, una sola tabla.
+      var HOY_SEPARADO = HOY_DESTACADO && SIN_DIRECCION && CONSERJE_BANDAS;
+      var claseTabla = 'ctab' + (HOY_DESTACADO && SIN_DIRECCION && CONSERJE_BANDAS ? ' v51' : '');
+      var grupo = HOY_SEPARADO ? h('div', { clase: 'ctab-grupo', id: 'cons-tabla' }) : null;
+      var tabla = h('div', grupo ? { clase: claseTabla } : { clase: claseTabla, id: 'cons-tabla' });
       var yaGracias = false, fichaPuesto = false;
       var verFichar = FICHAR_BOTON && !!(datos.demo || datos.vistaPrevia || (typeof window !== 'undefined' && window.TURNOS_FICHAR));
       for (var n = 0; n < 3; n++) {
@@ -203,9 +208,10 @@
             : h('div', { clase: 'ctab-b' + (HOY_DESTACADO && SIN_DIRECCION && k === hoy ? ' hoy-dest' : '') }, h('b', { texto: nombre }), h('span', { texto: '·' }), h('span', { texto: U.mayus(U.fechaBanda(k)) })));
           der.classList.add('una');
           tabla.appendChild(der);
+          if (grupo && k === hoy && n < 2) { tabla.classList.add('arriba'); grupo.appendChild(tabla); tabla = h('div', { clase: claseTabla + ' abajo' }); }
         } else tabla.appendChild(h('div', { clase: 'ctab-f' }, izq, der));
       }
-      cuerpo.appendChild(tabla);
+      if (grupo) { grupo.appendChild(tabla); cuerpo.appendChild(grupo); } else cuerpo.appendChild(tabla);
       desdeProx = CU.sumar(inicio, 3);
     } else {
     cuerpo.appendChild(tarjetaDia('Hoy', hoy, hoyTs, false));
