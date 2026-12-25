@@ -504,7 +504,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m17-borrador.png' });
   // v0.42 · Inicio del dueño «Su equipo»: lo pendiente de cada persona. Sin nadie de Administración, «Para usted».
   await pestana(d, 'cuadrante');
-  await d.evaluate(() => { window.TURNOS_INICIO_VIEJO = false; }); await d.click('#tabs [data-p="menu"]'); await d.waitForSelector('#eq-adm');
+  await d.evaluate(() => { window.TURNOS_INICIO_VIEJO = false; window.TURNOS_EQUIPO_VIEJO = true; }); await d.click('#tabs [data-p="menu"]'); await d.waitForSelector('#eq-adm');
   await d.waitForTimeout(600);
   const leerEq = () => d.evaluate(() => ({ h1: document.querySelector('#vista .tit h1').textContent, hoy: (document.getElementById('eq-hoy') || {}).textContent,
     tarjetas: [...document.querySelectorAll('.eq-per')].map((x) => x.querySelector('.eq-cab').innerText.replace(/\n+/g, ' | ')),
@@ -556,6 +556,30 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#eq-adm .eq-tarea >> nth=0'); await d.waitForSelector('#tr-anular'); await d.click('#tr-anular'); await d.waitForTimeout(1500);
   res.tareaAnulada = (await d.locator('#eq-adm').innerText()).replace(/\n+/g, ' | ');
   if (!/Al día/.test(res.tareaHecha) || res.tareaHechaGris !== 1 || /Llamar a la comunidad/.test(res.tareaAnulada) || !/3 pendientes/.test(res.tareaAnulada)) errores.push('tareaCerrar: ' + JSON.stringify({ h: res.tareaHecha, g: res.tareaHechaGris, a: res.tareaAnulada }));
+  // v0.56 · «Su equipo» con una tarjeta igual por persona y su estado a la derecha; al tocarla, su página.
+  await d.evaluate(() => { window.TURNOS_EQUIPO_VIEJO = false; window.TurnosUI.cerrarHoja(); }); await d.waitForTimeout(300);
+  await pestana(d, 'cuadrante'); await d.click('#tabs [data-p="menu"]'); await d.waitForSelector('.eqr'); await d.waitForTimeout(900);
+  res.resumenEq = await d.evaluate(() => ({ sec: document.querySelector('.eq-sec h2').textContent, boton: document.getElementById('eq-apuntar').innerText.trim(),
+    tarjetas: [...document.querySelectorAll('.eqr')].map((x) => ({ id: x.id, clase: x.className, txt: x.innerText.replace(/\n+/g, ' | ') })),
+    dentro: document.querySelectorAll('.eqr .eq-tarea').length, ancho: document.documentElement.scrollWidth }));
+  const rq = res.resumenEq, tm = rq.tarjetas.find((t) => /María Prueba/.test(t.txt)), tj = rq.tarjetas.find((t) => /Juan Prueba/.test(t.txt));
+  if (rq.sec !== 'Pendientes' || rq.boton !== 'Tarea' || !tm || !tj || rq.tarjetas[0] !== tm || !/\bmal\b/.test(tm.clase) || !/3 \| Urgente/.test(tm.txt) || !/Falta/.test(tm.txt)
+    || !/\bok\b/.test(tj.clase) || !/Al día/.test(tj.txt) || rq.tarjetas[rq.tarjetas.length - 1] !== tj || rq.dentro || rq.ancho > 390) errores.push('resumenEq: ' + JSON.stringify(rq));
+  await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m95-su-equipo-resumen.png' });
+  await d.click('#' + tm.id); await d.waitForSelector('#eqp-lista');
+  res.eqPersona = await d.evaluate(() => ({ h1: document.querySelector('#vista .tit h1').textContent, rol: document.querySelector('.eqp-rol').textContent, lbl: document.querySelector('.eqp-lbl').textContent,
+    filas: document.querySelectorAll('#eqp-lista .eq-tarea').length, boton: document.getElementById('eqp-apuntar').innerText.trim(), inicio: document.querySelector('#tabs [data-p="menu"]').classList.contains('on') }));
+  if (res.eqPersona.h1 !== 'María Prueba' || res.eqPersona.lbl !== '3 pendientes' || res.eqPersona.filas !== 3 || res.eqPersona.boton !== 'Apuntar una tarea para María' || !res.eqPersona.inicio) errores.push('eqPersona: ' + JSON.stringify(res.eqPersona));
+  await d.screenshot({ path: CAP + '/m96-persona.png' });
+  await d.click('#eqp-apuntar'); await d.waitForSelector('#hoja select[name=miembro]');
+  res.eqPersonaForm = await d.$eval('#hoja select[name=miembro]', (x) => x.options[x.selectedIndex].textContent);
+  if (!/^María Prueba/.test(res.eqPersonaForm)) errores.push('eqPersonaForm: ' + res.eqPersonaForm);
+  await d.evaluate(() => window.TurnosUI.cerrarHoja()); await d.waitForTimeout(300);
+  await d.click('#eqp-volver'); await d.waitForSelector('.eqr');
+  await d.click('#' + tj.id); await d.waitForSelector('.eqp-lbl');
+  res.eqJuan = await d.locator('.eqp-lbl').innerText();
+  if (!/al día/i.test(res.eqJuan)) errores.push('eqJuan: ' + res.eqJuan);
+  await d.goBack(); await d.waitForSelector('.eqr'); res.eqAtras = true;
   await d.evaluate(() => { window.TURNOS_INICIO_VIEJO = true; window.TurnosUI.cerrarHoja(); });
   await d.waitForTimeout(300);
   await pestana(d, 'cuadrante'); await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m29-inicio.png' });
