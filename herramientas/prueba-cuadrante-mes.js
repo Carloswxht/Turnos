@@ -566,6 +566,14 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (rq.sec !== 'Pendientes' || rq.boton !== 'Tarea' || !tm || !tj || rq.tarjetas[0] !== tm || !/\bmal\b/.test(tm.clase) || !/3 \| Urgente/.test(tm.txt) || !/Falta/.test(tm.txt)
     || !/\bok\b/.test(tj.clase) || !/Al día/.test(tj.txt) || rq.tarjetas[rq.tarjetas.length - 1] !== tj || rq.dentro || rq.ancho > 390) errores.push('resumenEq: ' + JSON.stringify(rq));
   await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m95-su-equipo-resumen.png' });
+  // v0.56.1 (Carlos: «el 3 montado sobre las letras»): un nombre largo sin espacios no se monta sobre el estado.
+  res.resumenLargo = await d.evaluate(() => {
+    const c = document.querySelector('.eqr'), b = c.querySelector('.eqr-t b'), viejo = b.textContent;
+    b.textContent = 'ventasprueba+administracion';
+    const r = { nombre: b.getBoundingClientRect().right, estado: c.querySelector('.eqr-est').getBoundingClientRect().left, desborda: b.scrollWidth > b.clientWidth };
+    b.textContent = viejo; return r;
+  });
+  if (res.resumenLargo.desborda || res.resumenLargo.nombre > res.resumenLargo.estado) errores.push('resumenLargo: ' + JSON.stringify(res.resumenLargo));
   await d.click('#' + tm.id); await d.waitForSelector('#eqp-lista');
   res.eqPersona = await d.evaluate(() => ({ h1: document.querySelector('#vista .tit h1').textContent, rol: document.querySelector('.eqp-rol').textContent, lbl: document.querySelector('.eqp-lbl').textContent,
     filas: document.querySelectorAll('#eqp-lista .eq-tarea').length, boton: document.getElementById('eqp-apuntar').innerText.trim(), inicio: document.querySelector('#tabs [data-p="menu"]').classList.contains('on') }));

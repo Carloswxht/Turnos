@@ -1794,3 +1794,6 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 .eqp > .btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
 .eqp-vacio { display: flex; align-items: center; gap: 12px; padding: 18px 16px; background: #fff; border: 1px solid #E3E6E9; border-radius: 18px; font-size: 16.5px; }
 .eqp-vacio .eqr-n::after { content: '✓'; font-size: 19px; }
+/* v0.56.1 · Un nombre largo sin espacios (p. ej. una cuenta sin nombre que enseña su correo) no se monta sobre el estado. */
+.eqr-t b, .eqp-tit h1 { overflow-wrap: anywhere; word-break: break-word; }
+.eqr-est { margin-left: 4px; }
