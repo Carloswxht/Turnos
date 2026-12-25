@@ -87,6 +87,9 @@
   // sin mapa. En false, la v0.50 («Mapa» en cada turno).
   var HOY_DESTACADO = true;
   var LLEGAR_ARRIBA = true;
+  // v0.55 (Carlos: «mañana, pasado y otros turnos… un poquito más apagado… lo más importante es el turno de hoy y fichar»):
+  // los días de después de hoy, con la hora algo más pequeña y en gris muy oscuro, y la comunidad en gris medio.
+  var OTROS_SUAVES = true;
   function comoLlegar(t) {
     var url = U.mapa(t);
     if (!url) return null;
@@ -212,7 +215,7 @@
             : h('div', { clase: 'ctab-b' + (HOY_DESTACADO && SIN_DIRECCION && k === hoy ? ' hoy-dest' : '') }, h('b', { texto: nombre }), h('span', { texto: '·' }), h('span', { texto: U.mayus(U.fechaBanda(k)) })));
           der.classList.add('una');
           tabla.appendChild(der);
-          if (grupo && k === hoy && n < 2) { tabla.classList.add('arriba'); grupo.appendChild(tabla); tabla = h('div', { clase: claseTabla + ' abajo' }); }
+          if (grupo && k === hoy && n < 2) { tabla.classList.add('arriba'); grupo.appendChild(tabla); tabla = h('div', { clase: claseTabla + ' abajo' + (OTROS_SUAVES ? ' suave' : '') }); }
         } else tabla.appendChild(h('div', { clase: 'ctab-f' }, izq, der));
       }
       if (grupo) { grupo.appendChild(tabla); cuerpo.appendChild(grupo); } else cuerpo.appendChild(tabla);

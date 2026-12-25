@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.54';
+  var VERSION = '0.55';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
