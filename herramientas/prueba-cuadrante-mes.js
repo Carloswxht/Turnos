@@ -130,6 +130,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (await d.locator('#' + id + ':visible').count()) { await d.click('#' + id); return; }
     await d.click('#mes-comunidad'); await d.waitForTimeout(250); await d.click('#dp-' + (id === 'puestos' ? 'puestos' : id));
   };
+  // v0.49: un turno nuevo empieza sin días; se marcan uno a uno y se elige quién cada día.
+  const marcarDias = async (ds, quien) => { for (const x of ds) { await d.click('#hoja .dias-elegir button >> nth=' + (x - 1)); await d.waitForTimeout(60); }
+    if (quien) for (const x of ds) await d.selectOption('#hoja select[name=p' + x + ']', { label: quien }); };
   const turnosDe = async () => { await d.evaluate(() => { window.TURNOS_PUESTOS_HOJA = true; }); if (await d.locator('#vista button:has-text("Turnos de"):visible').count()) await d.click('#vista button:has-text("Turnos de")'); else await accion('puestos'); };
   await entrar(d, 'dueno@prueba.es', 'clave-dueno-1');
   res.pestanas = await d.$$eval('#tabs button', (bs) => bs.map((x) => x.innerText.trim()).join(','));
@@ -139,7 +142,12 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // Turno 19–23 de lunes a viernes: Ana L–X, Bea J–V.
   await d.click('#vista button:has-text("Añadir un turno")'); await d.waitForTimeout(200);
   await d.fill('#hoja input[name=desde]', '19:00'); await d.fill('#hoja input[name=hasta]', '23:00');
-  await d.selectOption('#hoja select[name=todos]', { label: 'Ana Uno' });
+  res.diasNuevo = { marcados: await d.locator('#hoja .dias-elegir button.si').count(), atajos: await d.locator('#hoja .atajos').count(),
+    etiqueta: await d.locator('#hoja .campo span:text-is("Seleccione los días")').count() };
+  if (res.diasNuevo.marcados || res.diasNuevo.atajos || !res.diasNuevo.etiqueta) errores.push('v0.49 días: ' + JSON.stringify(res.diasNuevo));
+  await marcarDias([1, 2, 3, 4, 5], 'Ana Uno');
+  res.diasNuevo.todos = await d.locator('#hoja select[name=todos]').count();
+  if (res.diasNuevo.todos) errores.push('v0.49: sigue la línea Todos');
   await d.selectOption('#hoja select[name=p4]', { label: 'Bea Dos' }); await d.selectOption('#hoja select[name=p5]', { label: 'Bea Dos' });
   await d.screenshot({ path: CAP + '/m2-turno.png' });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
@@ -148,13 +156,12 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.waitForTimeout(200);
   await d.click('#hoja button:has-text("Añadir un turno")'); await d.waitForTimeout(200);
   await d.fill('#hoja input[name=desde]', '23:00'); await d.fill('#hoja input[name=hasta]', '07:00');
-  await d.selectOption('#hoja select[name=todos]', { label: 'Ciro Tres' });
+  await marcarDias([1, 2, 3, 4, 5], 'Ciro Tres');
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
   await turnosDe(); await d.waitForTimeout(200);
   await d.click('#hoja button:has-text("Añadir un turno")'); await d.waitForTimeout(200);
   await d.fill('#hoja input[name=desde]', '07:00'); await d.fill('#hoja input[name=hasta]', '19:00');
-  await d.click('#hoja .atajos button:has-text("Fin de semana")'); await d.waitForTimeout(100);
-  await d.selectOption('#hoja select[name=todos]', { label: 'Dani Cuatro' });
+  await marcarDias([6, 7], 'Dani Cuatro');
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
   await turnosDe(); await d.waitForTimeout(200);
   res.puestos = (await d.locator('#hoja').innerText()).replace(/\n+/g, ' | ');
@@ -1041,9 +1048,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     viejo: await d.locator('#ficha-siempre').count(), datosOn: await d.$eval('#tabs [data-p="personas"]', (x) => x.classList.contains('on')).catch(() => null) };
   // v0.48: «Editar datos» debajo de la tarjeta (no arriba), «Turnos de siempre | N turnos» en una línea, tarjeta en el color suave.
   res.fichaCom.v48 = await d.evaluate(() => { const e = document.querySelector('#ficha-editar'), dc = document.querySelector('.fc-datos'), sec = document.querySelector('.fc-sec2 h2');
-    return { arriba: !!document.querySelector('.fc-tit #ficha-editar'), debajo: !!(e && dc && e.getBoundingClientRect().top > dc.getBoundingClientRect().bottom), derecha: !!(e && e.getBoundingClientRect().right > innerWidth - 40),
+    return { arriba: !!document.querySelector('.fc-tit #ficha-editar'), debajo: !!(e && dc && e.getBoundingClientRect().top >= dc.getBoundingClientRect().bottom - 0.5), pegado: e && dc ? Math.round(e.getBoundingClientRect().top - dc.getBoundingClientRect().bottom) : null, derecha: !!(e && e.getBoundingClientRect().right > innerWidth - 40), sinBorde: e ? getComputedStyle(e).borderTopWidth === '0px' : null, alto: e ? Math.round(e.getBoundingClientRect().height) : 0,
       titulo: sec ? sec.innerText.replace(/\s+/g, ' ') : null, suave: dc ? getComputedStyle(dc).backgroundColor !== 'rgb(255, 255, 255)' : null, ancho: document.documentElement.scrollWidth <= innerWidth }; });
-  if (res.fichaCom.v48.arriba || !res.fichaCom.v48.debajo || !res.fichaCom.v48.derecha || !/^Turnos de siempre \d+ turnos?$/.test(res.fichaCom.v48.titulo || '') || !res.fichaCom.v48.suave || !res.fichaCom.v48.ancho) errores.push('v0.48 ficha: ' + JSON.stringify(res.fichaCom.v48));
+  if (res.fichaCom.v48.arriba || !res.fichaCom.v48.debajo || !res.fichaCom.v48.derecha || !/^Turnos de siempre \d+ turnos?$/.test(res.fichaCom.v48.titulo || '') || !res.fichaCom.v48.suave || !res.fichaCom.v48.ancho || !res.fichaCom.v48.sinBorde || res.fichaCom.v48.alto < 44) errores.push('v0.48 ficha: ' + JSON.stringify(res.fichaCom.v48));
   await d.screenshot({ path: CAP + '/m86-ficha-comunidad.png' });
   await d.click('#ficha-turnos .fc-turno >> nth=0'); await d.waitForTimeout(300);
   res.fichaCom.formTurno = await d.locator('#hoja input[name=desde]').count();

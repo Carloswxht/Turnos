@@ -2716,8 +2716,11 @@
       caja, editar ? h('button', { type: 'button', clase: 'btn', onclick: function () { formPuesto(null, com); } }, ic('mas', 20), 'Añadir un turno') : null));
   }
 
+  // v0.49 (Carlos, 25 dic): «Seleccione los días», un turno nuevo empieza sin ningún día marcado, sin los atajos
+  // (Lunes a viernes, Fin de semana y festivos, Todos) ni la línea «Todos» de quién lo hace. En false, como antes.
+  var DIAS_SIN_ATAJOS = true;
   function formPuesto(p, com) {
-    var dias = p ? p.dias.slice() : [1, 2, 3, 4, 5];
+    var dias = p ? p.dias.slice() : (DIAS_SIN_ATAJOS ? [] : [1, 2, 3, 4, 5]);
     var personas = Object.assign({}, p ? p.personas : {});
     var tras = [['', 'Nadie (sin cubrir)']].concat(datos.trabajadores.filter(function (t) { return t.activo; }).map(function (t) { return [t.id, t.nombre]; }));
     var caja = h('div', { clase: 'dias-elegir' }), quien = h('div', { clase: 'cm-quien' });
@@ -2726,7 +2729,7 @@
       var sel = dias.slice().sort();
       var todos = selector('todos', tras, '');
       todos.addEventListener('change', function () { sel.forEach(function (d) { personas[d] = todos.value || null; }); pintarQuien(); });
-      if (sel.length > 1) quien.appendChild(h('label', { clase: 'cm-q todos' }, h('span', { texto: 'Todos' }), todos));
+      if (sel.length > 1 && !DIAS_SIN_ATAJOS) quien.appendChild(h('label', { clase: 'cm-q todos' }, h('span', { texto: 'Todos' }), todos));
       sel.forEach(function (d) {
         var s = selector('p' + d, tras, personas[d] || '');
         s.addEventListener('change', function () { personas[d] = s.value || null; });
@@ -2753,7 +2756,7 @@
     } }) : null;
     var form = formulario([
       h('div', { clase: 'cm-horas' }, campo('Entra', entrada('desde', p ? p.desde.padStart(5, '0') : '', 'time')), campo('Sale', entrada('hasta', p ? p.hasta.padStart(5, '0') : '', 'time'))),
-      h('div', { clase: 'campo' }, h('span', { texto: 'Qué días' }), caja, atajos, h('small', { texto: 'Los festivos se hacen como el domingo.' })),
+      h('div', { clase: 'campo' }, h('span', { texto: DIAS_SIN_ATAJOS ? 'Seleccione los días' : 'Qué días' }), caja, DIAS_SIN_ATAJOS ? null : atajos, h('small', { texto: 'Los festivos se hacen como el domingo.' })),
       h('div', { clase: 'campo' }, h('span', { texto: 'Quién lo hace normalmente' }), quien),
       campo('Nombre (opcional)', entrada('nombre', p ? p.nombre : '', 'text', { maxlength: 40, placeholder: 'Por ejemplo: Garaje' }), 'Solo si hay dos turnos a la misma hora.')
     ], p ? 'Guardar' : 'Añadir', async function (fm) {
@@ -3339,7 +3342,7 @@
     var nTxt = ps.length ? ps.length + (ps.length === 1 ? ' turno' : ' turnos') : '';
     if (FICHA_EDITAR_ABAJO && esPremium()) {
       datosCaja.classList.add('fc-suave');
-      if (editar) c.appendChild(h('div', { clase: 'fc-acc' }, h('button', { type: 'button', clase: 'fc-editar2', id: 'ficha-editar', onclick: function () { formCliente(com); } }, ic('lapiz', 16), 'Editar datos')));
+      if (editar) c.appendChild(h('div', { clase: 'fc-acc' }, h('button', { type: 'button', clase: 'fc-editar2', id: 'ficha-editar', onclick: function () { formCliente(com); } }, ic('lapiz', 17), 'Editar datos')));
       c.appendChild(h('div', { clase: 'sec fc-sec fc-sec2' }, h('h2', {}, 'Turnos de siempre', nTxt ? h('span', { clase: 'fc-n2' }, h('i', { clase: 'fc-barra' }), nTxt) : null)));
     } else c.appendChild(h('div', { clase: 'sec fc-sec' }, h('h2', { texto: 'Turnos de siempre' }), nTxt ? h('span', { clase: 'fc-n', texto: nTxt }) : null));
     var lista = h('div', { clase: 'card lst fc-turnos', id: 'ficha-turnos' });
