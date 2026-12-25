@@ -1771,3 +1771,26 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 /* v0.55 · Conserje: mañana y lo siguiente, más suaves que hoy (sin gris claro: se sigue leyendo bien) */
 .premium .ctab.abajo.suave .ctab-u .hh { font-size: 22px; font-weight: 600; color: #3A4049; }
 .premium .ctab.abajo.suave .ctab-u .c { font-size: 18px; font-weight: 500; color: #5F6670; }
+
+/* v0.56 · «Su equipo»: una tarjeta igual por persona con su estado a la derecha; al tocarla, su página. */
+.eqr { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 84px; padding: 16px; margin-bottom: 10px; background: #fff; border: 1px solid #E3E6E9; border-radius: 18px; font: inherit; color: inherit; text-align: left; }
+.eqr:active { background: var(--marca-s); transform: scale(.99); }
+.eqr .ava { width: 46px; height: 46px; border-radius: 50%; background: var(--marca-s); color: var(--marca-o, var(--azul)); display: grid; place-items: center; font-weight: 600; font-size: 16px; flex: none; }
+.eqr-t { flex: 1; min-width: 0; }
+.eqr-t b { display: block; font-size: 19px; font-weight: 600; line-height: 1.25; }
+.eqr-t .rol { display: block; font-size: 14px; color: #6B7280; margin-top: 1px; }
+.eqr-t em { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-style: normal; font-size: 14px; line-height: 1.35; margin-top: 5px; overflow: hidden; }
+.eqr.mal .eqr-t em { color: var(--mal); } .eqr.av .eqr-t em { color: #8A6100; }
+.eqr-est { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; min-width: 64px; }
+.eqr-n { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #fff; }
+.eqr-est small { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.eqr.mal .eqr-n { background: var(--mal); } .eqr.mal .eqr-est small { color: var(--mal); }
+.eqr.av .eqr-n { background: #D49A0A; } .eqr.av .eqr-est small { color: #8A6100; }
+.eqr.ok .eqr-n, .eqp-vacio .eqr-n { background: var(--ok-s); color: var(--ok); border: 1.5px solid var(--ok); } .eqr.ok .eqr-est small { color: var(--ok); }
+.eqp-tit .eqp-rol { display: block; margin-top: 10px; }
+.eqp-lbl { font-size: 12.5px; letter-spacing: 1.8px; text-transform: uppercase; color: #7A808A; margin: 4px 4px 10px; }
+.eqp .eq-tarea:first-child { border-top: 0; }
+.eqp .eq-tarea { padding: 15px 16px; } .eqp .eq-txt b { font-size: 17px; font-weight: 600; }
+.eqp > .btn { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; }
+.eqp-vacio { display: flex; align-items: center; gap: 12px; padding: 18px 16px; background: #fff; border: 1px solid #E3E6E9; border-radius: 18px; font-size: 16.5px; }
+.eqp-vacio .eqr-n::after { content: '✓'; font-size: 19px; }

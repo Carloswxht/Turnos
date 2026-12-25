@@ -330,10 +330,10 @@
   var PANT_BARRA = ['cuadrante', 'novedades', 'personas', 'clientes', 'horas', 'semana', 'cambios', 'horario'];
   function pantallaRaiz() { return INICIO_ABAJO && veCuadrante() ? 'menu' : TRES_PESTANAS ? 'cuadrante' : 'semana'; }
   function fotoPantalla() {
-    return { p: pestana, s: seccion, c: comSel, m: mesSel, f: fichaCom, fv: fichaVuelve, it: infTipo, ic: infCom, hm: horasMesSel, y: window.scrollY || 0 };
+    return { p: pestana, s: seccion, c: comSel, m: mesSel, f: fichaCom, fv: fichaVuelve, it: infTipo, ic: infCom, hm: horasMesSel, ep: eqPersona, y: window.scrollY || 0 };
   }
   function volverAFoto(f) {
-    seccion = f.s; comSel = f.c; mesSel = f.m; fichaCom = f.f; fichaVuelve = f.fv; infTipo = f.it; infCom = f.ic; horasMesSel = f.hm;
+    seccion = f.s; comSel = f.c; mesSel = f.m; fichaCom = f.f; fichaVuelve = f.fv; infTipo = f.it; infCom = f.ic; horasMesSel = f.hm; if (f.ep) eqPersona = f.ep;
     volviendo = true;
     try { ir(f.p); } finally { volviendo = false; }
     if (f.y) setTimeout(function () { window.scrollTo(0, f.y); }, 30);
@@ -409,7 +409,7 @@
     if (!datos) return;
     vista.innerHTML = ''; vista.className = 'vista'; $('fab').hidden = true;
     ({ semana: pintarSemana, cuadrante: pintarCuadrante, horario: pintarHorario, cambios: pintarCambios, novedades: pintarNovedades, 'nueva-novedad': pintarNovedadNueva, clientes: pintarClientes,
-      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente, horas: pintarHoras, comunidad: pintarFichaCom })[pestana]();
+      personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente, 'eq-persona': pintarEqPersona, horas: pintarHoras, comunidad: pintarFichaCom })[pestana]();
   }
 
   function cuerpo() { var c = h('div', { clase: 'cuerpo' }); vista.appendChild(c); return c; }
@@ -3876,62 +3876,120 @@
     var linea = !tot ? 'Hoy no hay turnos' : sin.length ? (sin.length === 1 ? '1 turno sin cubrir' : sin.length + ' turnos sin cubrir') : (tot === 1 ? 'El turno está cubierto' : 'Los ' + tot + ' turnos, cubiertos');
     c.appendChild(h('button', { type: 'button', clase: 'eq-hoy' + (sin.length ? ' mal' : ' ok'), id: 'eq-hoy', onclick: function () { if (sin.length) abrirHueco(sin[0]); else { seccion = 'turnos'; ir('cuadrante'); } } },
       h('i', { clase: 'eq-pt', 'aria-hidden': 'true' }), h('span', {}, 'Hoy: ', h('b', { texto: linea }), sin.length ? ' de ' + tot : ''), ic('der', 18)));
-    c.appendChild(h('div', { clase: 'sec eq-sec' }, h('h2', { texto: 'Pendiente por persona' }),
-      TAREAS_EQUIPO && TT() && puede('gestionar_equipo') ? h('button', { type: 'button', clase: 'eq-apuntar', id: 'eq-apuntar', onclick: function () { formTarea(null); } }, ic('mas', 16), 'Apuntar una tarea') : null));
+    c.appendChild(h('div', { clase: 'sec eq-sec' }, h('h2', { texto: resumenEq() ? 'Pendientes' : 'Pendiente por persona' }),
+      TAREAS_EQUIPO && TT() && puede('gestionar_equipo') ? h('button', { type: 'button', clase: 'eq-apuntar', id: 'eq-apuntar', onclick: function () { formTarea(null); } }, ic('mas', 16), resumenEq() ? 'Tarea' : 'Apuntar una tarea') : null));
     var lista = h('div', { id: 'eq-personas' });
     c.appendChild(lista);
     function pintarLista(eq) {
       lista.innerHTML = '';
-      var tareas = tareasAuto();
-      var roles = (eq && eq.roles) || [], rolDe = function (id) { return porId(roles, id); };
-      var miembros = ((eq && eq.miembros) || []).filter(function (m) {
-        if (!m.activo || m.es_dueno) return false;
-        var r = rolDe(m.rol_id); return r && !(r.permisos.length === 1 && r.permisos[0] === 'mis_turnos');
-      });
-      var adm = miembros.filter(function (m) { var r = rolDe(m.rol_id); return r && r.permisos.indexOf('editar_cuadrante') >= 0; });
-      // v0.43: las tareas apuntadas a mano, por persona (las hechas, 3 días, en gris y sin contar).
-      var manual = {}, hace3 = Date.now() - 3 * 864e5;
-      (TAREAS_EQUIPO && tareasCache || []).forEach(function (t) {
-        if (t.estado === 'anulada' || (t.estado === 'hecha' && !(new Date(t.cerrado_en).getTime() > hace3))) return;
-        (manual[t.miembro_id] = manual[t.miembro_id] || []).push(t);
-      });
-      function deMano(m, varios) {
-        return (manual[m.id] || []).map(function (t) {
-          var hecha = t.estado === 'hecha';
-          return { id: 'tm-' + t.id, manual: true, hecha: hecha, tono: hecha ? 'hecha' : TT().vencida(t) ? 'mal' : 'av', t: t.texto,
-            s: (varios ? m.nombre + ' · ' : '') + (hecha ? 'Hecha ' + TT().horaHecha(t) : TT().cuando(t) + ' · la apuntó usted'),
-            ir: function () { hojaTarea(t); } };
-        }).sort(function (a, b) { return a.hecha - b.hecha; });
+      var mods = modelosEquipo(eq);
+      if (resumenEq()) {
+        mods.map(function (m, i) { return { m: m, e: estadoEquipo(m.ts), i: i }; })
+          .sort(function (x, y) { return x.e.orden - y.e.orden || x.i - y.i; })
+          .forEach(function (x) { lista.appendChild(tarjetaResumen(x.m, x.e)); });
+        return;
       }
-      var resto = miembros.filter(function (m) { return adm.indexOf(m) < 0; });
-      function tarjeta(id, nombre, rol, ts, ini) {
-        var abiertas = ts.filter(function (t) { return !t.hecha; });
-        var n = abiertas.length, rojo = abiertas.some(function (t) { return t.tono === 'mal'; });
-        var card = h('div', { clase: 'eq-per', id: id },
-          h('div', { clase: 'eq-cab' }, h('span', { clase: 'ava', texto: ini }), h('div', { clase: 't' }, h('b', { texto: nombre }), h('span', { texto: rol })),
-            h('span', { clase: 'eq-est ' + (!n ? 'ok' : rojo ? 'mal' : 'av'), texto: !n ? 'Al día' : n === 1 ? '1 pendiente' : n + ' pendientes' })));
-        ts.forEach(function (t) {
-          card.appendChild(h('button', { type: 'button', clase: 'eq-tarea ' + t.tono, id: t.id, onclick: t.ir },
-            h('i', { clase: 'eq-pt', 'aria-hidden': 'true' }),
-            h('span', { clase: 'eq-txt' }, h('b', { texto: t.t }), t.s ? h('small', { texto: t.s }) : null), ic('der', 16)));
-        });
-        return card;
-      }
-      if (adm.length) {
-        var nombres = adm.map(function (m) { return m.nombre; });
-        var junto = nombres.length === 1 ? nombres[0] : nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1];
-        var r0 = rolDe(adm[0].rol_id);
-        var aMano = []; adm.forEach(function (m) { aMano = aMano.concat(deMano(m, adm.length > 1)); });
-        lista.appendChild(tarjeta('eq-adm', junto, (r0 ? r0.nombre : 'Administración') + ' · turnos', aMano.filter(function (t) { return !t.hecha; }).concat(tareas, aMano.filter(function (t) { return t.hecha; })), U.iniciales(adm[0].nombre)));
-      } else if (tareas.length || !resto.length) {
-        lista.appendChild(tarjeta('eq-adm', 'Para usted', 'Nadie tiene aún el rol de Administración', tareas, U.iniciales(yo.nombre || 'Usted')));
-      }
-      resto.forEach(function (m) { var r = rolDe(m.rol_id); lista.appendChild(tarjeta('eq-m' + m.id, m.nombre, r ? r.nombre : '', deMano(m, false), U.iniciales(m.nombre))); });
+      mods.forEach(function (m) { lista.appendChild(tarjetaEquipo(m)); });
     }
     pintarLista(equipoCache);
     B.llamar('equipo_turnos').then(function (eq) { equipoCache = eq; if (pestana === 'menu' && document.body.contains(lista)) pintarLista(eq); }, function () { if (!equipoCache) pintarLista({ roles: [], miembros: [] }); });
     if (TAREAS_EQUIPO && TT()) TT().leer().then(function (l) { tareasCache = l || []; if (pestana === 'menu' && document.body.contains(lista)) pintarLista(equipoCache); }, function () {});
     if (HISTORIAL) c.appendChild(h('button', { type: 'button', clase: 'eq-hist', id: 'eq-historial', onclick: function () { ir('historial'); } }, ic('reloj', 18), h('span', { texto: 'Historial de cambios' }), ic('der', 16)));
+  }
+
+  // Cada persona del equipo con sus pendientes (las automáticas van a Administración; si no hay, «Para usted»).
+  function modelosEquipo(eq) {
+    var tareas = tareasAuto(), out = [];
+    var roles = (eq && eq.roles) || [], rolDe = function (id) { return porId(roles, id); };
+    var miembros = ((eq && eq.miembros) || []).filter(function (m) {
+      if (!m.activo || m.es_dueno) return false;
+      var r = rolDe(m.rol_id); return r && !(r.permisos.length === 1 && r.permisos[0] === 'mis_turnos');
+    });
+    var adm = miembros.filter(function (m) { var r = rolDe(m.rol_id); return r && r.permisos.indexOf('editar_cuadrante') >= 0; });
+    // v0.43: las tareas apuntadas a mano, por persona (las hechas, 3 días, en gris y sin contar).
+    var manual = {}, hace3 = Date.now() - 3 * 864e5;
+    (TAREAS_EQUIPO && tareasCache || []).forEach(function (t) {
+      if (t.estado === 'anulada' || (t.estado === 'hecha' && !(new Date(t.cerrado_en).getTime() > hace3))) return;
+      (manual[t.miembro_id] = manual[t.miembro_id] || []).push(t);
+    });
+    function deMano(m, varios) {
+      return (manual[m.id] || []).map(function (t) {
+        var hecha = t.estado === 'hecha';
+        return { id: 'tm-' + t.id, manual: true, hecha: hecha, tono: hecha ? 'hecha' : TT().vencida(t) ? 'mal' : 'av', t: t.texto,
+          s: (varios ? m.nombre + ' · ' : '') + (hecha ? 'Hecha ' + TT().horaHecha(t) : TT().cuando(t) + ' · la apuntó usted'),
+          ir: function () { hojaTarea(t); } };
+      }).sort(function (a, b) { return a.hecha - b.hecha; });
+    }
+    var resto = miembros.filter(function (m) { return adm.indexOf(m) < 0; });
+    if (adm.length) {
+      var nombres = adm.map(function (m) { return m.nombre; });
+      var junto = nombres.length === 1 ? nombres[0] : nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1];
+      var r0 = rolDe(adm[0].rol_id);
+      var aMano = []; adm.forEach(function (m) { aMano = aMano.concat(deMano(m, adm.length > 1)); });
+      out.push({ id: 'eq-adm', nombre: junto, rol: (r0 ? r0.nombre : 'Administración') + (resumenEq() ? '' : ' · turnos'),
+        ts: aMano.filter(function (t) { return !t.hecha; }).concat(tareas, aMano.filter(function (t) { return t.hecha; })),
+        ini: U.iniciales(adm[0].nombre), miembro: adm.length === 1 ? adm[0] : null, varios: adm.length > 1 });
+    } else if (tareas.length || !resto.length) {
+      out.push({ id: 'eq-adm', nombre: 'Para usted', rol: 'Nadie tiene aún el rol de Administración', ts: tareas, ini: U.iniciales(yo.nombre || 'Usted'), miembro: null, usted: true });
+    }
+    resto.forEach(function (m) { var r = rolDe(m.rol_id); out.push({ id: 'eq-m' + m.id, nombre: m.nombre, rol: r ? r.nombre : '', ts: deMano(m, false), ini: U.iniciales(m.nombre), miembro: m }); });
+    return out;
+  }
+  function tarjetaEquipo(m) {
+    var ts = m.ts, abiertas = ts.filter(function (t) { return !t.hecha; });
+    var n = abiertas.length, rojo = abiertas.some(function (t) { return t.tono === 'mal'; });
+    var card = h('div', { clase: 'eq-per', id: m.id },
+      h('div', { clase: 'eq-cab' }, h('span', { clase: 'ava', texto: m.ini }), h('div', { clase: 't' }, h('b', { texto: m.nombre }), h('span', { texto: m.rol })),
+        h('span', { clase: 'eq-est ' + (!n ? 'ok' : rojo ? 'mal' : 'av'), texto: !n ? 'Al día' : n === 1 ? '1 pendiente' : n + ' pendientes' })));
+    ts.forEach(function (t) { card.appendChild(filaTareaEq(t)); });
+    return card;
+  }
+  function filaTareaEq(t) {
+    return h('button', { type: 'button', clase: 'eq-tarea ' + t.tono, id: t.id, onclick: t.ir },
+      h('i', { clase: 'eq-pt', 'aria-hidden': 'true' }),
+      h('span', { clase: 'eq-txt' }, h('b', { texto: t.t }), t.s ? h('small', { texto: t.s }) : null), ic('der', 16));
+  }
+
+  // v0.56 (Carlos, 25 dic: «tarjetas más modernas… un usuario y abajo tantas pendientes… si está en 0… algo bien
+  // profesional, que como está es muy confuso»; tras la maqueta, «Sí, aplícalo y fusiona»): en «Su equipo», una tarjeta
+  // igual para cada persona: iniciales, nombre, rol, una línea con lo más urgente y, a la derecha, su estado (rojo con el
+  // número y «Urgente», ámbar con el número y «Pendientes», o verde con ✓ y «Al día»). Primero lo urgente y al final quien
+  // está al día. Al tocarla, su página con la lista y «Apuntar una tarea para <nombre>». En false, como la v0.43.
+  var EQUIPO_RESUMEN = true, eqPersona = null;
+  function resumenEq() { return EQUIPO_RESUMEN && !window.TURNOS_EQUIPO_VIEJO; }
+  function estadoEquipo(ts) {
+    var ab = ts.filter(function (t) { return !t.hecha; });
+    var urg = ab.filter(function (t) { return t.tono === 'mal'; });
+    var top = urg[0] || ab[0] || null;
+    return { n: ab.length, tono: !ab.length ? 'ok' : urg.length ? 'mal' : 'av', orden: !ab.length ? 2 : urg.length ? 0 : 1, top: top };
+  }
+  function tarjetaResumen(m, e) {
+    var chk = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    var circ = h('span', { clase: 'eqr-n', 'aria-hidden': 'true' });
+    if (e.n) circ.textContent = String(e.n); else circ.innerHTML = chk;
+    var etiqueta = !e.n ? 'Al día' : e.tono === 'mal' ? 'Urgente' : 'Pendientes';
+    return h('button', { type: 'button', clase: 'eqr ' + e.tono, id: m.id, 'aria-label': m.nombre + ', ' + (!e.n ? 'al día' : e.n + (e.n === 1 ? ' pendiente' : ' pendientes')),
+      onclick: function () { eqPersona = m.id; ir('eq-persona'); } },
+      h('span', { clase: 'ava', texto: m.ini }),
+      h('span', { clase: 'eqr-t' }, h('b', { texto: m.nombre }), h('span', { clase: 'rol', texto: m.rol }),
+        e.top ? h('em', { texto: e.top.t }) : null),
+      h('span', { clase: 'eqr-est' }, circ, h('small', { texto: etiqueta })));
+  }
+  function pintarEqPersona() {
+    var m = modelosEquipo(equipoCache).filter(function (x) { return x.id === eqPersona; })[0];
+    if (!m) { ir('menu'); return; }
+    var e = estadoEquipo(m.ts);
+    vista.appendChild(h('div', { clase: 'tit eqp-tit' },
+      h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'eqp-volver', onclick: function () { ir('menu'); } }, ic('izq', 15), 'Su equipo')),
+      h('small', { clase: 'eqp-rol', texto: m.rol }), h('h1', { texto: m.nombre })));
+    var c = cuerpo(); c.classList.add('ini-equipo', 'eqp');
+    c.appendChild(h('p', { clase: 'eqp-lbl', texto: !e.n ? 'Al día' : e.n === 1 ? '1 pendiente' : e.n + ' pendientes' }));
+    if (m.ts.length) c.appendChild(h('div', { clase: 'eq-per', id: 'eqp-lista' }, m.ts.map(filaTareaEq)));
+    else c.appendChild(h('div', { clase: 'eqp-vacio' }, h('span', { clase: 'eqr-n' }), h('b', { texto: 'No tiene nada pendiente.' })));
+    var nom = m.miembro ? m.miembro.nombre.split(' ')[0] : '';
+    if (TAREAS_EQUIPO && TT() && puede('gestionar_equipo') && !m.usted)
+      c.appendChild(h('button', { type: 'button', clase: 'btn', id: 'eqp-apuntar', onclick: function () { formTarea(null, m.miembro ? m.miembro.id : null); } },
+        ic('mas', 18), m.miembro ? 'Apuntar una tarea para ' + nom : 'Apuntar una tarea'));
   }
 
   // v0.43: quién puede recibir tareas: cuentas activas, no el dueño, no los conserjes (no tienen dónde verlas).
@@ -3942,7 +4000,7 @@
       var r = porId(roles, m.rol_id); return r && !(r.permisos.length === 1 && r.permisos[0] === 'mis_turnos');
     });
   }
-  function formTarea(t) {
+  function formTarea(t, pre) {
     var gente = receptoresTarea(equipoCache);
     if (!gente.length) {
       U.abrirHoja('Apuntar una tarea', h('div', {}, h('p', { clase: 'nota', texto: 'Aún no hay nadie de su equipo con cuenta en la app. Dé acceso a la persona (Ajustes → Equipo) y después apúntele la tarea.' }),
@@ -3950,7 +4008,7 @@
       return;
     }
     var rolDe = function (m) { var r = porId((equipoCache && equipoCache.roles) || [], m.rol_id); return r ? r.nombre : ''; };
-    var quien = selector('miembro', (gente.length > 1 && !t ? [['', '— Elija la persona —']] : []).concat(gente.map(function (m) { return [String(m.id), m.nombre + (rolDe(m) ? ' · ' + rolDe(m) : '')]; })), t ? String(t.miembro_id) : '');
+    var quien = selector('miembro', (gente.length > 1 && !t ? [['', '— Elija la persona —']] : []).concat(gente.map(function (m) { return [String(m.id), m.nombre + (rolDe(m) ? ' · ' + rolDe(m) : '')]; })), t ? String(t.miembro_id) : pre ? String(pre) : '');
     var texto = h('textarea', { name: 'texto', rows: '3', maxlength: '200', placeholder: 'Por ejemplo: subir los datos de noviembre a la gestoría' });
     if (t) texto.value = t.texto;
     var para = h('input', { type: 'date', name: 'para', min: t && t.para && t.para < U.hoy() ? t.para : U.hoy(), value: t && t.para ? t.para : '' });
