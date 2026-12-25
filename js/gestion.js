@@ -33,6 +33,9 @@
   function nombreTra(id) { var t = porId(datos.trabajadores, id); return t ? t.nombre : '—'; }
   function F() { return CU.franjas(datos && datos.franjas); }
   // v0.51 (Carlos, 25 dic: «aplícalo en toda la app»): las horas con «a» («8:00 a 20:00»), no con guion. En false, el guion.
+  // v0.53 (Carlos, 25 dic: «quita quién lo hace; suelen trabajar aquí a la derecha, otros libres a la derecha»): en «Cambiar turno»,
+  // sin el título «¿Quién lo hace?» y los nombres de los grupos alineados a la derecha. En false, como la v0.46.
+  var SIN_QUIEN_LO_HACE = true;
   var HORAS_CON_A = true, RANGO = HORAS_CON_A ? ' a ' : ' – ';
   function horario(f) { var x = F()[f]; return x.desde + RANGO + x.hasta; }
   function horasT(t) { return t.desde ? t.desde + RANGO + t.hasta : horario(t.franja); }
@@ -2464,9 +2467,9 @@
         var orden = function (a, b) { var pa = puntosDescanso(desc[a.id]), pb = puntosDescanso(desc[b.id]); return (pb[0] - pa[0]) || (pb[1] - pa[1]); };
         var aqui = si.filter(function (x) { return deAqui[x.id]; }).sort(orden), resto = si.filter(function (x) { return !deAqui[x.id]; }).sort(orden);
         primeros = si = aqui.concat(resto);
-        if (aqui.length) lista.appendChild(h('p', { clase: 'etq', texto: 'Suelen trabajar aquí' }));
+        if (aqui.length) lista.appendChild(h('p', { clase: 'etq grupo', texto: 'Suelen trabajar aquí' }));
         aqui.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, lineaDescanso(desc[x.id]))); });
-        if (resto.length) lista.appendChild(h('p', { clase: 'etq', texto: aqui.length ? 'Otros libres a esa hora' : 'Libres a esa hora' }));
+        if (resto.length) lista.appendChild(h('p', { clase: 'etq grupo', texto: aqui.length ? 'Otros libres a esa hora' : 'Libres a esa hora' }));
         resto.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, lineaDescanso(desc[x.id]))); });
       } else
       si.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre, deAqui[x.id] ? 'Libre · suele trabajar aquí' : 'Libre ese día a esa hora')); });
@@ -2574,7 +2577,7 @@
               tarjeta,
               cajaEsperas(t, com),
               h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
-              h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
+              SIN_QUIEN_LO_HACE ? null : h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
               err, lista, verMas, mas, nadie),
             soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta,
             BOTON_FIJO ? h('div', { clase: 'tc-pie', id: 'tc-pie' }, guardar) : guardar, quitar);
@@ -2599,7 +2602,7 @@
           h('div', { clase: 'to-clara' },
             cajaEsperas(t, com),
             h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
-            h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
+            SIN_QUIEN_LO_HACE ? null : h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
             err, lista, verMas, mas, nadie),
           soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta,
           BOTON_FIJO ? h('div', { clase: 'tc-pie', id: 'tc-pie' }, guardar) : guardar, quitar);

@@ -1759,3 +1759,7 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 /* v0.52 · Conserje: hoy como tarjeta aparte, con un hueco del color del fondo antes de mañana y las esquinas del corte rectas */
 .ctab-grupo .ctab.arriba { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .ctab-grupo .ctab.abajo { margin-top: 12px; border-top-left-radius: 0; border-top-right-radius: 0; }
+
+/* v0.53 · «Cambiar turno»: los nombres de los grupos («Suelen trabajar aquí», «Otros libres a esa hora») a la derecha */
+.cm-hoja .opciones .etq.grupo { text-align: right; }
+.premium .to-clara .etq.tc-por { margin-bottom: 4px; }
