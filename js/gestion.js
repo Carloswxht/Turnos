@@ -1649,6 +1649,12 @@
   // fechas, permisos…) y horas por comunidad. Horas según el cuadrante (no fichadas). Solo el dueño (como Informes).
   // Sin cambios en la base. En false, sin la pestaña.
   var GESTORIA = true;
+  // v0.57 · Carlos (25 dic: «Sí, hazlo y pon un botón pequeño abajo para ir a gestoría»): en «Horas» ya no sale
+  // «Descargar para la gestoría» (era un CSV incompleto: sin noches, festivos ni incidencias); el Excel del gestor
+  // solo en «Gestoría», y al final de «Horas» un enlace pequeño que lleva allí. En false, el botón de antes.
+  var HORAS_SIN_DESCARGA = true;
+  function horasSinDescarga() { return HORAS_SIN_DESCARGA && GESTORIA && informesBarra() && INF_PESTANAS; }
+  if (HORAS_SIN_DESCARGA && GESTORIA) INF_TIPOS.personas[1] = 'Reparto de horas del mes';
   if (GESTORIA) INF_TIPOS.gestoria = ['Para la gestoría', 'Horas, noches, festivos e incidencias · Excel', 'abajo', false];
   var infTipo = 'resumen', infCom = null, infPinta = 0;
   // v0.32.2: informe de una comunidad más corto (en false, con la tarjeta del resumen y «Mes a mes», como la v0.32.1).
@@ -1761,7 +1767,7 @@
       var fila = function (nombre, sub, der, rojo) { return h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nombre }), sub ? h('small', { clase: rojo ? 'mal' : '', texto: sub }) : null), h('span', { clase: 'hm-h', texto: der })); };
       if (infTipo === 'gestoria') { pintarGestoria(zona, d, m, r, coms); return; }
       if (infTipo === 'personas') {
-        zona.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)'));
+        if (!horasSinDescarga()) zona.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'horas-descargar', onclick: function () { descargarHoras(m, r, coms, pers); } }, ic('abajo', 18), ' Descargar para la gestoría (Excel)'));
         var maxPer = 0; pers.forEach(function (x) { maxPer = Math.max(maxPer, r.per[x.id].min); });
         zona.appendChild(h('p', { clase: 'etq', texto: pers.length === 1 ? '1 persona · toda la empresa' : pers.length + ' personas · toda la empresa' }));
         zona.appendChild(h('div', { clase: 'card hm-card', id: 'horas-per' }, pers.map(function (x) {
@@ -1769,6 +1775,7 @@
           if (maxPer) f.querySelector('.hm-n').appendChild(h('span', { clase: 'hm-bar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(3, Math.round(q.min * 100 / maxPer)) + '%' })));
           return f;
         })));
+        if (horasSinDescarga()) zona.appendChild(h('button', { type: 'button', clase: 'hm-ir-ges', id: 'horas-ir-gestoria', onclick: function () { infTipo = 'gestoria'; ir('horas'); } }, '¿Para la gestoría? Vaya a Gestoría', h('span', { 'aria-hidden': 'true', texto: ' ›' })));
         return;
       }
       if (infTipo === 'sust') {
