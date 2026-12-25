@@ -202,7 +202,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.46: «Cambiar turno» como una página: arriba solo el título en el color de la empresa; el turno en una tarjeta clara;
   // la barra de abajo sigue a la vista; horas a la derecha del nombre.
   res.turnoPagina = await d.evaluate(() => {
-    const tit = document.querySelector('#hoja .tp-tit'), cla = document.querySelector('#hoja .tp-clara'), card = document.querySelector('#hoja .tp-card');
+    const tit = document.querySelector('#hoja .tp-tit'), cla = document.querySelector('#hoja .tp-fija-clara') || document.querySelector('#hoja .tp-clara'), card = document.querySelector('#hoja .tp-card');
     const rgb = (e) => getComputedStyle(e).backgroundColor.match(/\d+/g).slice(0, 3).map(Number);
     const op = [...document.querySelectorAll('#hoja .to-clara .op[data-id]')].find((o) => o.dataset.id !== '' && o.offsetParent);
     const nom = op && op.querySelector('span'), hr = op && op.querySelector('.op-der'), ci = op && op.querySelector('i');
@@ -235,6 +235,20 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (tp.mini.antes || tp.mini.abajo || tp.mini.subir || tp.mini.desc.ceros || tp.mini.desc.rojosMal) errores.push('turnoMiniApagada: ' + JSON.stringify(tp.mini));
   else if (false && (!tp.mini.antes || tp.mini.antes.on || !tp.mini.abajo.on || !tp.mini.abajo.arriba || !/\d+ · \d+:\d\d a \d+:\d\d/.test(tp.mini.abajo.texto) || !tp.mini.abajo.cabe || tp.mini.subir.on || tp.mini.desc.ceros || tp.mini.desc.rojosMal))
     errores.push('turnoMini: ' + JSON.stringify(tp.mini));
+  // v0.64: al bajar, la cabecera, «Cambiar turno» y la tarjeta se quedan arriba (encogidos); al subir, vuelven a su tamaño.
+  const tpFija = () => d.evaluate(() => { const f = document.getElementById('tp-fija'), v = document.querySelector('#velo .hoja'), k = document.querySelector('#hoja .tp-card'), h1 = document.querySelector('#hoja .tp-tit h1');
+    return f && { enc: f.classList.contains('encogida'), arriba: Math.round(f.getBoundingClientRect().top - v.getBoundingClientRect().top), card: k.getBoundingClientRect().bottom <= f.getBoundingClientRect().bottom + 1 && k.getBoundingClientRect().top >= v.getBoundingClientRect().top,
+      h1: parseFloat(getComputedStyle(h1).fontSize), st: v.scrollTop, alto: Math.round(f.getBoundingClientRect().height) }; });
+  tp.fija = { antes: await tpFija() };
+  await d.evaluate(() => { const c = document.querySelector('#velo .hoja'); c.scrollTop = 120; }); await d.waitForTimeout(150);
+  await d.evaluate(() => { const c = document.querySelector('#velo .hoja'); c.scrollTop = c.scrollHeight; }); await d.waitForTimeout(400);
+  tp.fija.abajo = await tpFija();
+  await d.screenshot({ path: CAP + '/m100-turno-fijo.png' });
+  await d.evaluate(() => { document.querySelector('#velo .hoja').scrollTop = 0; }); await d.waitForTimeout(400);
+  tp.fija.subir = await tpFija();
+  const tf = tp.fija;
+  if (!tf.antes || tf.antes.enc || !tf.abajo.enc || tf.abajo.st < 50 || Math.abs(tf.abajo.arriba) > 1 || !tf.abajo.card || tf.abajo.h1 >= tf.antes.h1 || tf.subir.enc || tf.subir.h1 !== tf.antes.h1)
+    errores.push('turnoFijo: ' + JSON.stringify(tf));
   await d.click('#turno-cerrar'); await d.waitForTimeout(250);
   tp.cierra = await d.locator('#velo').isHidden();
   if (!tp.cierra) errores.push('turnoPagina cierra');
@@ -1081,6 +1095,42 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     return { scroll: Math.round(scrollY), cab: Math.round(cab.top), tit: Math.round(tit.top - cab.bottom), tabs: Math.round(innerHeight - tabs.bottom) }; });
   await d.screenshot({ path: CAP + '/m99-fija.png' });
   if (!(res.fija.scroll > 100 && res.fija.cab === 0 && Math.abs(res.fija.tit) <= 1 && Math.abs(res.fija.tabs) <= 1)) errores.push('fija: ' + JSON.stringify(res.fija));
+  // v0.64: el título se encoge al bajar y crece al volver arriba del todo.
+  const estadoTit = () => d.evaluate(() => { const cab = document.getElementById('cab').getBoundingClientRect(), t = document.querySelector('#vista > .tit'), r = t.getBoundingClientRect(), sub = document.querySelector('#vista .fijo-sub');
+    return { enc: document.documentElement.classList.contains('tit-encogido'), alto: Math.round(r.height), tit: Math.round(r.top - cab.bottom), h1: parseFloat(getComputedStyle(t.querySelector('h1')).fontSize),
+      sub: sub ? Math.round(sub.getBoundingClientRect().top - r.bottom) : null, scroll: Math.round(scrollY), sobra: document.documentElement.scrollHeight - innerHeight }; });
+  res.encoge = { abajo: await estadoTit() };
+  await d.evaluate(() => window.scrollTo(0, 0)); await d.waitForTimeout(350);
+  res.encoge.arriba = await estadoTit();
+  if (!res.encoge.abajo.enc || res.encoge.arriba.enc || res.encoge.abajo.alto >= res.encoge.arriba.alto - 30 || res.encoge.abajo.h1 > 26 || Math.abs(res.encoge.abajo.tit) > 1) errores.push('encoge: ' + JSON.stringify(res.encoge));
+  // v0.64: en Datos y en Informes, las pestañas se quedan pegadas bajo el título (se añade un relleno alto para poder bajar).
+  const bajarConRelleno = async () => { await d.evaluate(() => { const c = document.querySelector('#vista > .cuerpo'); c.appendChild(Object.assign(document.createElement('div'), { style: 'height:1800px;flex:none' })); });
+    await d.evaluate(() => window.scrollTo(0, 100)); await d.waitForTimeout(150); await d.evaluate(() => window.scrollTo(0, 900)); await d.waitForTimeout(400); };
+  await d.click('#tabs [data-p="personas"]'); await d.waitForTimeout(500);
+  await bajarConRelleno(); res.fijosDatos = await estadoTit();
+  await d.screenshot({ path: CAP + '/m101-datos-fijo.png' });
+  await d.evaluate(() => window.scrollTo(0, 0)); await d.waitForTimeout(300);
+  await d.click('#tabs [data-p="horas"]'); await d.waitForTimeout(900);
+  await bajarConRelleno(); res.fijosInf = await estadoTit();
+  res.fijosInf.pest = await d.evaluate(() => { const p = document.getElementById('inf-pest'), c = document.querySelector('.inf-com-fila'); return { pest: !!p && p.closest('.fijo-sub') !== null, com: !c || c.closest('.fijo-sub') !== null }; });
+  await d.screenshot({ path: CAP + '/m102-informes-fijo.png' });
+  await d.evaluate(() => window.scrollTo(0, 0)); await d.waitForTimeout(300);
+  for (const [k, x] of [['datos', res.fijosDatos], ['informes', res.fijosInf]])
+    if (!x.enc || x.scroll < 800 || Math.abs(x.tit) > 1 || x.sub === null || Math.abs(x.sub + 1) > 1 || (x.pest && (!x.pest.pest || !x.pest.com))) errores.push('fijos ' + k + ': ' + JSON.stringify(x));
+  // v0.64: en el mes, la página no sobra (no se mueve); al bajar por la lista, el título se encoge y la lista crece hasta la barra.
+  await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(700);
+  const mesFijo = () => d.evaluate(() => { const l = document.querySelector('.mesl'), tabs = document.getElementById('tabs').getBoundingClientRect(), b = l.closest('.hoyl').getBoundingClientRect();
+    return { enc: document.documentElement.classList.contains('tit-encogido'), sobra: document.documentElement.scrollHeight - innerHeight, hueco: Math.round(tabs.top - b.bottom), alto: Math.round(b.height), st: l.scrollTop }; });
+  res.mesFijo = { antes: await mesFijo() };
+  await d.evaluate(() => { const l = document.querySelector('.mesl'); l.scrollTop = 0; }); await d.waitForTimeout(150);
+  await d.evaluate(() => { const l = document.querySelector('.mesl'); l.scrollTop = 600; }); await d.waitForTimeout(500);
+  res.mesFijo.abajo = await mesFijo();
+  await d.screenshot({ path: CAP + '/m103-mes-encogido.png' });
+  await d.evaluate(() => { const l = document.querySelector('.mesl'); l.scrollTop = 0; }); await d.waitForTimeout(500);
+  res.mesFijo.arriba = await mesFijo();
+  const mf = res.mesFijo;
+  if (mf.antes.sobra > 0 || mf.abajo.sobra > 0 || !mf.abajo.enc || mf.arriba.enc || mf.abajo.alto <= mf.arriba.alto + 20 || mf.abajo.hueco < 0 || mf.abajo.hueco > 32 || mf.arriba.hueco < 0 || mf.arriba.hueco > 32)
+    errores.push('mesFijo: ' + JSON.stringify(mf));
   await d.evaluate(() => window.scrollTo(0, 0));
   // Encargado (Ver como): preguntar por voz y «Todos los turnos».
   await menu(d, 'vercomo'); await d.waitForTimeout(200);

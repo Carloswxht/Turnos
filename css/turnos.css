@@ -1866,3 +1866,33 @@ html.premium.cab-fija .vercomo { z-index: 13; }
 html.premium.cab-fija .vista > .tit { position: sticky; top: var(--fija-tit, 0px); z-index: 11; }
 html.premium.cab-fija .vista > .tit::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 27px; background: var(--hoja); border-radius: 26px 26px 0 0; pointer-events: none; }
 html.premium.cab-fija .vista > .tit ~ .cuerpo { margin-top: 0; border-radius: 0; padding-top: 0; }
+
+/* v0.64 · Lo de arriba quieto en todas las pantallas y el título que se encoge (Carlos, 25 dic). FIJOS_ENCOGE en
+   js/app.js; FIJOS_SUB y TP_FIJA en js/gestion.js. Las pestañas de Datos e Informes se pegan bajo el título; al deslizar,
+   el título pasa a una línea pequeña. No en el encargado ni en el conserje. */
+html.premium.cab-fija .cuerpo > .fijo-sub { position: sticky; top: calc(var(--fija-tit, 0px) + var(--tit-alto, 0px) - 1px); z-index: 10;
+  display: flow-root; background: var(--hoja); margin: -12px -16px -12px; padding: 12px 16px 0; }
+html.premium.cab-fija .cuerpo > .fijo-sub > :last-child { margin-bottom: 14px; }
+html.premium.cab-fija .mesl, html.premium.cab-fija .hoyl-turnos { overscroll-behavior: contain; }
+html.encoge .vista > .tit { transition: padding .2s ease; }
+html.encoge .vista > .tit h1, html.encoge .vista > .tit .filtro-ch svg { transition: font-size .2s ease, margin .2s ease, width .2s ease, height .2s ease; }
+html.encoge.tit-encogido .vista:not(.conserje) > .tit:not(.enc-tit) { padding-top: 10px; padding-bottom: 38px; }
+html.encoge.tit-encogido .vista:not(.conserje) > .tit:not(.enc-tit) h1 { font-size: 24px; letter-spacing: -.4px; margin-top: 2px; }
+html.encoge.tit-encogido .vista:not(.conserje) > .tit:not(.enc-tit) > small,
+html.encoge.tit-encogido .vista:not(.conserje) > .tit:not(.enc-tit) > div > small:not(#mes-comunidad),
+html.encoge.tit-encogido .vista:not(.conserje) > .tit:not(.enc-tit) .filtro.fijo { display: none; }
+html.encoge.tit-encogido .vista:not(.conserje) > .tit:not(.enc-tit) .filtro-mes .filtro-ch svg { width: 18px; height: 18px; }
+html.encoge.tit-encogido .vista:not(.conserje) > .tit:not(.enc-tit) .p-datos { margin-top: 8px; padding-top: 8px; }
+
+/* «Cambiar turno»: cabecera, título y tarjeta fijos; solo se mueve la lista de personas. */
+.premium .tp-fija { position: sticky; top: 0; z-index: 4; margin: 0 -20px; padding: 0 20px; background: var(--hoja); }
+.premium .tp-fija-clara { position: relative; margin: -26px -20px 0; padding: 22px 20px 12px; border-radius: 26px 26px 0 0; background: var(--hoja); }
+.premium .tp-fija-clara .tc-caja.tp-card { margin-bottom: 0; }
+.premium .tp-fija + .to-clara.tp-clara { margin-top: 0; padding-top: 12px; border-radius: 0; }
+.premium .tp-fija .tp-tit, .premium .tp-fija .tp-tit h1, .premium .tp-fija .tp-hora, .premium .tp-fija .tc-caja.tp-card { transition: padding .2s ease, font-size .2s ease, margin .2s ease; }
+.premium .tp-fija.encogida .tp-tit { padding-top: 10px; padding-bottom: 36px; }
+.premium .tp-fija.encogida .tp-tit h1 { font-size: 24px; letter-spacing: -.4px; margin-top: 4px; }
+.premium .tp-fija.encogida .tc-caja.tp-card { padding: 12px 16px 10px; }
+.premium .tp-fija.encogida .tp-hora { font-size: 22px; margin-top: 2px; }
+.premium .tp-fija.encogida .tp-sep { margin: 8px 0 6px; }
+.premium .tp-fija.encogida .hi-turno, .premium .tp-fija.encogida .hi-ult, .premium .tp-fija.encogida .tp-k:first-child { display: none; }

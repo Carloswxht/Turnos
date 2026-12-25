@@ -191,11 +191,15 @@
   function pestanasDatos(c, actual) {
     if (!datosUno()) return;
     datosPest = actual;
-    c.appendChild(h('div', { clase: 'inf-pest', id: 'datos-pest', role: 'tablist' }, [['personas', 'Personas'], ['clientes', 'Comunidades']].map(function (x) {
+    var pest = h('div', { clase: 'inf-pest', id: 'datos-pest', role: 'tablist' }, [['personas', 'Personas'], ['clientes', 'Comunidades']].map(function (x) {
       return h('button', { type: 'button', role: 'tab', 'aria-selected': x[0] === actual ? 'true' : 'false', clase: x[0] === actual ? 'on' : '', 'data-datos-tab': x[0],
         texto: x[1], onclick: function () { if (x[0] === actual) return; seccion = 'personas'; ir(x[0]); } });
-    })));
+    }));
+    c.appendChild(FIJOS_SUB ? h('div', { clase: 'fijo-sub', id: 'datos-sub' }, pest) : pest);
   }
+  // v0.64 (Carlos, 25 dic: «en datos, comunidades y personas que quedaran fijos… en informes, los informes fijos»): las
+  // pestañas de Datos y de Informes (y la comunidad del informe) van en un bloque que se queda pegado bajo el título.
+  var FIJOS_SUB = true;
   function barraUnica() { return BARRA_UNICA && filtrosArriba(); }
   function filtrosArriba() { return FILTROS_ARRIBA && !window.TURNOS_FILTROS_ABAJO && MES_ELEGIR_ABAJO && BARRA_SECCION && TRES_PESTANAS && INICIO_ABAJO && !PESTANAS_ABAJO; }
   function filtroBoton(id, texto, etiqueta, alTocar, clase, apagado) {
@@ -931,7 +935,7 @@
     c.appendChild(arriba);
     c.appendChild(bloque);
     pintarPanel();
-    llenarHastaBarra(bloque, 340);
+    llenarHastaBarra(bloque, FIJOS_SUB ? 200 : 340);
     var elegido = barra.querySelector('.on'); if (elegido) barra.scrollTop = Math.max(0, elegido.offsetTop - barra.clientHeight + elegido.offsetHeight);
   }
 
@@ -954,7 +958,13 @@
       var alto = window.visualViewport && AJUSTE_ALTO_FIJO ? window.visualViewport.height : window.innerHeight;
       var abajo = tabs ? tabs.getBoundingClientRect().top : alto;
       var arriba = bloque.getBoundingClientRect().top + (AJUSTE_ALTO_FIJO ? (window.scrollY || 0) : 0);
-      bloque.style.height = Math.max(minimo, Math.floor(abajo - arriba - 12)) + 'px';
+      var alto2 = Math.max(minimo, Math.floor(abajo - arriba - 12));
+      bloque.style.height = alto2 + 'px';
+      // v0.64: que la página no sobre ni un píxel (si sobra, se movía «un pedazo» y la barra de Chrome bailaba).
+      if (AJUSTE_ALTO_FIJO && FIJOS_SUB) {
+        var sobra = document.documentElement.scrollHeight - window.innerHeight;
+        if (sobra > 0) bloque.style.height = Math.max(minimo, alto2 - sobra) + 'px';
+      }
     }
     var ro = AJUSTE_ALTO_FIJO && window.ResizeObserver ? new ResizeObserver(function () { medir(); }) : null;
     function quitar() {
@@ -966,6 +976,8 @@
     if (AJUSTE_ALTO_FIJO) {
       if (window.visualViewport) window.visualViewport.addEventListener('resize', medir);
       if (ro && bloque.parentNode) Array.prototype.forEach.call(bloque.parentNode.children, function (x) { if (x !== bloque) ro.observe(x); });
+      // v0.64: el título que se encoge cambia el sitio de la lista: se vuelve a medir.
+      var titV = ro && document.querySelector('#vista > .tit'); if (titV) ro.observe(titV);
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(medir);
       setTimeout(medir, 300);
     }
@@ -1814,13 +1826,15 @@
     } else
     vista.appendChild(pestanaSec(titulo, 'Informes · ' + nm + (/\d{4}$/.test(nm) ? '' : ' ' + U.deClave(m).getFullYear())));
     var c = cuerpo();
-    if (filtrosArriba() && INF_PESTANAS) c.appendChild(h('div', { clase: 'inf-pest' + (Object.keys(INF_TIPOS).length > 3 ? ' cuatro' : ''), id: 'inf-pest', role: 'tablist' }, Object.keys(INF_TIPOS).map(function (k) {
+    var cSub = c;
+    if (FIJOS_SUB && filtrosArriba() && INF_PESTANAS) { cSub = h('div', { clase: 'fijo-sub', id: 'inf-sub' }); c.appendChild(cSub); }
+    if (filtrosArriba() && INF_PESTANAS) cSub.appendChild(h('div', { clase: 'inf-pest' + (Object.keys(INF_TIPOS).length > 3 ? ' cuatro' : ''), id: 'inf-pest', role: 'tablist' }, Object.keys(INF_TIPOS).map(function (k) {
       return h('button', { type: 'button', role: 'tab', 'aria-selected': k === infTipo ? 'true' : 'false', clase: k === infTipo ? 'on' : '', 'data-inf-tab': k,
         texto: INF_PEST_NOMBRE[k], onclick: function () { if (k === infTipo) return; infTipo = k; ir('horas'); } });
     })));
     // v0.36: la comunidad, dentro de la hoja, debajo de las pestañas (es un filtro del informe).
     if (filtrosArriba() && INF_PESTANAS && INF_CAB_INFORMES && INF_TIPOS[infTipo][3]) { var conC = true; // en Horas (toda la empresa) no sale
-      c.appendChild(h('div', { clase: 'inf-com-fila' }, filtroBoton('inf-f-com', conC ? (com ? com.nombre : 'Todas las comunidades') : 'Toda la empresa', 'Cambiar la comunidad', elegirComInforme, 'filtro-com filtro-hoja', !conC))); }
+      cSub.appendChild(h('div', { clase: 'inf-com-fila' }, filtroBoton('inf-f-com', conC ? (com ? com.nombre : 'Todas las comunidades') : 'Toda la empresa', 'Cambiar la comunidad', elegirComInforme, 'filtro-com filtro-hoja', !conC))); }
     var zona = h('div', { id: 'horas-zona', clase: 'inf-zona' }, h('p', { clase: 'nota', texto: 'Cargando…' }));
     c.appendChild(zona);
     datosDelMes(m).then(function (d) {
@@ -2123,6 +2137,9 @@
   // («Vie 25 · 19:00 a 7:00 · <comunidad> · lo hace <nombre>»); al subir, vuelve la tarjeta. En false, sin franja.
   // v0.63 (Carlos, 25 dic: «quítala»): apagada; no se borra.
   var TURNO_MINI = false;
+  // v0.64 (Carlos, 25 dic: arriba quieto en todas las pantallas): la cabecera, «Cambiar turno» y la tarjeta del turno
+  // fijos arriba; al bajar, el título y la tarjeta se encogen. En false, como la v0.63 (todo se va con la lista).
+  var TP_FIJA = true;
   function turnoMini() { return TURNO_MINI && turnoPagina(); }
   function turnoPagina() { return TURNO_PAGINA && turnoOscuro(); }
   function veloHoja() { return document.getElementById('velo'); }
@@ -2671,12 +2688,14 @@
             h('button', { type: 'button', clase: 'tp-mini-v', tabindex: '-1', 'aria-label': 'Volver a ' + com.nombre, onclick: function () { U.cerrarHoja(); } }, ic('izq', 20)),
             h('div', { clase: 'tp-mini-t' }, h('b', { texto: U.mayus(U.diaCorto(t.fecha)) + ' ' + U.deClave(t.fecha).getDate() + ' · ' + CU.hora(t.desde) + RANGO + CU.hora(t.hasta) }),
               h('span', { texto: com.nombre + ' · ' + (rojo ? 'sin cubrir' : (t.sustituye_a ? 'le tocaba a ' : 'lo hace ') + quien) })))) : null;
-          hoja = h('div', { clase: 'cm-hoja to-hoja tp-hoja' }, mini, cabCopia(),
-            h('div', { clase: 'tp-tit' },
+          var tpTit = h('div', { clase: 'tp-tit' },
               h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'turno-cerrar', 'aria-label': 'Volver a ' + com.nombre, onclick: function () { U.cerrarHoja(); } }, ic('izq', 15), com.nombre)),
-              h('h1', { texto: 'Cambiar turno' })),
+              h('h1', { texto: 'Cambiar turno' }));
+          // v0.64: la cabecera, «Cambiar turno» y la tarjeta del turno se quedan fijos; solo se mueve la lista de personas.
+          var tpFija = TP_FIJA ? h('div', { clase: 'tp-fija', id: 'tp-fija' }, cabCopia(), tpTit, h('div', { clase: 'tp-fija-clara' }, tarjeta)) : null;
+          hoja = h('div', { clase: 'cm-hoja to-hoja tp-hoja' }, mini, tpFija ? tpFija : cabCopia(), tpFija ? null : tpTit,
             h('div', { clase: 'to-clara tp-clara' },
-              tarjeta,
+              tpFija ? null : tarjeta,
               cajaEsperas(t, com),
               h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
               SIN_QUIEN_LO_HACE ? null : h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
@@ -2687,6 +2706,16 @@
           U.abrirHoja(null, hoja, 'velo-pag');
           var tb = $('tabs'), v = veloHoja();
           v.style.setProperty('--tp-bajo', tb && !tb.hidden ? tb.offsetHeight + 'px' : '0px');
+          if (tpFija) {
+            var hj = v.querySelector('.hoja'), enc = false;
+            var mirarTp = function () {
+              if (!document.contains(tpFija)) { v.removeEventListener('scroll', mirarTp, true); return; }
+              var st = hj.scrollTop, mx = hj.scrollHeight - hj.clientHeight;
+              if (!enc && st > 48 && mx > 160) enc = true; else if (enc && st <= 4) enc = false; else return;
+              tpFija.classList.toggle('encogida', enc);
+            };
+            v.addEventListener('scroll', mirarTp, { capture: true, passive: true });
+          }
           if (mini) {
             var mm = mini.firstChild;
             var mirar = function () {
