@@ -1696,6 +1696,7 @@ html.premium .mesl-dia.pasado .mesl-f { background: transparent !important; }
   line-height: 1.2; white-space: normal; display: block; }
 
 /* v0.47 · Banda de color en la fecha de cada día del mes (Carlos, 25 dic). Se queda arriba al deslizar. */
+/* v0.47.1 · Fecha de los días pasados en gris medio (#5F6670 sobre #EEEFF1, contraste ≥ 4,5): se lee y sigue pareciendo pasada (Carlos, 25 dic). */
 html.premium.banda-fecha .mesl.limpia .banda-dia { margin-top: 14px; }
 html.premium.banda-fecha .mesl.limpia .banda-dia:first-of-type { margin-top: 4px; }
 html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-f,
@@ -1705,6 +1706,6 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-f b { font-size: 12.5px; 
 html.premium.banda-fecha .mesl.limpia .banda-dia.hoy .mesl-f { background: var(--oscuro); }
 html.premium.banda-fecha .mesl.limpia .banda-dia.hoy .mesl-f b { color: #fff; }
 html.premium.banda-fecha .mesl-dia.pasado .mesl-f { background: #EEEFF1 !important; }
-html.premium.banda-fecha .mesl-dia.pasado .mesl-f b { color: #9AA0A8 !important; }
+html.premium.banda-fecha .mesl-dia.pasado .mesl-f b { color: #5F6670 !important; }
 html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t { padding-left: 14px; }
 html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
