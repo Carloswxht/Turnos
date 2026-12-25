@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.49';
+  var VERSION = '0.50';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -395,7 +395,7 @@
     if (vistaComo) {
       var v = vistaComo;
       vista.appendChild(h('p', { clase: 'cargando', texto: 'Cargando los turnos de ' + v.persona.nombre + '…' }));
-      turnosDePersona(v.persona).then(function (d) { if (vistaComo === v && rol === 'conserje') window.TurnosConserje.pintar(vista, d); })
+      turnosDePersona(v.persona).then(function (d) { if (vistaComo === v && rol === 'conserje') { d.vistaPrevia = true; window.TurnosConserje.pintar(vista, d); } })
         .catch(function (e) { if (vistaComo === v) { vista.innerHTML = ''; vista.appendChild(h('div', { clase: 'cuerpo' }, h('div', { clase: 'card vacio' }, B.mensaje(e)))); } });
       return;
     }
