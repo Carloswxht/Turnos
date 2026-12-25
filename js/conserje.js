@@ -71,6 +71,23 @@
     return h('a', { clase: 'dir enlace-mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Cómo llegar a ' + (t.comunidad || '') + (t.direccion ? ', ' + t.direccion : '') },
       ic('pin', 18), texto, conTexto ? h('span', { clase: 'ir-txt', 'aria-hidden': 'true' }, h('i', { clase: 'sep' }), pinMapas(), 'Mapa') : h('span', { clase: 'ir-mini', 'aria-hidden': 'true' }, ic('nav', 16)));
   }
+  // v0.50 (Carlos, 25 dic: «quitemos la dirección… ubica el botón mapa en el punto más intuitivo y el botón fichar»):
+  // sin la dirección escrita; «Mapa» a la derecha de cada turno (lleva a la dirección guardada) y, en el turno de hoy,
+  // el botón grande «Fichar entrada» abajo, lejos del mapa. El botón aún no ficha: solo se ve en la demostración y en
+  // «Ver como» del dueño (o con window.TURNOS_FICHAR). En false, la dirección escrita de la v0.10.30.
+  var SIN_DIRECCION = !(typeof window !== 'undefined' && window.TURNOS_CONSERJE_DIRECCION);
+  var FICHAR_BOTON = true;
+  function mapaTurno(t) {
+    var url = U.mapa(t);
+    if (!url) return null;
+    return h('a', { clase: 'mapa-t enlace-mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Cómo llegar a ' + (t.comunidad || '') }, pinMapas(), 'Mapa');
+  }
+  function botonFichar() {
+    var nota = h('p', { clase: 'fichar-nota', hidden: true, texto: 'Vista previa: el fichaje aún no está activo.' });
+    var b = h('button', { type: 'button', clase: 'fichar-btn', id: 'cons-fichar' }, ic('reloj', 24), 'Fichar entrada');
+    b.onclick = function () { nota.hidden = false; };
+    return h('div', { clase: 'fichar' }, b, nota);
+  }
   function banda(clase, titulo, fecha) { return h('div', { clase: clase }, titulo, h('i', { clase: 'sep' }), fecha); }
 
   // El próximo turno después de hoy, para «Su próximo turno es mañana, a las 7:00, en Los Remedios».
@@ -139,7 +156,8 @@
       });
       var inicio = hoyAcabado ? manana : hoy;
       var tabla = h('div', { clase: 'ctab', id: 'cons-tabla' });
-      var yaGracias = false;
+      var yaGracias = false, fichaPuesto = false;
+      var verFichar = FICHAR_BOTON && !!(datos.demo || datos.vistaPrevia || (typeof window !== 'undefined' && window.TURNOS_FICHAR));
       for (var n = 0; n < 3; n++) {
         var k = CU.sumar(inicio, n), ts = k === hoy ? hoyTs : delDia(datos, k);
         var nombre = k === hoy ? 'Hoy' : k === manana ? 'Mañana' : k === CU.sumar(hoy, 2) ? 'Pasado mañana' : U.mayus(U.diaNombre(k));
@@ -148,6 +166,12 @@
         var der = h('div', { clase: 'ctab-t' });
         if (ts.length) ts.forEach(function (t) {
           var cc = h('div', { clase: 'c', texto: t.comunidad }), hh = h('div', { clase: 'hh', texto: t.desde + ' – ' + t.hasta });
+          if (SIN_DIRECCION && CONSERJE_BANDAS) {
+            var ficha = verFichar && !fichaPuesto && k === hoy && !hoyAcabado;
+            if (ficha) fichaPuesto = true;
+            der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila' }, h('div', { clase: 'cu-txt' }, hh, cc), mapaTurno(t)), ficha ? botonFichar() : null));
+            return;
+          }
           der.appendChild(h('div', { clase: 'ctab-u' }, CONSERJE_BANDAS ? hh : cc, CONSERJE_BANDAS ? cc : hh, (CONSERJE_BANDAS || n === 0) ? lineaDireccion(t, CONSERJE_BANDAS) : null));
         });
         else {
@@ -244,7 +268,7 @@
     c.comunidades.forEach(function (x) { com[x.id] = x; });
     var quien = 'luis';
     return {
-      persona: 'Luis Moreno',
+      persona: 'Luis Moreno', demo: true,
       franjas: null,
       turnos: c.turnos.filter(function (t) { return t.trabajador === quien; }).map(function (t) {
         var x = com[t.comunidad];

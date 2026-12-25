@@ -1732,3 +1732,16 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 .premium .ficha-com .fc-editar2 { min-height: 44px; padding: 0 4px 0 12px; border: 0; border-radius: 10px; background: transparent; font-size: 15px; font-weight: 600; color: var(--oscuro); }
 .premium .ficha-com .fc-editar2:active { background: color-mix(in srgb, var(--azul) 8%, transparent); }
 .premium .ficha-com .fc-sec.fc-sec2 { margin-top: 4px; }
+
+/* v0.50 · Conserje sin la dirección escrita: «Mapa» a la derecha de cada turno y «Fichar entrada» abajo en el de hoy */
+.ctab-u .cu-fila { display: flex; align-items: center; gap: 12px; }
+.ctab-u .cu-txt { flex: 1; min-width: 0; }
+.ctab-u .mapa-t { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--marca) 28%, #fff);
+  border-radius: 999px; background: #fff; color: var(--marca-o, var(--marca)); font-size: 16px; font-weight: 600; text-decoration: none; }
+.ctab-u .mapa-t:active { background: var(--marca-m, #F3F4F6); }
+.ctab-u .fichar { margin-top: 16px; }
+.ctab-u .fichar-btn { width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 0; border-radius: 14px;
+  background: var(--marca); color: #fff; font: inherit; font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.premium .ctab-u .fichar-btn { background: var(--oscuro, var(--marca)); }
+.ctab-u .fichar-btn:active { transform: scale(.98); }
+.ctab-u .fichar-nota { margin: 8px 2px 0; font-size: 15px; color: #4B5260; text-align: center; }
