@@ -220,7 +220,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.screenshot({ path: CAP + '/m93-cambiar-turno.png' });
   const tp = res.turnoPagina;
   if (!tp.hay || !tp.tituloOscuro || tp.h1 !== 'Cambiar turno' || !tp.soloTitulo || !tp.tarjetaClara || !tp.horaEnTarjeta || !tp.claraDebajo || !tp.cabecera || !tp.barra
-    || !tp.volver || tp.h2 !== '¿Quién lo hace?' || !tp.orden || !tp.cabe) errores.push('turnoPagina: ' + JSON.stringify(tp));
+    || !tp.volver || tp.h2 !== undefined || !tp.orden || !tp.cabe) errores.push('turnoPagina: ' + JSON.stringify(tp));
   await d.click('#turno-cerrar'); await d.waitForTimeout(250);
   tp.cierra = await d.locator('#velo').isHidden();
   if (!tp.cierra) errores.push('turnoPagina cierra');
