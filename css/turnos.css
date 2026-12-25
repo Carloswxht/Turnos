@@ -1755,3 +1755,7 @@ html.premium.banda-fecha .mesl.limpia .banda-dia .mesl-t .ed { right: 6px; }
 .ctab-u .como-llegar { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 2px 0 -6px -2px; padding: 0 2px;
   font-size: 17px; font-weight: 600; color: var(--marca-o, var(--marca)); text-decoration: none; }
 .ctab-u .como-llegar:active { opacity: .7; }
+
+/* v0.52 · Conserje: hoy como tarjeta aparte, con un hueco del color del fondo antes de mañana y las esquinas del corte rectas */
+.ctab-grupo .ctab.arriba { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ctab-grupo .ctab.abajo { margin-top: 12px; border-top-left-radius: 0; border-top-right-radius: 0; }
