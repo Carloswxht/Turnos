@@ -299,6 +299,48 @@ Regla: cada cosa es una **opción de cada empresa, apagada por defecto**, que se
 - **Fichaje en Turnos (idea de Carlos, por hacer con su «sí»; antes, una ficha corta):** en la pantalla del conserje, en el turno de hoy, encima del mapa, un botón grande: «Fichar entrada» → «Entró a las 7:02» → «Fichar salida» → «De 7:02 a 19:05». El de noche sigue en su turno aunque pase de medianoche. Sin señal, se guarda con la hora real y se manda al volver. Ubicación solo al fichar (nunca durante el turno; nada de huella ni cara). Por detrás: Administración corrige lo olvidado y queda apuntado quién y cuándo; el dueño ve quién ha fichado; el conserje ve sus fichajes pasados; descarga para la Inspección y se guarda 4 años. Ley (25 dic): no hay homologación ni registro de software; el real decreto de registro digital (inalterable, acceso de la Inspección, 4 años) sigue sin aprobar: hacerlo ya así. Opción de cada empresa, apagada por defecto; dentro de la cuota (en el Básico, quizá extra). Decidir en `autonomialab` si va dentro de Turnos (las bases lo tienen como producto futuro aparte).
 - **Avisos (segundo paso, tras el fichaje):** al conserje, una vez, a los 5 min si no ha fichado: «Su turno en <comunidad> empezó a las 7:00. Si ya está allí, toque para fichar.» (y lo mismo para la salida); al encargado o Administración hacia los 15 min: «Nadie ha fichado en <comunidad> (turno de 7:00)». A quien hace el turno ese día, nunca a quien está de baja o libre. Necesita avisos push (Supabase: función que revisa cada pocos minutos y claves como secreto); en iPhone solo con la app en la pantalla de inicio. Otras apps ya avisan (Deputy, Connecteam, Factorial, Sesame…): no venderlo como único; lo que diferencia a Turnos es estar hecho para comunidades, ser fácil para mayores, la marca de cada empresa y el informe para cada comunidad.
 
+## Fallos posibles del conserje y del fichaje (25 dic 2026; análisis pedido por Carlos: «todo esto es muy importante»; seguir buscando y avisarle de cada uno nuevo)
+Antes de construir el fichaje, decidir 1, 2, 3, 5 y 6 (cambian el diseño). Al construir, una prueba fija por punto. Antes de quitar Puntualis, unas semanas con los dos a la vez comparando registros.
+**No poder fichar cuando toca:**
+1. Sale tarde y el botón desaparece: hoy la pantalla pasa a mañana al terminar el turno. El botón sigue hasta fichar la salida, sin mirar el reloj.
+2. Turno de 0:00 a 8:00 (existe en el cliente real): llega a las 23:50 y ese turno es de mañana. El botón sale un rato antes del turno, aunque sea de otro día.
+3. Le mandan a cubrir por teléfono y no está apuntado: «Fichar sin turno», que avisa a Administración.
+4. El mes sigue en borrador: el conserje no ve nada el día 1. Avisar a Administración antes de que empiece el mes.
+5. Sesión caducada, datos borrados o móvil nuevo, y no recuerda la contraseña a las 7:00: salida de emergencia (fichar y que quede pendiente de revisar).
+6. Supabase no responde (caída o bloqueos de LaLiga): fichar sin conexión y mandarlo al volver.
+**Registro (legal):**
+7. Doble toque: dos entradas. Bloquear la segunda; no aceptar dos entradas seguidas.
+8. Fichajes sin conexión que se pierden (el iPhone borra datos de webs que no se abren en días): enviarlos en cuanto haya señal y enseñar «Pendiente de enviar».
+9. Reloj del móvil mal o cambiado: con conexión manda la hora del servidor; sin conexión, marcado como tal.
+10. Cambio de hora (marzo y octubre): un turno de noche dura 7 u 8 h, no 8. Horas de gestoría e informe bien calculadas.
+11. Le cambian el turno mientras trabaja: el fichaje no desaparece ni pasa a otro.
+12. Le quitan el acceso a mitad del turno: puede fichar la salida o la pone Administración, apuntado.
+13. Correcciones sin rastro: cada corrección guarda lo anterior, quién y cuándo. Nunca quitar horas en silencio.
+14. El cliente se va de Turnos: registros disponibles 4 años, descarga completa y dicho en el contrato.
+**Avisos:**
+15. No llegan (ahorro de batería de Samsung; iPhone solo con la app en inicio): nunca el único aviso; siempre respaldo al encargado.
+16. Llegan a quien no toca (baja, libre, madrugada, turno cambiado): mirar el cuadrante justo al mandar.
+17. Suenan a vigilancia: un solo aviso, con respeto.
+**Ubicación:**
+18. GPS sin señal dentro del edificio: fichar igual y guardar «sin ubicación»; no esperar al GPS.
+19. Niega el permiso de ubicación: fichar igual.
+20. Ubicación durante el turno por error: prohibido; solo en el instante de fichar.
+**Del día a día:**
+21. Letra del móvil al 130–150 %: probar que nada se sale ni tapa el botón.
+22. Un móvil para dos personas (matrimonio de conserjes, móvil de la portería): decidir si se cambia de usuario sin perder nada.
+23. Dos personas con el mismo nombre: siempre por su ficha, nunca por el nombre.
+24. La actualización sola salta mientras ficha: nunca durante el fichaje.
+25. Móvil sin espacio, Android viejo o Chrome sin actualizar: fijar el mínimo y probarlo.
+26. Cierra la app antes de que se mande: no decir «Fichado» hasta guardarlo; si no, «Guardado en el móvil, se enviará».
+27. Toques de broma o pruebas con datos reales: «Me he equivocado», apuntado, sin borrar nada.
+**Encontrados después (25 dic):**
+28. Turno partido o dos comunidades seguidas (7–15 en una y 15–23 en otra): ¿salida y entrada a la vez o un solo fichaje? El botón debe saber de qué turno es cada toque.
+29. Se queda sin batería antes de la salida: la salida la pone Administración (apuntado) o él al cargar, con la hora real que diga.
+30. Le apuntan vacaciones o le quitan el turno cuando ya fichó la entrada: el fichaje se queda y se avisa a Administración.
+31. La pantalla guardada en el móvil (se refresca cada 5 min) enseña un turno viejo: antes de fichar, leer el turno al momento.
+32. Tocar «Mapa» en vez de «Fichar»: el botón lejos del mapa y bien distinto.
+33. Móvil con otra zona horaria (viaje, ajuste raro): horas siempre en hora de España, guardadas en UTC.
+
 ## Pendiente
 - **Bases v24 (logo del cliente, obligatorio):** el dueño debe poder subir su logo desde su panel (hoy solo se pega una dirección `https`; el icono de la app sí se sube desde la v0.18). Seguir el punto 2 de las bases: almacén `logos-turnos`, Edge Function `subir-logo-turnos` (PNG/JPG/WebP, máx. 2 MB, recortado a 512 px), y usarlo en cabecera, entrada, icono y correos. **Proponer a Carlos en una línea y hacerlo con su «sí»** («Logo v24: el dueño aún no puede subirlo. ¿Lo hago?»). Se puede aprovechar `archivos-turnos` (v0.18).
 - **Bases v22 (calidad) y v23 (fallos aprendidos F1–F3):** sin revisar contra Turnos; proponérselo a Carlos.
@@ -331,6 +373,7 @@ Regla: cada cosa es una **opción de cada empresa, apagada por defecto**, que se
 - **App abierta con código viejo (Turnos, 19 dic):** una web de páginas fijas abierta en una pestaña o instalada no se recarga sola; si el móvil la mantiene en memoria horas o días, sigue con la versión vieja aunque se hayan publicado otras (Carlos veía pantallas de hace varias versiones). Regla: cada app mira la versión publicada al volver a primer plano y cada pocos minutos (petición sin copia, `cache: 'no-store'`) y se recarga sola una vez por versión, nunca con un formulario abierto. Prueba: `herramientas/prueba-actualizar.js` de Turnos. Ojo: la primera vez, la app vieja que ya está abierta no sabe actualizarse; hay que avisar al usuario de que la cierre y la abra una vez (o esperar a que el móvil la cierre solo). Conviene ponerlo en cada app cuanto antes, para que no vuelva a hacer falta.
 
 ## Dónde lo dejamos (25 dic 2026)
+- **Apuntado «Fallos posibles del conserje y del fichaje»** (33 puntos; Carlos pidió seguir buscando y avisarle de cada uno nuevo, y añadirlo a esa lista).
 - **Apuntado en «Venta al primer cliente y fichaje»:** Puntualis y Bixpe, la estrategia de venta de Carlos, las preguntas para la empresa, el botón de fichar y los avisos (sin construir; cada paso con su «sí»).
 - **v0.49:** PR #123, fusionado y comprobado en la web.
 - **v0.48 (página de la comunidad):** PR #122, fusionado y comprobado en la web.
