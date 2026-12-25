@@ -745,7 +745,10 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     // Horas por persona: la comunidad se apaga.
     await d.click('#inf-pest [data-inf-tab="personas"]'); await d.waitForSelector('#horas-per');
     const per = await d.evaluate(() => ({ titulo: document.querySelector('#inf-pest .on').textContent, apagada: !document.getElementById('inf-f-com'),
-      n: document.querySelectorAll('#horas-per .hm-f').length, barras: document.querySelectorAll('#horas-per .hm-bar i').length, excel: !!document.getElementById('horas-descargar') }));
+      n: document.querySelectorAll('#horas-per .hm-f').length, barras: document.querySelectorAll('#horas-per .hm-bar i').length, excel: !!document.getElementById('horas-descargar'), ir: !!document.getElementById('horas-ir-gestoria') }));
+    // v0.57: el enlace pequeño lleva a Gestoría.
+    await d.click('#horas-ir-gestoria'); await d.waitForSelector('#ges-res'); per.irGes = await d.evaluate(() => document.querySelector('#inf-pest .on').textContent);
+    await d.click('#inf-pest [data-inf-tab="personas"]'); await d.waitForSelector('#horas-per');
     await d.evaluate(() => window.scrollTo(0, 0)); await d.screenshot({ path: CAP + '/m81-informes-personas.png' });
     // Sustituciones de la comunidad elegida.
     await d.click('#inf-pest [data-inf-tab="sust"]'); await d.waitForSelector('#ser-sust');
@@ -815,7 +818,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (!/^menu,cuadrante,novedades,personas,horas\*$/.test(barraI) || !/^Informes \| /i.test(resumen.titulo) || /Todas las comunidades/i.test(resumen.titulo) || !/Todas las comunidades/.test(resumen.comHoja || '') || !resumen.comEnHoja || /Informe de servicio/.test(resumen.titulo) || !/^\d+ %$/.test(resumen.kpi || '') || resumen.cifras.length !== 0 || !/^(\d+ turnos? sin cubrir|Todo cubierto)$/.test(resumen.sin || '') || !resumen.orden || !sumaPct || resumen.meses < 1
       || tipos.join() !== 'resumen,personas,sust,gestoria' || nMeses !== 15 || !mesOn || nComLista < 2
       || comInf.acc.join() !== 'inf-compartir,inf-descargar' || !comInf.mismaLinea || !comInf.sinTarjeta || !/inf-op1/.test(comInf.primero) || !/^\d+ %[\d,]+ h\d+ turnos?\d+ sin cubrir$/.test(comInf.linea) || !/^\d+ %$/.test(comInf.kpi) || comInf.filas !== comInf.turnos || !pdf || !/^informe-.*\.pdf$/.test(pdf.nombre) || !sinNombres
-      || per.titulo !== 'Horas' || pestanas.on !== 'Servicio' || !pestanas.sinTipoArriba || !pestanas.cabe || !per.apagada || !per.n || per.barras !== per.n || !per.excel
+      || per.titulo !== 'Horas' || pestanas.on !== 'Servicio' || !pestanas.sinTipoArriba || !pestanas.cabe || !per.apagada || !per.n || per.barras !== per.n || per.excel || !per.ir || per.irGes !== 'Gestoría'
       || resumen.titulo.indexOf(String(new Date().getFullYear())) >= 0 || sust.titulo !== 'Sustituciones' || /Todas/.test(sust.etq) || !sust.ok || otroMes === resumen.titulo.split(' | ')[1])
       errores.push('informes: ' + JSON.stringify(res.informes));
     await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(300);
