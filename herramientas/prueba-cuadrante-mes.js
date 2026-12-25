@@ -1073,6 +1073,13 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (!/Rellenó diciembre con los turnos de siempre/.test(hx) || !/Deshizo un cambio: volvió a poner a Eloy Cinco en el turno del/.test(hx) || !/Puso a \S+ \S+ en el turno del/.test(hx) || !/Dejó sin cubrir/.test(hx)
     || !/Quitó el turno del/.test(hx) || !/Antes: /.test(hx) || !/^Usted/.test(res.historial[0] || '') || !/^hoy$/i.test(res.historialDias[0] || '') || await corta(d))
     errores.push('historial: ' + JSON.stringify([res.historial.slice(0, 8), res.historialDias]));
+  // v0.62: al deslizar hasta el final, la cabecera y el título oscuro siguen arriba y la barra abajo.
+  await d.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)); await d.waitForTimeout(300);
+  res.fija = await d.evaluate(() => { const cab = document.getElementById('cab').getBoundingClientRect(), tit = document.querySelector('#vista > .tit').getBoundingClientRect(), tabs = document.getElementById('tabs').getBoundingClientRect();
+    return { scroll: Math.round(scrollY), cab: Math.round(cab.top), tit: Math.round(tit.top - cab.bottom), tabs: Math.round(innerHeight - tabs.bottom) }; });
+  await d.screenshot({ path: CAP + '/m99-fija.png' });
+  if (!(res.fija.scroll > 100 && res.fija.cab === 0 && Math.abs(res.fija.tit) <= 1 && Math.abs(res.fija.tabs) <= 1)) errores.push('fija: ' + JSON.stringify(res.fija));
+  await d.evaluate(() => window.scrollTo(0, 0));
   // Encargado (Ver como): preguntar por voz y «Todos los turnos».
   await menu(d, 'vercomo'); await d.waitForTimeout(200);
   await d.click('#hoja [data-vista="encargado"]'); await d.waitForTimeout(800);
