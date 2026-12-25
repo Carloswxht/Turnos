@@ -2690,7 +2690,7 @@
             var mm = mini.firstChild;
             var mirar = function () {
               if (!document.contains(tarjeta)) { v.removeEventListener('scroll', mirar, true); return; }
-              var ver = tarjeta.getBoundingClientRect().bottom < v.getBoundingClientRect().top + 10;
+              var ver = tarjeta.getBoundingClientRect().bottom < v.getBoundingClientRect().top + 72;   // la tarjeta ya casi no se ve (la franja mide unos 66 px)
               mm.classList.toggle('on', ver); mini.setAttribute('aria-hidden', String(!ver)); mm.querySelector('button').tabIndex = ver ? 0 : -1;
             };
             v.addEventListener('scroll', mirar, { capture: true, passive: true }); mirar();

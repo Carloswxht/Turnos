@@ -223,7 +223,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     || !tp.volver || tp.h2 !== undefined || !tp.orden || !tp.cabe) errores.push('turnoPagina: ' + JSON.stringify(tp));
   // v0.59: al bajar por la lista, franja fija arriba con el turno; al subir, se va. «Sin descanso» en rojo, nunca «0 h».
   const miniVer = () => d.evaluate(() => { const m = document.getElementById('tp-mini'), r = m && m.getBoundingClientRect(), v = document.getElementById('velo').getBoundingClientRect();
-    return m && { on: m.classList.contains('on'), arriba: Math.abs(r.top - v.top) < 2, texto: m.innerText.replace(/\n+/g, ' | '), cabe: r.right <= 391 }; });
+    const c = document.querySelector('#velo .hoja'), k = document.querySelector('#hoja .tp-card'); return m && { on: m.classList.contains('on'), arriba: Math.abs(r.top - v.top) < 2, texto: m.innerText.replace(/\n+/g, ' | '), cabe: r.right <= 391, dbg: { st: c.scrollTop, sh: c.scrollHeight, ch: c.clientHeight, card: k && Math.round(k.getBoundingClientRect().bottom), vt: Math.round(v.top), minis: document.querySelectorAll('.tp-mini').length, mt: Math.round(r.top), ov: getComputedStyle(c).overflowY } }; });
   tp.mini = { antes: await miniVer() };
   await d.evaluate(() => { const c = document.querySelector('#velo .hoja'); c.scrollTop = c.scrollHeight; }); await d.waitForTimeout(350);
   tp.mini.abajo = await miniVer();
