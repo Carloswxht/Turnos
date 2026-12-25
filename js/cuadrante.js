@@ -107,7 +107,7 @@
 
     // 3) Ausencias: el turno se queda sin cubrir (hueco) salvo que alguien lo cubra.
     var ausencias = cambios.filter(function (c) { return c.tipo === 'ausencia'; }).map(function (c) {
-      return { trabajador: idTra(c.trabajador_id), tipo: c.motivo || 'ausencia', novedad: c.novedad || null, desde: c.desde, hasta: c.hasta };
+      return { id: c.id, trabajador: idTra(c.trabajador_id), tipo: c.motivo || 'ausencia', novedad: c.novedad || null, desde: c.desde, hasta: c.hasta };
     });
     turnos.forEach(function (t) {
       if (!t.trabajador) return;

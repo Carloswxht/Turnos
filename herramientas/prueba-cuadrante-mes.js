@@ -27,7 +27,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_cmes && createdb turnos_cmes');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -350,6 +350,19 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.avisoBaja = await d.locator('#aviso').innerText();
   res.novedades = (await d.locator('#vista').innerText()).replace(/\n+/g, ' | ');
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m26-novedades.png' });
+  // v0.54: «Permiso sin sueldo» y «Falta sin justificar» en el motivo; se guardan y se ven con su nombre.
+  if (await d.locator('#nueva-novedad').count()) {
+    await d.click('#nueva-novedad'); await d.waitForTimeout(200);
+    res.motivosNov = await d.$$eval('#vista select[name=motivo] option', (os) => os.map((o) => o.textContent));
+    await d.selectOption('#vista select[name=persona]', { label: 'Eloy Cinco' });
+    await d.selectOption('#vista select[name=motivo]', 'falta'); await d.fill('#vista input[name=desde]', '2027-01-05');
+    await d.click('#vista button[type=submit]'); await d.waitForTimeout(900);
+    await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; TurnosUI.cerrarHoja && TurnosUI.cerrarHoja(); }); await d.waitForTimeout(300);
+    res.novedadFalta = (await d.locator('#vista').innerText()).replace(/\n+/g, ' | ');
+    await d.screenshot({ path: CAP + '/m94-falta.png' });
+    if (!res.motivosNov.includes('Permiso sin sueldo') || !res.motivosNov.includes('Falta sin justificar') || !/Falta sin justificar/.test(res.novedadFalta))
+      errores.push('novedadGestoria: ' + JSON.stringify(res.motivosNov) + ' | ' + res.novedadFalta.slice(0, 400));
+  }
   await pestana(d, 'cuadrante'); await d.waitForSelector('#dia-2026-12-18');
   res.dia18 = (await d.locator('#dia-2026-12-18').innerText()).replace(/\n+/g, ' | ');
   // v0.11: al tocar el turno sin cubrir, primero los libres a esa hora; los ocupados, plegados y con el motivo.

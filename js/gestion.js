@@ -17,7 +17,21 @@
     permiso: ['Permiso', 'm', 'Boda, nacimiento, mudanza, un familiar…'], asuntos_propios: ['Asuntos propios', 'm', 'Días de libre disposición'],
     formacion: ['Formación', 'ok', 'Un curso o una formación'], otra: ['Otra ausencia', 'g', 'Cualquier otro motivo'] };
   var NOV_ORDEN = ['vacaciones', 'baja', 'permiso', 'asuntos_propios', 'formacion', 'otra'];
-  function novDe(c) { var n = c.novedad || c.motivo; return NOV[n] ? n : 'otra'; }
+  // v0.54 (Carlos, 25 dic: tras ver qué novedades van a la gestoría por ley, «Sí, hazlo»): «Permiso sin sueldo» y
+  // «Falta sin justificar», que cambian la nómina. En la base son un permiso y otra ausencia con su matiz
+  // (matices_turnos, solo quien cambia el cuadrante). En false, como la v0.53.
+  var NOVEDAD_GESTORIA = true, matices = {};
+  if (NOVEDAD_GESTORIA) {
+    NOV.permiso_sin_sueldo = ['Permiso sin sueldo', 'm', 'Días sin cobrar, pedidos por la persona'];
+    NOV.falta = ['Falta sin justificar', 'mal', 'No vino y no lo justificó'];
+    NOV_ORDEN = ['vacaciones', 'baja', 'permiso', 'permiso_sin_sueldo', 'asuntos_propios', 'formacion', 'falta', 'otra'];
+  }
+  function novDe(c) {
+    var m = NOVEDAD_GESTORIA && c && c.id != null ? matices[c.id] : null;
+    if (m === 'sin_sueldo') return 'permiso_sin_sueldo';
+    if (m === 'injustificada') return 'falta';
+    var n = c.novedad || c.motivo; return NOV[n] ? n : 'otra';
+  }
   var PERMISOS = { preguntar: 'Preguntar por voz', ver_cuadrante: 'Ver el cuadrante', editar_cuadrante: 'Cambiar el cuadrante',
     gestionar_equipo: 'Gestionar el equipo', mis_turnos: 'Ver solo sus turnos' };
   var COLORES = [['#1F4E99', 'Azul'], ['#0E3A5F', 'Azul marino'], ['#1E7B4F', 'Verde'], ['#0F6B6B', 'Verde azulado'], ['#8A1C2B', 'Granate'],
@@ -378,6 +392,7 @@
         datos = await B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta });
         datos.desde = desde; datos.hasta = hasta;
         if (ESPERAR_RESPUESTA && puede('editar_cuadrante')) datos.esperas = await B.llamar('esperas_turnos').catch(function () { return []; }) || [];
+        if (NOVEDAD_GESTORIA && puede('editar_cuadrante')) matices = await B.llamar('matices_turnos').catch(function () { return matices; }) || {};
         if (datos.marca) ctx.ponerMarca(datos.marca);
       }
       if (pestana === 'preguntar') ctx.voz.mostrar('Preguntar'); else pintar();
@@ -1162,7 +1177,7 @@
       if (r[0] < yo[1] && yo[0] < r[1]) ocup[x.trabajador.slice(1)] = { desde: x.desde, hasta: x.hasta, com: x.comunidad };
     });
     cu.ausencias.forEach(function (a) {
-      if (a.desde <= t.fecha && (!a.hasta || a.hasta >= t.fecha)) ocup[a.trabajador.slice(1)] = { aus: NOVEDADES ? NOV[novDe({ novedad: a.novedad, motivo: a.tipo })][0] : (a.tipo === 'ausencia' ? 'ausente ese día' : a.tipo) };
+      if (a.desde <= t.fecha && (!a.hasta || a.hasta >= t.fecha)) ocup[a.trabajador.slice(1)] = { aus: NOVEDADES ? NOV[novDe({ id: a.id, novedad: a.novedad, motivo: a.tipo })][0] : (a.tipo === 'ausencia' ? 'ausente ese día' : a.tipo) };
     });
     return ocup;
   }
@@ -2267,7 +2282,8 @@
     return caja;
   }
   var ESTA_DE = { 'Vacaciones': 'Está de vacaciones', 'Baja': 'Está de baja', 'Permiso': 'Está de permiso',
-    'Asuntos propios': 'Tiene asuntos propios', 'Formación': 'Está en formación', 'Otra ausencia': 'Está ausente' };
+    'Asuntos propios': 'Tiene asuntos propios', 'Formación': 'Está en formación', 'Otra ausencia': 'Está ausente',
+    'Permiso sin sueldo': 'Está de permiso sin sueldo', 'Falta sin justificar': 'Falta sin justificar' };
   // v0.23 (Carlos, 20 dic: «al frente del nombre una barra… la cantidad de horas que ha trabajado ese mes, para que
   // también la tenga en cuenta… a veces quiere darle más horas a uno, al otro»): en «¿Quién hace este turno?», junto a
   // cada nombre, « | 152 h»: las horas que tiene puestas en el mes de ese turno (todas las comunidades, todo el mes).
