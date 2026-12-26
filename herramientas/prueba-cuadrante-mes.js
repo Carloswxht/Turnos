@@ -128,12 +128,12 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   const accion = async (id) => {
     await d.evaluate(() => { window.TURNOS_ACCIONES_COMUNIDAD = true; });
     if (await d.locator('#' + id + ':visible').count()) { await d.click('#' + id); return; }
-    await d.click('#mes-comunidad'); await d.waitForTimeout(250); await d.click('#dp-' + (id === 'puestos' ? 'puestos' : id));
+    await d.click('#elegir-comunidad'); await d.waitForTimeout(250); await d.click('#dp-' + (id === 'puestos' ? 'puestos' : id));
   };
   // v0.49: un turno nuevo empieza sin días; se marcan uno a uno y se elige quién cada día.
   const marcarDias = async (ds, quien) => { for (const x of ds) { await d.click('#hoja .dias-elegir button >> nth=' + (x - 1)); await d.waitForTimeout(60); }
     if (quien) for (const x of ds) await d.selectOption('#hoja select[name=p' + x + ']', { label: quien }); };
-  const turnosDe = async () => { await d.evaluate(() => { window.TURNOS_PUESTOS_HOJA = true; }); if (await d.locator('#vista button:has-text("Turnos de"):visible').count()) await d.click('#vista button:has-text("Turnos de")'); else await accion('puestos'); };
+  const turnosDe = async () => { await d.evaluate(() => { window.TURNOS_PUESTOS_HOJA = true; }); if (await d.locator('#vista button:has-text("Turnos de"):not(#usar-habitual):visible').count()) await d.click('#vista button:has-text("Turnos de"):not(#usar-habitual)'); else await accion('puestos'); };
   await entrar(d, 'dueno@prueba.es', 'clave-dueno-1');
   res.pestanas = await d.$$eval('#tabs button', (bs) => bs.map((x) => x.innerText.trim()).join(','));
   await pestana(d, 'cuadrante');
@@ -451,7 +451,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   const elegirComHueco = async () => {
     for (let i = 0; i < 6; i++) {
       const dd = await huecoFuturo(); if (dd) return dd;
-      await d.click('#mes-comunidad'); await d.waitForTimeout(250);
+      await d.click('#elegir-comunidad'); await d.waitForTimeout(250);
       const filas = d.locator('#elegir-lista .f:not([data-acc])'); const n = await filas.count();
       if (i >= n) { await d.click('.dp-x'); return null; }
       await filas.nth(i).click(); await d.waitForTimeout(350);
@@ -909,7 +909,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.barraTamTurnos = await d.$$eval('#tabs button', (b) => b.map((x) => { const r = x.querySelector('svg').getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); }).join(','));
   if (res.barraTam !== res.barraTamTurnos) errores.push('barraTam: ' + res.barraTam + ' / ' + res.barraTamTurnos);
   // v0.32 · en Turnos, primero «Mes» y después «Comunidad».
-  if (!/^menu,cuadrante\*,novedades,personas(,horas)?$/.test(res.barraTurnos) || !(await d.locator('#vista .tit button#mes-comunidad .filtro-ch').count()) || !(await d.locator('#vista .tit h1 button#mes-elegir').count())) errores.push('barraTurnos: ' + res.barraTurnos);
+  if (!/^menu,cuadrante\*,novedades,personas(,horas)?$/.test(res.barraTurnos) || (await d.locator('#vista .tit button').count()) || (await d.locator('#vista .tit #mes-comunidad').count()) !== 1 || (await d.locator('#mes-fila #elegir-comunidad').count()) !== 1 || (await d.locator('#mes-fila #elegir-mes').count()) !== 1) errores.push('barraTurnos (v0.65: cabecera sin botones y fila Comunidad · Mes): ' + res.barraTurnos);
   // v0.15.2 · en Turnos: «Inicio · Comunidad · Mes · Novedades», sin la barra gris de la derecha ni flechas.
   res.siempreArriba = await d.locator('#mes-arriba #turnos-siempre:visible').count();
   res.turnosSinBarraGris = !(await d.locator('#vista .hoyl-barra').count()) && !(await d.locator('#vista button[aria-label="Mes siguiente"]').count());
@@ -934,11 +934,21 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.volverDonde = { comunidad: (await d.locator('#mes-comunidad').innerText().catch(() => '')) === antesComunidad && !!antesComunidad,
     enMes: await d.locator('#vista .mesl').count(), lista: await d.evaluate(() => { const p = document.querySelector('.mesl'); return p ? Math.round(p.scrollTop) : -1; }) };
   await d.screenshot({ path: CAP + '/m48-vuelve-donde.png' });
+  // v0.65 (fallo: abría el mes en el día 1): si vuelve pasados 30 min, el mes de hoy abre en hoy aunque dejara la lista arriba.
+  await d.evaluate(() => { const p = document.querySelector('.mesl'); if (p) p.scrollTop = 0;
+    const viejo = () => { Object.keys(localStorage).filter((k) => k.indexOf('turnos-donde-') === 0).forEach((k) => { const g = JSON.parse(localStorage.getItem(k)); g.t = Date.now() - 31 * 60000; g.l = 0; localStorage.setItem(k, JSON.stringify(g)); }); };
+    document.addEventListener('visibilitychange', viejo); addEventListener('beforeunload', viejo);
+    addEventListener('pagehide', () => { Object.keys(localStorage).filter((k) => k.indexOf('turnos-donde-') === 0).forEach((k) => { const g = JSON.parse(localStorage.getItem(k)); g.t = Date.now() - 31 * 60000; g.l = 0; localStorage.setItem(k, JSON.stringify(g)); }); }); });
+  await d.reload(); await d.waitForTimeout(2500);
+  res.volverTarde = await d.evaluate(() => { const hoy = new Date(), k = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0') + '-' + String(hoy.getDate()).padStart(2, '0');
+    const p = document.querySelector('.mesl'), dd = document.getElementById('dia-' + k); if (!p) return { sinMes: true };
+    return { hoy: !!dd, scroll: Math.round(p.scrollTop), alDia: dd ? Math.abs(p.scrollTop - dd.offsetTop) < 40 || p.scrollTop >= p.scrollHeight - p.clientHeight - 2 : null, primeroEsDia1: !!document.querySelector('.mesl .mesl-dia') && p.scrollTop === 0 && !!dd && dd !== document.querySelector('.mesl .mesl-dia') }; });
+  if (res.volverTarde.sinMes || (res.volverTarde.hoy && (!res.volverTarde.alDia || res.volverTarde.primeroEsDia1))) errores.push('v0.65 volver tarde: ' + JSON.stringify(res.volverTarde));
   // v0.20.6 · Al bajar hasta el final del mes, lo último no queda tapado por la barra de abajo.
   res.finMes = await d.evaluate(async () => { window.scrollTo(0, 200); window.dispatchEvent(new Event('resize')); window.scrollTo(0, 0); await new Promise((r) => setTimeout(r, 50)); const p = document.querySelector('.mesl'); p.scrollTop = p.scrollHeight; const u = p.lastElementChild.getBoundingClientRect(), t = document.getElementById('tabs').getBoundingClientRect(); return { ultimoAbajo: Math.round(u.bottom), barraArriba: Math.round(t.top), panelAbajo: Math.round(p.getBoundingClientRect().bottom) }; });
   await d.waitForTimeout(150); await d.screenshot({ path: CAP + '/m43-fin-mes.png' });
   await d.evaluate(() => { window.TURNOS_ACCIONES_COMUNIDAD = false; });
-  await d.click('#mes-comunidad'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m33-elegir-comunidad.png' });
+  await d.click('#elegir-comunidad'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m33-elegir-comunidad.png' });
   res.listaComunidades = await d.$$eval('#elegir-lista .f:not([data-acc])', (b) => b.map((x) => x.innerText.trim() + (x.classList.contains('on') ? '*' : '')).join(','));
   res.accionesComunidad = await d.$$eval('#elegir-lista [data-acc] b', (b) => b.map((x) => x.innerText.trim()).join(','));
   await d.locator('#elegir-lista .f:not(.on):not([data-acc])').first().click(); await d.waitForTimeout(500);
@@ -946,14 +956,14 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.tarjetaLimpia = { sinCabecera: !(await d.locator('#vista .mesl.limpia .hoyl-p h3').count()), bandas: await d.locator('#vista .banda-dia').count(),
     primera: await d.locator('#vista .banda-dia .mesl-f b').first().innerText().catch(() => ''), sinSabado: !(await d.locator('#vista .mesl-f .pill.g').count()),
     linea: await d.locator('#vista .mesl-t .linea').first().innerText().catch(() => '') };
-  await d.click('#mes-elegir'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m34-elegir-mes.png' });
+  await d.click('#elegir-mes'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m34-elegir-mes.png' });
   res.listaMeses = await d.$$eval('#elegir-lista .f', (b) => b.map((x) => x.innerText.replace(/\n+/g, ' / ').trim() + (x.classList.contains('on') ? '*' : '')).join(' | '));
   await d.locator('#elegir-lista .f.on + .f').click(); await d.waitForTimeout(900);
   res.mesElegido = await d.$eval('#vista .tit h1', (x) => x.innerText.trim()); res.barraTurnosMes = await barra();
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m34b-mes-elegido.png' });
   // Se deja como estaba (la primera comunidad y el mes de antes) para lo que sigue.
-  await d.click('#mes-comunidad'); await d.waitForTimeout(250); await d.locator('#elegir-lista .f').first().click(); await d.waitForTimeout(400);
-  await d.click('#mes-elegir'); await d.waitForTimeout(250); await d.$eval('#elegir-lista .f.on', (x) => x.previousElementSibling.click()); await d.waitForTimeout(900);
+  await d.click('#elegir-comunidad'); await d.waitForTimeout(250); await d.locator('#elegir-lista .f').first().click(); await d.waitForTimeout(400);
+  await d.click('#elegir-mes'); await d.waitForTimeout(250); await d.$eval('#elegir-lista .f.on', (x) => x.previousElementSibling.click()); await d.waitForTimeout(900);
   await d.click('#tabs [data-p="novedades"]'); await d.waitForTimeout(500);
   res.panelNovedades = (await d.locator('#desplegable').innerText().catch(() => 'SIN PANEL')).replace(/\n+/g, ' | ');
   await d.screenshot({ path: CAP + '/m38-novedades-panel.png' }); res.panelFilas = await d.$$eval('#elegir-lista .dp-f', (b) => b.map((x) => x.id));
@@ -987,9 +997,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.22: solo se envía la comunidad elegida; las demás siguen en borrador. Luego se envían también, para lo que sigue.
   const comPrimera = await d.locator('#mes-comunidad').innerText();
   res.otrasComunidades = [];
-  const nComs = await (async () => { await d.click('#mes-comunidad'); await d.waitForTimeout(250); const n = await d.locator('#elegir-lista .f:not([data-acc])').count(); await d.click('#desplegable', { position: { x: 30, y: 40 } }); await d.waitForTimeout(200); return n; })();
+  const nComs = await (async () => { await d.click('#elegir-comunidad'); await d.waitForTimeout(250); const n = await d.locator('#elegir-lista .f:not([data-acc])').count(); await d.click('#desplegable', { position: { x: 30, y: 40 } }); await d.waitForTimeout(200); return n; })();
   for (let i = 0; i < nComs; i++) {
-    await d.click('#mes-comunidad'); await d.waitForTimeout(250);
+    await d.click('#elegir-comunidad'); await d.waitForTimeout(250);
     await d.locator('#elegir-lista .f:not([data-acc])').nth(i).click(); await d.waitForTimeout(600);
     const nom = await d.locator('#mes-comunidad').innerText();
     if (nom === comPrimera) continue;
@@ -999,7 +1009,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (borr) { if (!res.otraBorrador) { res.otraBorrador = true; await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m57-otra-borrador.png' }); } await d.click('#enviar-mes'); await d.waitForSelector('#envio-si'); await d.click('#envio-si'); await d.waitForTimeout(900); }
   }
   if (res.estadoDespues.pill || res.estadoDespues.boton) errores.push('envioComunidad: ' + JSON.stringify([res.estadoDespues, res.otrasComunidades]));
-  await d.click('#mes-comunidad'); await d.waitForTimeout(250);
+  await d.click('#elegir-comunidad'); await d.waitForTimeout(250);
   await d.locator('#elegir-lista .f:not([data-acc])', { hasText: comPrimera }).first().click(); await d.waitForTimeout(600);
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
   await d.screenshot({ path: CAP + '/m18-enviado.png' });
@@ -1029,14 +1039,16 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     }, nom);
     await d.screenshot({ path: CAP + '/m51-faltan-abre.png' });
     if (!res.faltanLista.length || !res.faltanAbre.comunidad || !res.faltanAbre.huecoVisible || !res.faltanAbre.listaCerrada) errores.push('faltan: ' + JSON.stringify([res.faltanLista, res.faltanAbre]));
-  } else errores.push('faltan: sin aviso en el panel');
+  } else if (!(await d.locator('#mes-fila').count())) errores.push('faltan: sin aviso en el panel');
+  else res.faltanV065 = await d.locator('.p-datos, .faltan-arriba').count(); // v0.65: sin la línea de datos (lo que falta, en la lista «Comunidad»)
+  if (res.faltanV065) errores.push('v0.65: sigue la línea de sin cubrir');
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
   if (await d.locator('#ir-hoy').count()) await d.click('#ir-hoy'); await d.waitForTimeout(500);
   await d.screenshot({ path: CAP + '/m22-hoy.png' });
   res.hoyVisible = await d.$eval('#dia-' + new Date().toISOString().slice(0, 10), (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }).catch(() => 'sin turnos hoy');
   // v0.12: preparar enero revisa las novedades: Dani (de baja) queda fuera y avisa.
   if (await d.locator('#vista button[aria-label="Mes siguiente"]').count()) await d.click('#vista button[aria-label="Mes siguiente"]');
-  else { await d.click('#mes-elegir'); await d.waitForTimeout(250); await d.locator('#elegir-lista .f.on + .f').click(); }
+  else { await d.click('#elegir-mes'); await d.waitForTimeout(250); await d.locator('#elegir-lista .f.on + .f').click(); }
   await d.waitForTimeout(900);
   res.prepararArriba = { tarjeta: await d.locator('#mes-arriba #estado-preparar').count(), texto: await d.locator('#estado-preparar').innerText().catch(() => ''), botones: await d.$$eval('#estado-preparar button', (b) => b.map((x) => x.innerText.trim()).join(' | ')) };
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m27b-sin-preparar.png' });
@@ -1221,19 +1233,31 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   const fc = res.fichaCom;
   if (!fc.titulo || fc.editar !== 1 || fc.turnos < 1 || fc.dias < 1 || fc.viejo !== 0 || fc.datosOn !== true || fc.formTurno !== 1 || !/^Datos de /.test(fc.hojaEditar) || fc.hojaNombre !== 1
     || fc.lista < 1 || fc.tituloNueva !== 'Añadir una comunidad' || fc.vacia !== 1 || fc.nueva !== 'Residencial Prueba' || fc.formNueva !== 1 || fc.enBase !== 1) errores.push('fichaCom: ' + JSON.stringify(fc));
-  // v0.41.1: «Turnos de siempre» del mes lleva a la página de la comunidad, y «‹ Turnos» vuelve al mes.
+  // v0.65: en Turnos, sin «Turnos de siempre», «Cuadrante» ni la línea de datos; la cabecera del mismo tamaño que las demás;
+  // «Comunidad» y «Mes» abren su lista; «Cuadrante» está al final del panel «Mes».
   await d.evaluate(() => { window.TURNOS_PUESTOS_HOJA = false; });
-  await pestana(d, 'cuadrante'); await d.waitForTimeout(400);
-  const mesAntes = await d.$eval('#vista h1', (x) => x.innerText).catch(() => null);
-  await d.click('#turnos-siempre:visible'); await d.waitForTimeout(500);
-  res.siempreMes = { pagina: await d.locator('#vista .fc-tit').count(), hoja: await d.locator('#hoja:visible h3').count(),
-    volver: await d.$eval('#ficha-volver', (x) => x.innerText.trim()).catch(() => null), turnosOn: await d.$eval('#tabs [data-p="cuadrante"]', (x) => x.classList.contains('on')).catch(() => null) };
-  await d.screenshot({ path: CAP + '/m88-siempre-desde-mes.png' });
-  await d.click('#ficha-volver'); await d.waitForTimeout(500);
-  res.siempreMes.vuelta = await d.$eval('#vista h1', (x) => x.innerText).catch(() => null); res.siempreMes.mesAntes = mesAntes;
-  res.siempreMes.enMes = await d.locator('#turnos-siempre').count();
-  const sm = res.siempreMes;
-  if (sm.pagina !== 1 || sm.hoja !== 0 || !/Turnos/i.test(sm.volver || '') || sm.turnosOn !== true || sm.vuelta !== mesAntes || sm.enMes < 1) errores.push('siempreMes: ' + JSON.stringify(sm));
+  {
+    await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(600);
+    const huecoInicio = await d.evaluate(() => { window.scrollTo(0, 0); const t = document.querySelector('#vista > .tit'), c = document.querySelector('#vista > .cuerpo'); const x = c && [...c.children].find((e) => e.offsetHeight > 0); return x ? Math.round(x.getBoundingClientRect().top - t.getBoundingClientRect().bottom) : null; });
+    await pestana(d, 'personas'); await d.waitForTimeout(400);
+    const h1Otra = await d.$eval('#vista > .tit h1', (x) => getComputedStyle(x).fontSize);
+    await pestana(d, 'cuadrante'); await d.waitForTimeout(500);
+    const v = await d.evaluate(() => { const t = document.querySelector('#vista > .tit'), f = document.getElementById('mes-fila');
+      return { h1: getComputedStyle(t.querySelector('h1')).fontSize, com: getComputedStyle(document.getElementById('mes-comunidad')).color, siempre: document.querySelectorAll('#turnos-siempre').length,
+        cuad: document.querySelectorAll('#ver-tradicional').length, datos: document.querySelectorAll('#mes-datos, .p-datos').length, botones: t.querySelectorAll('button').length,
+        hueco: f ? Math.round(f.getBoundingClientRect().top - t.getBoundingClientRect().bottom) : null }; });
+    v.h1Otra = h1Otra; v.huecoInicio = huecoInicio;
+    await d.click('#elegir-comunidad'); await d.waitForTimeout(300); v.dpCom = await d.locator('#desplegable[data-de="elegir-com"]').count();
+    await d.locator('#elegir-lista .f[data-id]:has-text("Edificio Sur")').click(); await d.waitForTimeout(500); v.comElegida = await d.locator('#mes-comunidad').innerText();
+    await d.click('#elegir-mes'); await d.waitForTimeout(300); v.dpMes = await d.locator('#desplegable[data-de="elegir-mes"]').count(); v.filaCuad = await d.locator('#dp-cuadrante').count();
+    await d.screenshot({ path: CAP + '/m104-mes-cuadrante.png' });
+    if (v.filaCuad) { await d.click('#dp-cuadrante'); await d.waitForTimeout(400); v.ct = await d.locator('.ct .ct-tabla').count(); await d.evaluate(() => { const x = document.querySelector('.ct-cerrar, .ct button'); if (x) x.click(); }); await d.waitForTimeout(300); }
+    else await d.click('#desplegable', { position: { x: 30, y: 40 } });
+    await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m105-turnos-fila.png' });
+    res.v065 = v;
+    if (v.h1 !== v.h1Otra || /rgb\(1[0-9], |rgb\([0-9], /.test(v.com) || v.siempre || v.cuad || v.datos || v.botones || v.hueco === null || v.hueco < 8 || v.huecoInicio === null || v.huecoInicio < 8 || v.dpCom !== 1 || v.dpMes !== 1 || v.filaCuad !== 1 || v.ct < 1)
+      errores.push('v0.65 Turnos: ' + JSON.stringify(v));
+  }
   // v0.45 · el botón «Atrás» del móvil: cierra lo último que se abrió y vuelve a la pantalla anterior; en Inicio, sale.
   {
     const atras = async () => { await d.goBack({ timeout: 2500 }).catch(() => {}); await d.waitForTimeout(500); };
@@ -1276,7 +1300,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     A.perfil = await donde();
     await atras(); A.perfilCerrado = await donde();
     await d.click('#tabs [data-p="cuadrante"]'); await d.waitForTimeout(400);
-    await d.click('#mes-elegir'); await d.waitForTimeout(400);
+    await d.click('#elegir-mes'); await d.waitForTimeout(400);
     A.lista = await donde();
     await atras(); A.listaCerrada = await donde();
     await atras(); A.vuelta6 = await donde();

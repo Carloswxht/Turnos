@@ -82,6 +82,7 @@
   // ponlo donde estaba»): si el móvil cierra la página o la app se actualiza sola, se guarda la sección, la comunidad,
   // el mes y por dónde iba la lista, y al volver a abrir (hasta 12 horas después) se pone igual. En false, abre en Inicio.
   var VOLVER_DONDE_ESTABA = true, scrollGuardado = null, yaVolvio = false;
+  var VOLVER_POSICION_CORTA = true;   // v0.65: en false, el mes y la posición se recuerdan 12 h, como la v0.20.8
   var SITIOS_VOLVER = ['menu', 'cuadrante', 'novedades', 'personas', 'clientes', 'semana', 'cambios', 'horario'];
   function claveDonde() { return 'turnos-donde-' + ((yo && (yo.usuario_id || yo.id || yo.correo)) || ''); }
   function guardarDonde() {
@@ -100,6 +101,10 @@
       var g = JSON.parse(localStorage.getItem(claveDonde()) || 'null');
       if (!g || Date.now() - g.t > 12 * 3600 * 1000 || SITIOS_VOLVER.indexOf(g.p) < 0) return;
       pestana = g.p; seccion = g.s || null; comSel = g.c || null;
+      // v0.65 (fallo: abría el mes en el día 1 si se dejó la lista arriba): el mes y por dónde iba solo si vuelve en menos
+      // de 30 min y el mismo día; si no, el mes de hoy abierto en hoy.
+      var reciente = !VOLVER_POSICION_CORTA || (Date.now() - g.t <= 30 * 60 * 1000 && new Date(g.t).toDateString() === new Date().toDateString());
+      if (!reciente) return;
       if (/^\d{4}-\d{2}-01$/.test(g.m || '')) mesSel = g.m;
       scrollGuardado = { y: g.y || 0, l: g.l || 0 };
     } catch (e) {}
@@ -202,6 +207,12 @@
   var FIJOS_SUB = true;
   function barraUnica() { return BARRA_UNICA && filtrosArriba(); }
   function filtrosArriba() { return FILTROS_ARRIBA && !window.TURNOS_FILTROS_ABAJO && MES_ELEGIR_ABAJO && BARRA_SECCION && TRES_PESTANAS && INICIO_ABAJO && !PESTANAS_ABAJO; }
+  // v0.65 (Carlos, 26 dic: «quita turnos de siempre en turnos… a cuadrante búscale otro lugar… el encabezado de turnos con el
+  // mismo tamaño de todos… quita el resumencito… en los botones pon comunidad y mes»): en Turnos, arriba solo la comunidad y el
+  // mes, del mismo tamaño que en las demás pantallas y sin tocar; debajo, dos botones «Comunidad» y «Mes» que abren la lista de
+  // siempre; sin la línea «51 turnos · 3 sin cubrir…»; «Cuadrante» pasa al final del panel «Mes». En false, como la v0.64.
+  var TURNOS_ELEGIR_FILA = true;
+  function filaElegir() { return TURNOS_ELEGIR_FILA && !window.TURNOS_MES_VIEJO && filtrosArriba() && mesAbajo() && esPremium(); }
   function filtroBoton(id, texto, etiqueta, alTocar, clase, apagado) {
     if (apagado) return h('span', { id: id, clase: 'filtro ' + (clase || '') + ' fijo', texto: texto });
     return h('button', { type: 'button', id: id, clase: 'filtro ' + (clase || ''), 'aria-label': etiqueta + ': ' + texto, 'aria-haspopup': 'dialog',
@@ -291,6 +302,15 @@
       return filaDp(on, 'cal', nombreMes(m), sub, rojo, pill, function () { mesSel = m; cerrarDesplegable(); ir('cuadrante'); }, { 'data-mes': m });
     });
     if (!DESPLEGABLE_ARRIBA) { U.abrirHoja('Elija el mes', h('div', { clase: 'lst menu elegir', id: 'elegir-lista', style: 'padding:0' }, filas)); return; }
+    if (filaElegir() && actual >= datos.desde && finMes(actual) <= datos.hasta) {
+      var comC = porId(activas(), comSel);
+      if (comC) {
+        var cuC = CU.construir(datos, actual, finMes(actual)), delC = cuC.turnos.filter(function (t) { return t.comunidad === 'c' + comC.id && t.id; });
+        if (delC.length) filas = filas.concat([h('p', { clase: 'dp-sec', texto: 'Cuadrante' }),
+          filaDp(false, 'grid', 'Ver en cuadrante', nombreMes(actual) + ' · ' + comC.nombre, false, null,
+            function () { cerrarDesplegable(); cuadranteTradicional(comC, cuC, delC); }, { id: 'dp-cuadrante', 'data-acc': 'cuadrante' })]);
+      }
+    }
     desplegable('elegir-mes', 'Mes', filas);
   }
 
@@ -719,9 +739,11 @@
     }
     // v0.26 (diseño premium): debajo del mes, una sola línea de datos: «58 turnos   7 sin cubrir · San Nicolás 2»
     // (los turnos, de la comunidad elegida; los sin cubrir, de todas). La línea de «sin cubrir» se despliega como antes.
-    var datosMes = esPremium() && mesAbajo() ? lineaDatosMes(fin) : null;
-    vista.appendChild(h('div', { clase: 'tit tit-fila' + (ENVIO_POR_COMUNIDAD && mesAbajo() ? ' tit-mes' : '') + (datosMes ? ' con-datos' : '') },
-      filtrosArriba() ? h('div', { clase: 'filtros' },
+    var fila = filaElegir();
+    var datosMes = esPremium() && mesAbajo() && !fila ? lineaDatosMes(fin) : null;
+    vista.appendChild(h('div', { clase: 'tit tit-fila' + (ENVIO_POR_COMUNIDAD && mesAbajo() && !fila ? ' tit-mes' : '') + (datosMes ? ' con-datos' : '') },
+      fila ? h('div', {}, h('small', { id: 'mes-comunidad', texto: (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })() }), h('h1', { id: 'mes-titulo', texto: nombreMes(mesSel) }))
+      : filtrosArriba() ? h('div', { clase: 'filtros' },
           filtroBoton('mes-comunidad', (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })(), 'Cambiar la comunidad', elegirComunidad, 'filtro-com'),
           h('h1', {}, filtroBoton('mes-elegir', nombreMes(mesSel), 'Cambiar el mes', elegirMes, 'filtro-mes')))
       : h('div', {}, mesAbajo() ? h('small', { id: 'mes-comunidad', texto: (function () { var cs = activas(), x = porId(cs, comSel) || cs[0]; return x ? x.nombre : ''; })() })
@@ -744,6 +766,9 @@
       chips.appendChild(h('button', { type: 'button', clase: String(com.id) === String(comSel) ? 'on' : '', role: 'tab', texto: com.nombre,
         onclick: function () { comSel = com.id; pintar(); } }));
     });
+    if (fila) c.appendChild(h('div', { clase: 'mes-fila', id: 'mes-fila' },
+      h('button', { type: 'button', clase: 'mf-b', id: 'elegir-comunidad', 'aria-haspopup': 'dialog', onclick: function (ev) { ev.stopPropagation(); elegirComunidad(); } }, ic('edif', 20), h('span', { texto: 'Comunidad' }), h('i', { clase: 'mf-ch', 'aria-hidden': 'true' }, ic('abajo', 16))),
+      h('button', { type: 'button', clase: 'mf-b', id: 'elegir-mes', 'aria-haspopup': 'dialog', onclick: function (ev) { ev.stopPropagation(); elegirMes(); } }, ic('cal', 20), h('span', { texto: 'Mes' }), h('i', { clase: 'mf-ch', 'aria-hidden': 'true' }, ic('abajo', 16)))));
     if (BORRADOR && TRES_PESTANAS) estadoMes(c);
     if (MES_LATERAL && TRES_PESTANAS) { mesLateral(c, coms, editar, hoy, fin); return; }
     c.appendChild(chips);
@@ -859,7 +884,11 @@
       // v0.19.1: mes sin preparar → arriba, fuera de la tarjeta, una tarjeta con «Usar el horario habitual».
       var arribaPreparar = limpia && PREPARAR_ARRIBA && ps.length && !delMes.length;
       arriba.innerHTML = '';
-      if (arribaPreparar && SOLO_BOTONES) {
+      if (filaElegir()) {
+        // v0.65: sin «Turnos de siempre» ni «Cuadrante» arriba (Cuadrante, en el panel «Mes»); en el mes vacío, solo «Usar turnos de siempre».
+        if (arribaPreparar && editar) arriba.appendChild(h('div', { clase: 'preparar-botones', id: 'estado-preparar' },
+          h('button', { type: 'button', clase: 'btn', id: 'usar-habitual', onclick: function () { formPreparar(com); } }, ic('cal', 19), 'Usar turnos de siempre')));
+      } else if (arribaPreparar && SOLO_BOTONES) {
         // v0.19.4: sin tarjeta ni textos: solo los dos botones, sobre el fondo.
         arriba.appendChild(h('div', { clase: 'preparar-botones', id: 'estado-preparar' },
           h('button', { type: 'button', clase: 'btn sec', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre'),
@@ -884,7 +913,7 @@
         // v0.19.3: mes ya preparado → arriba solo «Turnos de siempre», por si se quiere cambiar alguno.
         arriba.appendChild(h('button', { type: 'button', clase: 'btn sec siempre-arriba', id: 'turnos-siempre', onclick: function () { hojaPuestos(com); } }, ic('grid', 19), 'Turnos de siempre'));
       }
-      if (!arribaPreparar && (!limpia || !delMes.length)) panel.appendChild(h('div', { clase: 'hoyl-p' }, limpia ? null : h('h3', { texto: com.nombre }), limpia ? (delMes.length ? null : acc) : acc));
+      if (!arribaPreparar && (!limpia || !delMes.length) && !(filaElegir() && !acc.children.length)) panel.appendChild(h('div', { clase: 'hoyl-p' }, limpia ? null : h('h3', { texto: com.nombre }), limpia ? (delMes.length ? null : acc) : acc));
       panel.classList.toggle('limpia', limpia);
       if (arribaPreparar) {
         panel.appendChild(h('p', { clase: 'hoyl-n mes-vacio', texto: SOLO_BOTONES ? 'Sin preparar' : 'Aún no hay turnos en ' + nombreMes(mesSel).toLowerCase() + '.' }));
@@ -3564,13 +3593,28 @@
     if (tiene('tareas')) return 'Solo ve sus tareas';
     return 'Sin permisos';
   }
+  // v0.65 (fallo: «Su equipo» enseñaba «ventaswxht+administracion»): al dar acceso sin nombre, la base guardaba el trozo del
+  // correo. Si el nombre es ese trozo: el de su persona del cuadrante, o «Sin nombre» (con el correo debajo). En Equipo se le
+  // pone nombre (nombre_miembro_turnos). En false, como antes.
+  var NOMBRE_MIEMBRO = true;
+  function nombresEquipo(eq) {
+    if (!NOMBRE_MIEMBRO || !eq || !eq.miembros) return eq;
+    eq.miembros.forEach(function (m) {
+      var trozo = String(m.email || '').split('@')[0].toLowerCase();
+      if (m.nombre && String(m.nombre).trim().toLowerCase() !== trozo) return;
+      var t = m.trabajador_id && datos && datos.trabajadores ? porId(datos.trabajadores, m.trabajador_id) : null;
+      if (t) { m.nombre = t.nombre; return; }
+      m.sinNombre = true; m.nombre = 'Sin nombre';
+    });
+    return eq;
+  }
   async function pintarEquipo() {
     var sub = veCuadrante() ? volver() : h('small');
     vista.appendChild(h('div', { clase: 'tit' }, sub, h('h1', { texto: 'Equipo' })));
     var c = cuerpo();
     c.appendChild(h('p', { clase: 'cargando', texto: 'Cargando…' }));
     var eq;
-    try { eq = await B.llamar('equipo_turnos'); } catch (e) { c.innerHTML = ''; c.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) })); return; }
+    try { eq = nombresEquipo(await B.llamar('equipo_turnos')); } catch (e) { c.innerHTML = ''; c.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) })); return; }
     if (pestana !== 'equipo') return;
     c.innerHTML = '';
     var roles = eq.roles, activos = eq.miembros.filter(function (m) { return m.activo; }).length;
@@ -3583,8 +3627,8 @@
       var cl = !m.activo ? 'mal' : m.es_dueno ? 'm' : r && r.permisos.length === 1 && r.permisos[0] === 'mis_turnos' ? 'ok' : 'g';
       var desc = !m.activo ? 'Sin acceso · ' + m.email : descripcionRol(r && r.permisos, m.es_dueno) + (m.trabajador_id && datos.trabajadores.length && nombreTra(m.trabajador_id) !== m.nombre ? ' · es ' + nombreTra(m.trabajador_id) : '');
       return h('button', { type: 'button', clase: 'f p' + (m.activo ? '' : ' apagada'), onclick: function () { if (!m.es_dueno && !m.yo) formMiembro(m, roles); else U.avisar(m.yo ? 'Es su cuenta.' : 'El dueño puede todo.'); } },
-        h('span', { clase: 'ava', texto: U.iniciales(m.nombre) }),
-        h('div', { clase: 't' }, h('b', { texto: m.nombre + (m.yo ? ' (usted)' : '') }), h('span', { texto: desc })),
+        h('span', { clase: 'ava', texto: m.sinNombre ? String(m.email || '?').charAt(0).toUpperCase() : U.iniciales(m.nombre) }),
+        h('div', { clase: 't' }, h('b', { clase: m.sinNombre ? 'sin-nombre' : '', texto: m.nombre + (m.yo ? ' (usted)' : '') }), h('span', { texto: m.sinNombre && m.activo ? m.email + ' · ' + desc : desc })),
         h('span', { clase: 'pill ' + cl, texto: m.activo ? nombreRol : 'Sin acceso' }));
     })));
     // Enlace de la app para el equipo
@@ -3663,12 +3707,16 @@
     var persona = selector('persona', [['', '— Nadie (no hace turnos) —']].concat(opcionesPersonas(m.trabajador_id)), m.trabajador_id || '');
     var r = eligeRol(roles, m.rol_id, function (x) { rolActual = x; });
     var activo = h('input', { type: 'checkbox', name: 'activo' }); activo.checked = m.activo;
-    U.abrirHoja(m.nombre, formulario([
+    var antesNom = m.sinNombre ? '' : m.nombre;
+    var nomIn = NOMBRE_MIEMBRO ? entrada('nombre_miembro', antesNom, 'text', { maxlength: 60, placeholder: 'Nombre y apellido' }) : null;
+    U.abrirHoja(m.sinNombre ? m.email : m.nombre, formulario([
       h('p', { clase: 'nota', style: 'padding:4px 0 0', texto: m.email }),
+      nomIn ? campo('Su nombre', nomIn) : null,
       h('div', { clase: 'campo' }, h('span', { texto: '¿Qué puede hacer?' }), r.caja),
       campo('¿Quién es en el cuadrante?', persona),
       h('label', { clase: 'opcion', style: 'margin-top:16px' }, h('div', {}, h('b', { texto: 'Puede entrar' }), h('span', { texto: 'Si lo quita, no podrá entrar. No se borra nada.' })), activo)
     ], 'Guardar', async function () {
+      if (nomIn && nomIn.value.trim() && nomIn.value.trim() !== antesNom) await B.llamar('nombre_miembro_turnos', { p_id: m.id, p_nombre: nomIn.value.trim() });
       await B.llamar('guardar_miembro_turnos', { p: { id: m.id, rol_id: r.valor(), trabajador_id: persona.value || null, activo: activo.checked } });
       U.cerrarHoja(); U.avisar('Guardado.'); pintar();
     }));
@@ -4016,7 +4064,7 @@
       mods.forEach(function (m) { lista.appendChild(tarjetaEquipo(m)); });
     }
     pintarLista(equipoCache);
-    B.llamar('equipo_turnos').then(function (eq) { equipoCache = eq; if (pestana === 'menu' && document.body.contains(lista)) pintarLista(eq); }, function () { if (!equipoCache) pintarLista({ roles: [], miembros: [] }); });
+    B.llamar('equipo_turnos').then(function (eq) { equipoCache = nombresEquipo(eq); if (pestana === 'menu' && document.body.contains(lista)) pintarLista(eq); }, function () { if (!equipoCache) pintarLista({ roles: [], miembros: [] }); });
     if (TAREAS_EQUIPO && TT()) TT().leer().then(function (l) { tareasCache = l || []; if (pestana === 'menu' && document.body.contains(lista)) pintarLista(equipoCache); }, function () {});
     if (HISTORIAL) c.appendChild(h('button', { type: 'button', clase: 'eq-hist', id: 'eq-historial', onclick: function () { ir('historial'); } }, ic('reloj', 18), h('span', { texto: 'Historial de cambios' }), ic('der', 16)));
   }
@@ -4052,11 +4100,12 @@
       var aMano = []; adm.forEach(function (m) { aMano = aMano.concat(deMano(m, adm.length > 1)); });
       out.push({ id: 'eq-adm', nombre: junto, rol: (r0 ? r0.nombre : 'Administración') + (resumenEq() ? '' : ' · turnos'),
         ts: aMano.filter(function (t) { return !t.hecha; }).concat(tareas, aMano.filter(function (t) { return t.hecha; })),
-        ini: U.iniciales(adm[0].nombre), miembro: adm.length === 1 ? adm[0] : null, varios: adm.length > 1 });
+        ini: adm.length === 1 && adm[0].sinNombre ? String(adm[0].email || '?').charAt(0).toUpperCase() : U.iniciales(adm[0].nombre), miembro: adm.length === 1 ? adm[0] : null, varios: adm.length > 1,
+        correo: adm.length === 1 && adm[0].sinNombre ? adm[0].email : null });
     } else if (tareas.length || !resto.length) {
       out.push({ id: 'eq-adm', nombre: 'Para usted', rol: 'Nadie tiene aún el rol de Administración', ts: tareas, ini: U.iniciales(yo.nombre || 'Usted'), miembro: null, usted: true });
     }
-    resto.forEach(function (m) { var r = rolDe(m.rol_id); out.push({ id: 'eq-m' + m.id, nombre: m.nombre, rol: r ? r.nombre : '', ts: deMano(m, false), ini: U.iniciales(m.nombre), miembro: m }); });
+    resto.forEach(function (m) { var r = rolDe(m.rol_id); out.push({ id: 'eq-m' + m.id, nombre: m.nombre, rol: r ? r.nombre : '', ts: deMano(m, false), ini: m.sinNombre ? String(m.email || '?').charAt(0).toUpperCase() : U.iniciales(m.nombre), miembro: m, correo: m.sinNombre ? m.email : null }); });
     return out;
   }
   function tarjetaEquipo(m) {
@@ -4095,7 +4144,7 @@
     return h('button', { type: 'button', clase: 'eqr ' + e.tono, id: m.id, 'aria-label': m.nombre + ', ' + (!e.n ? 'al día' : e.n + (e.n === 1 ? ' pendiente' : ' pendientes')),
       onclick: function () { eqPersona = m.id; ir('eq-persona'); } },
       h('span', { clase: 'ava', texto: m.ini }),
-      h('span', { clase: 'eqr-t' }, h('b', { texto: m.nombre }), h('span', { clase: 'rol', texto: m.rol }),
+      h('span', { clase: 'eqr-t' }, h('b', { clase: m.correo ? 'sin-nombre' : '', texto: m.nombre }), m.correo ? h('small', { clase: 'eqr-correo', texto: m.correo }) : null, h('span', { clase: 'rol', texto: m.rol }),
         e.top ? h('em', { texto: e.top.t }) : null),
       h('span', { clase: 'eqr-est' }, circ, h('small', { texto: etiqueta })));
   }
@@ -4105,12 +4154,20 @@
     var e = estadoEquipo(m.ts);
     vista.appendChild(h('div', { clase: 'tit eqp-tit' },
       h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'eqp-volver', onclick: function () { ir('menu'); } }, ic('izq', 15), 'Su equipo')),
-      h('small', { clase: 'eqp-rol', texto: m.rol }), h('h1', { texto: m.nombre })));
+      h('small', { clase: 'eqp-rol', texto: m.rol }), h('h1', { texto: m.nombre }), m.correo ? h('small', { clase: 'eqp-correo', texto: m.correo }) : null));
     var c = cuerpo(); c.classList.add('ini-equipo', 'eqp');
     c.appendChild(h('p', { clase: 'eqp-lbl', texto: !e.n ? 'Al día' : e.n === 1 ? '1 pendiente' : e.n + ' pendientes' }));
     if (m.ts.length) c.appendChild(h('div', { clase: 'eq-per', id: 'eqp-lista' }, m.ts.map(filaTareaEq)));
     else c.appendChild(h('div', { clase: 'eqp-vacio' }, h('span', { clase: 'eqr-n' }), h('b', { texto: 'No tiene nada pendiente.' })));
-    var nom = m.miembro ? m.miembro.nombre.split(' ')[0] : '';
+    if (m.correo && m.miembro && NOMBRE_MIEMBRO) c.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'eqp-nombre', onclick: function () {
+      var nomIn = entrada('nombre_miembro', '', 'text', { maxlength: 60, placeholder: 'Nombre y apellido' });
+      U.abrirHoja('Ponerle nombre', formulario([h('p', { clase: 'nota', style: 'padding:4px 0 0', texto: m.correo }), campo('Su nombre', nomIn)], 'Guardar', async function () {
+        if (!nomIn.value.trim()) throw new Error('Escriba su nombre.');
+        await B.llamar('nombre_miembro_turnos', { p_id: m.miembro.id, p_nombre: nomIn.value.trim() });
+        U.cerrarHoja(); U.avisar('Guardado.'); equipoCache = null; eqPersona = null; ir('menu');
+      }));
+    } }, ic('lapiz', 18), 'Ponerle nombre'));
+    var nom = m.miembro && !m.miembro.sinNombre ? m.miembro.nombre.split(' ')[0] : '';
     if (TAREAS_EQUIPO && TT() && puede('gestionar_equipo') && !m.usted)
       c.appendChild(h('button', { type: 'button', clase: 'btn', id: 'eqp-apuntar', onclick: function () { formTarea(null, m.miembro ? m.miembro.id : null); } },
         ic('mas', 18), m.miembro ? 'Apuntar una tarea para ' + nom : 'Apuntar una tarea'));
