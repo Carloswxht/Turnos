@@ -7,7 +7,12 @@ const ID = '00000000-0000-0000-0000-000000000001', e64 = (x) => Buffer.from(JSON
 const sesion = (seg) => { const exp = Math.floor(Date.now() / 1000) + seg; return { access_token: e64({ alg: 'HS256', typ: 'JWT' }) + '.' + e64({ sub: ID, exp, role: 'authenticated' }) + '.x', refresh_token: 'r', token_type: 'bearer', expires_in: seg, expires_at: exp, user: { id: ID, aud: 'authenticated' } }; };
 const dia = (n) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
 const ROLES = { dueno: { es_dueno: true, permisos: [], rol: 'Dueño' }, administracion: { permisos: ['preguntar', 'ver_cuadrante', 'editar_cuadrante'], rol: 'Administración' },
-  encargado: { permisos: ['preguntar', 'ver_cuadrante'], rol: 'Encargado' }, conserje: { permisos: ['mis_turnos'], rol: 'Conserje' } };
+  encargado: { permisos: ['preguntar', 'ver_cuadrante'], rol: 'Encargado' }, conserje: { permisos: ['mis_turnos'], rol: 'Conserje' },
+  limpiadora: { permisos: ['mis_turnos'], rol: 'Limpiadora' }, contabilidad: { permisos: ['tareas'], rol: 'Contabilidad' } };
+const PRINCIPALES = Object.keys(ROLES);
+// Los roles que cree cada empresa: todas las combinaciones de los 6 permisos, con un nombre de rol inventado.
+const PERMISOS = ['preguntar', 'ver_cuadrante', 'editar_cuadrante', 'gestionar_equipo', 'mis_turnos', 'tareas'], NUEVOS = [];
+for (let n = 1; n < 64; n++) { const ps = PERMISOS.filter((_, i) => n & (1 << i)), k = 'rol nuevo: ' + ps.join('+'); ROLES[k] = { permisos: ps, rol: 'Rol inventado ' + n }; NUEVOS.push(k); }
 const espera = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html';
@@ -36,7 +41,8 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
       if (f === 'datos_turnos') return json({ negocio: 'Prueba', franjas: {}, comunidades: [{ id: 1, nombre: 'Edificio Sur', activo: true }], trabajadores: [{ id: 1, nombre: m.quien, activo: true }], fijos: [], cambios: [],
         puestos: [], festivos: [], meses: [], meses_com: [], dia: turnos.map((k, i) => ({ id: i + 1, fecha: k, comunidad_id: 1, trabajador_id: 1, desde: '00:00', hasta: '23:59' })) });
       if (f === 'mis_turnos_turnos') return json({ persona: 'Luis Prueba', franjas: {}, ausencias: [], turnos: turnos.map((k) => ({ fecha: k, franja: 'manana', desde: '00:00', hasta: '23:59', comunidad: m.quien === 'Ana Uno' ? 'Edificio Sur' : 'Edificio Norte' })) });
-      if (f === 'equipo_turnos') return json({ miembros: [], roles: [] });
+      if (f === 'equipo_turnos') return json({ miembros: [{ id: 7, nombre: 'Marta Equipo', email: 'marta@prueba.es', activo: true, rol_id: 1, rol: 'Encargado' }], roles: [{ id: 1, nombre: 'Encargado', permisos: ['preguntar'], activo: true }] });
+      if (f === 'tareas_turnos') return json([{ id: 1, texto: m.quien === 'Ana Uno' ? 'Revisar llaves' : 'Tarea nueva', estado: 'abierta', mia: true, para: null }]);
       return json(f === 'mis_vistos_turnos' ? null : f === 'matices_turnos' || f === 'telefonos_turnos' ? {} : []);
     });
     const p = await ctx.newPage(); p.on('pageerror', (x) => errores.push(rol + ': ' + x.message)); p.on('dialog', (d) => d.accept());
@@ -51,7 +57,7 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
     return m;
   }
   // Lo que cada rol ve de su cuadrante (gestión: la pantalla Turnos).
-  const DATO = { dueno: 'Ana Uno', administracion: 'Ana Uno', encargado: 'Ana Uno', conserje: 'Edificio Sur' }, NUEVO = { dueno: 'Eva Dos', administracion: 'Eva Dos', encargado: 'Eva Dos', conserje: 'Edificio Norte' };
+  const DATO = { dueno: 'Ana Uno', administracion: 'Ana Uno', encargado: 'Ana Uno', conserje: 'Edificio Sur', limpiadora: 'Edificio Sur', contabilidad: 'Revisar llaves' }, NUEVO = { dueno: 'Eva Dos', administracion: 'Eva Dos', encargado: 'Eva Dos', conserje: 'Edificio Norte', limpiadora: 'Edificio Norte', contabilidad: 'Tarea nueva' };
   const gestion = (r) => r === 'dueno' || r === 'administracion';
   async function aTurnos(m, r) { if (gestion(r)) { await m.p.waitForSelector('#tabs button', { timeout: 8000 }); await m.p.click('#tabs button:has-text("Turnos")'); } }
 
@@ -72,7 +78,17 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
     await m.ctx.close();
   }
   const casos = [];
-  for (const r of Object.keys(ROLES)) for (const modo of ['corte', 'caducada', 'cuelga']) casos.push(() => rolEntero(r, modo));
+  for (const r of PRINCIPALES) for (const modo of ['corte', 'caducada', 'cuelga']) casos.push(() => rolEntero(r, modo));
+
+  // Cualquier rol nuevo: sin red ve la misma pantalla que con red, con el aviso, y al volver la red sigue dentro.
+  for (const r of NUEVOS) casos.push(async () => {
+    const m = await movil(r), limpio = async () => (await m.p.evaluate(() => document.getElementById('app').innerText.replace(document.getElementById('sinred').textContent, ''))).replace(/\s+/g, ' ').trim();
+    await m.p.goto(URL_APP); await m.hasta(async () => { const t = await limpio(); return t && !/Cargando/.test(t); }); await espera(900); const con = await limpio();
+    m.red = 'corte'; await m.p.reload(); const igual = await m.hasta(async () => (await limpio()) === con, 6000);
+    ok(r, 'sin red ve lo mismo que con red', igual && con.length > 20 && !/Contraseña|No hay conexión|Algo ha fallado/.test(con), 'CON: ' + con.slice(0, 90) + ' · SIN: ' + (await limpio()).slice(0, 110));
+    ok(r, 'con el aviso', /^Sin conexión · datos de hoy a las /.test(await m.hasta(m.aviso)), await m.aviso());
+    await m.volver(); ok(r, 'al volver la red se quita el aviso y sigue dentro', await m.hasta(async () => !(await m.aviso()), 8000) !== false && !(await m.txt()).includes('Contraseña'));
+    await m.ctx.close(); });
 
   casos.push(async () => { // la primera vez, sin nada guardado: ni «Cargando…» para siempre ni la contraseña
     const c = 'nada guardado', m = await movil('encargado'); m.red = 'corte'; await m.p.goto(URL_APP);
@@ -118,6 +134,6 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
 
   const n = 8; let i = 0; // de 8 en 8
   await Promise.all(Array.from({ length: n }, async () => { while (i < casos.length) { const f = casos[i++]; try { await f(); } catch (x) { mal.push('se paró: ' + x.message.split('\n')[0]); } } }));
-  Object.keys(res).forEach((k) => console.log('✓ ' + k + ': ' + res[k].length)); mal.forEach((x) => console.log('✗ ' + x)); errores.forEach((x) => console.log('error de página: ' + x));
+  const nv = Object.keys(res).filter((k) => k.startsWith('rol nuevo') && res[k].length === 3).length; Object.keys(res).filter((k) => !k.startsWith('rol nuevo')).forEach((k) => console.log('✓ ' + k + ': ' + res[k].length)); console.log('✓ roles nuevos (combinaciones de permisos): ' + nv + ' de ' + NUEVOS.length); mal.forEach((x) => console.log('✗ ' + x)); errores.forEach((x) => console.log('error de página: ' + x));
   const bien = !mal.length && !errores.length; console.log(bien ? 'SIN_RED_OK' : 'SIN_RED_MAL'); process.exitCode = bien ? 0 : 1; await b.close(); srv.close();
 });

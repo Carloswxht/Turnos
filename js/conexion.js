@@ -104,7 +104,11 @@
   }
   function marcar(sin, de) {
     if (!SIN_RED) return;
-    if (sin && de == null) { var i = indice(); de = i ? i.l.filter(function (y) { return y.desde; }).reduce(function (m, y) { return Math.max(m, y.t); }, 0) || null : null; }
+    if (sin && de == null) { 
+      // La hora de sus turnos; si el rol no ve turnos (Contabilidad, solo el equipo…), la de lo que sí ve.
+      var i = indice(), hora = function (vale) { return i ? i.l.filter(vale).reduce(function (m, y) { return Math.max(m, y.t); }, 0) : 0; };
+      de = hora(function (y) { return y.desde; }) || hora(function (y) { return y.fn !== 'yo_turnos'; }) || null;
+    }
     if (!sin) de = null;
     if (red.sin === sin && red.de === de) return;
     var volvio = red.sin && !sin;
