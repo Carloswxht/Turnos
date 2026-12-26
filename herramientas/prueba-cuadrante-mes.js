@@ -1258,6 +1258,25 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (v.h1 !== v.h1Otra || /rgb\(1[0-9], |rgb\([0-9], /.test(v.com) || v.siempre || v.cuad || v.datos || v.botones || v.hueco === null || v.hueco < 8 || v.huecoInicio === null || v.huecoInicio < 8 || v.dpCom !== 1 || v.dpMes !== 1 || v.filaCuad !== 1 || v.ct < 1)
       errores.push('v0.65 Turnos: ' + JSON.stringify(v));
   }
+  // v0.65.1: al abrir el mes, la app lo lleva a hoy; ese deslizamiento no encoge el título (salía siempre pequeño).
+  {
+    await d.evaluate(() => { Object.keys(localStorage).filter((k) => /^turnos-donde/.test(k)).forEach((k) => localStorage.removeItem(k)); });
+    await d.reload(); await d.waitForTimeout(2500);
+    await pestana(d, 'cuadrante'); await d.waitForTimeout(1500);
+    await d.click('#elegir-comunidad'); await d.waitForTimeout(300);
+    await d.locator('#elegir-lista .f[data-id]:has-text("Edificio Sur")').click(); await d.waitForTimeout(800);
+    await d.click('#elegir-mes'); await d.waitForTimeout(300);
+    await d.locator('#elegir-lista .f:has-text("' + ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'][new Date().getMonth()] + '")').first().click(); await d.waitForTimeout(1200);
+    const ver = () => d.evaluate(() => { const l = document.querySelector('.mesl'); return { st: l ? Math.round(l.scrollTop) : null, enc: document.documentElement.classList.contains('tit-encogido'),
+      h1: getComputedStyle(document.querySelector('#vista > .tit h1')).fontSize, hoy: (() => { const n = new Date(), id = 'dia-' + n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'), e = document.getElementById(id); return e ? Math.round(e.offsetTop) : id; })() }; });
+    const a = await ver();
+    await d.evaluate(() => { const l = document.querySelector('.mesl'); l.scrollTop += 250; }); await d.waitForTimeout(500);
+    const b = await ver();
+    await d.evaluate(() => { const l = document.querySelector('.mesl'); l.scrollTop = 0; }); await d.waitForTimeout(500);
+    const c = await ver();
+    res.abreHoy = { a, b, c };
+    if (a.st === null || (typeof a.hoy === 'number' && a.hoy > 300 && a.st < 60) || a.enc || a.h1 !== '40px' || !b.enc || c.enc) errores.push('abreHoy: ' + JSON.stringify(res.abreHoy));
+  }
   // v0.45 · el botón «Atrás» del móvil: cierra lo último que se abrió y vuelve a la pantalla anterior; en Inicio, sale.
   {
     const atras = async () => { await d.goBack({ timeout: 2500 }).catch(() => {}); await d.waitForTimeout(500); };
