@@ -1,6 +1,6 @@
 # PLATAFORMA · las bases de todo el plan de autonomIA Lab
 
-> **Versión de las bases: 26 (19 dic 2026).** Al empezar una sesión, comparar este número con la copia maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`); si la de aquí es más antigua, copiarse la maestra como dice «Cómo se actualiza este archivo» antes de trabajar. Cada cambio en este archivo sube el número.
+> **Versión de las bases: 28 (25 dic 2026).** Al empezar una sesión, comparar este número con la copia maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`); si la de aquí es más antigua, copiarse la maestra como dice «Cómo se actualiza este archivo» antes de trabajar. Cada cambio en este archivo sube el número.
 >
 > **Archivo común a todos los repositorios de autonomIA Lab.** Es idéntico en cada uno (`AutonomIA-Lab`, `multibar-platform`, `gymbro`, `SueloPro`, `Sueloslagiralda-web`, `Turnos` y los que vengan). La **copia maestra** está en el repositorio `AutonomIA-Lab` y solo se cambia allí; cada repositorio se copia la maestra él mismo. Lo propio de cada producto va en el `CLAUDE.md` de su repositorio, no aquí.
 
@@ -134,6 +134,30 @@ Revisión del 19 dic (solo leer): MultiBar sube el logo a Supabase Storage (buck
   4. **La limpieza toca solo el código, nunca la base.** Si la base necesita un cambio, va aparte: su `.sql` en `datos/cambios/`, probado antes y con el «sí» de Carlos.
 - Cada limpieza va en su propio PR, solo de orden (sin funciones nuevas), dice qué se quitó y por qué, y espera el «fusiona» de Carlos.
 - Antes de una app o una función grande: una ficha corta (qué hace, pantallas, qué guarda) con el «sí» de Carlos, y se construye de una vez; así hay menos parches.
+
+## Decisiones del 24 dic (Carlos): el botón de atrás funciona como en una app normal (obligatorio en todas las apps)
+Si el cliente da atrás y la app se cierra de golpe o pierde lo que hacía, piensa que está rota. Desde ahora, en todas las apps (app, panel del dueño y `/plataforma/`):
+1. **Atrás vuelve a la pantalla anterior**, en Android (botón o gesto de atrás) y en iPhone (deslizar desde el borde izquierdo). Cada pantalla queda en el historial del navegador (`history.pushState` / `popstate`, o el enrutador de la app), también cuando la dirección no cambia.
+2. **Primero cierra lo que esté abierto encima** (menú, ventana, hoja de abajo, foto ampliada) y solo después cambia de pantalla.
+3. **Nunca se pierde lo que se está haciendo:** con un formulario o una tarea a medias, atrás pregunta «¿Salir sin guardar?» o lo deja guardado en el móvil (bases v22, punto 1, y fallo F1).
+4. **En la pantalla principal, atrás sale de la app** como siempre, sin trucos para retener a la persona. Al recargar o abrir un enlace, la app abre en la pantalla de ese enlace y atrás no lleva a pantallas que no existen.
+5. **Prueba fija (bases v22):** en Chromium a 390 px, entrar en varias pantallas y abrir una ventana, dar atrás varias veces y comprobar que cierra la ventana, vuelve en orden y no pierde nada; repetirlo con la app instalada si se puede.
+- **Cómo se pone en marcha:** como en la v22 y la v24, cada sesión al copiarse estas bases revisa su app contra estos 5 puntos y se lo propone a Carlos en una línea («Atrás v27: en el panel atrás sale de la app. ¿Lo arreglo?»); lo hace con su «sí». Solo toca la app, no la base. Encargo para el `CLAUDE.md` de cada producto: «el botón de atrás funciona como en una app normal (bases v27)».
+
+## Decisiones del 25 dic (Carlos): las apps funcionan sin internet (OBLIGATORIO en todas las apps)
+**Esto es una obligación, no una opción: de esto depende la calidad de nuestras apps.** Un conserje tiene que ver su turno siempre, haya fútbol, esté en un sótano o se caiga la red. Ninguna app se publica a clientes sin cumplirlo.
+
+Por qué: las páginas van en GitHub Pages (no usa Cloudflare), pero los datos van a Supabase, que sí pasa por Cloudflare; los días de partido, los bloqueos de LaLiga pueden cortarlo. Y además hay sitios sin cobertura. Que la red no se caiga nunca no lo garantiza nadie; lo que sí exigimos es que **aunque se caiga, la app siga funcionando con lo último y se ponga al día sola**.
+1. **La app abre sin internet:** se guarda en el móvil (manifiesto y service worker que guardan sus archivos), también instalada en la pantalla de inicio. Sin red nunca sale una pantalla en blanco ni un error del navegador.
+2. **Lo último descargado se guarda en el móvil** (IndexedDB o `localStorage`) y se enseña sin red: lo que cada persona necesita para trabajar (en Turnos, su cuadrante de las próximas semanas; en MultiBar, la carta; en SueloPro, las obras y presupuestos abiertos; en Rutas, los viajes del día; en Gymbro, la rutina). Con un aviso claro: «Sin conexión · datos de hoy a las 8:15». Nunca datos inventados (bases v22, punto 1).
+3. **Lo que se hace sin red no se pierde:** se guarda en el móvil en una cola y **se envía solo** al volver la conexión, en orden y sin duplicarse (cada envío lleva un identificador único para que la base no lo guarde dos veces). La persona ve qué queda pendiente de enviar.
+4. **Si al enviar hay un choque** (otra persona cambió lo mismo mientras tanto), la app no lo pisa en silencio: avisa y deja elegir, o manda la regla de la base.
+5. **Al volver la red, se pone al día sola** (al volver a primer plano y cada pocos minutos), sin recargar a mitad de una tarea (fallos F1 y F4).
+6. **La app pide que la instalen en la pantalla de inicio** (la primera vez y hasta que se haga, sin agobiar), con pasos para Android y para iPhone: instalada, el móvil no borra lo guardado (el iPhone puede borrar los datos de una web sin instalar que no se usa en unos días).
+7. **Sin red, la sesión caducada no bloquea:** la app sigue enseñando lo guardado y la cola pendiente, y solo pide volver a entrar cuando hay conexión; lo pendiente se envía después de entrar, sin perderse.
+8. **Pruebas fijas obligatorias (bases v22):** en Chromium a 390 px, con la red cortada: abrir la app, ver los datos guardados con su aviso, hacer una acción, volver a dar red y comprobar que se envía una sola vez; lo mismo con solo Supabase bloqueado (la página carga pero la base no responde); y con la sesión caducada sin red. Se apunta en el PR qué se probó.
+- **Además, antes del primer cliente de pago:** un servidor propio en Europa fuera de Cloudflare delante de Supabase (Hetzner u otro proveedor europeo; `docs/publicar.md` de `AutonomIA-Lab`), para que los bloqueos no corten los datos; lo prepara la sesión de `autonomialab` con el «sí» de Carlos. Y probar todas las apps un día de partido con datos móviles.
+- **Cómo se pone en marcha:** al copiarse estas bases, cada sesión revisa su app contra estos 8 puntos **con prioridad sobre lo demás** y se lo propone a Carlos en una línea («Sin internet v28: la app no abre sin red y no guarda la cola. ¿Lo hago?»); lo hace con su «sí», empezando por lo que la gente usa a diario. Encargo para el `CLAUDE.md` de cada producto: «la app funciona sin internet (bases v28, obligatorio)». Las apps nuevas (Rutas y las que vengan) lo cumplen desde el primer día.
 
 ## Repositorios, dominios y sesiones
 - `Carloswxht/multibar-platform` → MultiBar, `https://carta.autonomialab.es` (GitHub Pages).
