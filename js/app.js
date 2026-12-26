@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.65.1';
+  var VERSION = '0.66';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -43,14 +43,14 @@
     document.documentElement.classList.add('cab-fija');
     var altos = function () {
       var vc = $('vercomo'), cab = $('cab'), r = document.documentElement.style;
-      var a = vc && !vc.hidden ? vc.offsetHeight : 0, b = cab && !cab.hidden ? cab.offsetHeight : 0;
-      r.setProperty('--fija-cab', a + 'px'); r.setProperty('--fija-tit', (a + b) + 'px');
+      var sr = $('sinred'), v = vc && !vc.hidden ? vc.offsetHeight : 0, a = v + (sr && !sr.hidden ? sr.offsetHeight : 0), b = cab && !cab.hidden ? cab.offsetHeight : 0;
+      r.setProperty('--fija-vc', v + 'px'); r.setProperty('--fija-cab', a + 'px'); r.setProperty('--fija-tit', (a + b) + 'px');
     };
     altos();
     window.addEventListener('resize', altos);
-    if (window.ResizeObserver) { var ro = new ResizeObserver(altos); ro.observe($('cab')); if ($('vercomo')) ro.observe($('vercomo')); }
+    if (window.ResizeObserver) { var ro = new ResizeObserver(altos); ro.observe($('cab')); ro.observe($('sinred')); if ($('vercomo')) ro.observe($('vercomo')); }
     if (window.MutationObserver) new MutationObserver(altos).observe(document.getElementById('app'), { attributes: true, subtree: false, childList: false, attributeFilter: ['hidden'] });
-    [$('cab'), $('vercomo')].forEach(function (el) { if (el && window.MutationObserver) new MutationObserver(altos).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
+    [$('cab'), $('vercomo'), $('sinred')].forEach(function (el) { if (el && window.MutationObserver) new MutationObserver(altos).observe(el, { attributes: true, attributeFilter: ['hidden'] }); });
   }
   // v0.64 · Lo de arriba quieto en todas las pantallas y el título que se encoge (Carlos, 25 dic: «que quedaran fijos
   // también los otros menús… en datos, comunidades y personas… en informes, los informes fijos y los otros se mueven»;
@@ -107,7 +107,7 @@
   }
   function marcaProducto() { M.aplicar({ nombre: PRODUCTO, color: M.AZUL }, partesMarca); document.title = PRODUCTO; }
   var marcaLista = (M.enlace() && B)
-    ? M.delEnlace(B).then(function (m) { if (m) { marcaEnlace = m; M.guardar(m); } if (!marcaDeCuenta) ponerMarca(m || M.guardada(), false); })
+    ? Promise.race([M.delEnlace(B), new Promise(function (ok) { setTimeout(ok, 5000); })]).then(function (m) { if (m) { marcaEnlace = m; M.guardar(m); } if (!marcaDeCuenta) ponerMarca(m || M.guardada(), false); })
     : Promise.resolve(ponerMarca(M.guardada(), false));
 
   // v0.10.16 (Carlos, 15 dic: «arriba quita Turnos de autonomIA Lab… la versión en el perfil»): la firma ya no sale en la
@@ -177,7 +177,9 @@
   }
   function pantallaEntrar(motivo) {
     Voz.callar(); Voz.parar();
-    yo = null; rol = null; vistaComo = null; yoReal = null;
+    yo = null; rol = null; vistaComo = null; yoReal = null; esperandoRed = false;
+    if (B) B.olvidarCopias();   // v0.66: sin cuenta no quedan datos suyos en el móvil
+    pintarSinRed();
     $('vercomo').hidden = true; document.body.classList.remove('viendo-como');
     limpiarPantalla();
     $('cab').hidden = true; colorBarra(false);
@@ -278,38 +280,71 @@
     U.cerrarHoja();
     if (yoReal) { yo = yoReal; yoReal = null; } vistaComo = null; $('vercomo').hidden = true; document.body.classList.remove('viendo-como');
     try { localStorage.removeItem(CLAVE_MIS); } catch (e) { /* nada */ }
-    B.cliente.auth.signOut().then(function () { pantallaEntrar(); });
+    // v0.66: sin red, Supabase no puede cerrar la sesión y la dejaba guardada: a los 4 s se quita del móvil igual.
+    var fin = false, acabar = function () { if (fin) return; fin = true; B.olvidarSesion(); pantallaEntrar(); };
+    B.cliente.auth.signOut().then(acabar, acabar); setTimeout(acabar, 4000);
   }
 
   // ---------- al abrir ----------
   function iniciar() {
     var q = new URLSearchParams(location.search);
     if (q.has('ejemplo') || !B) return empezar('ejemplo', q.get('ejemplo') === 'conserje' ? 'conserje' : 'voz');
-    B.cliente.auth.getSession().then(function (s) {
-      if (!s.data.session) return pantallaEntrar();
-      return B.llamar('yo_turnos').then(function (y) {
-        if (!y || y.otra_cuenta) { M.olvidar(); marcaProducto(); return B.cliente.auth.signOut().then(function () { pantallaEntrar(y ? 'Esta cuenta no es de esta app.' : 'Este correo no tiene acceso a la app. Pida a su empresa que le dé acceso con este mismo correo.'); }); }
-        yo = y;
-        marcaDeCuenta = true; ponerMarca(yo.marca, true);
-        if (!yo.activo) return pantallaEntrar(B.mensaje('CUENTA_DESACTIVADA'));
-        var r = queVe();
-        if (!r) return pantallaEntrar('Esta cuenta aún no tiene nada que ver. Hable con el dueño de la empresa.');
-        empezar('cuenta', r);
-      }, function (e) {
-        if (/SESION_CADUCADA|CUENTA_DESACTIVADA|SIN_ROL/.test(e.message || '')) return pantallaEntrar(B.mensaje(e));
-        throw e;
-      });
-    }).catch(function () {
-      // Sin conexión al abrir: si ya había entrado, se abre con lo último que vio.
+    // v0.66: se mira la sesión guardada en el móvil. Sin red no se puede renovar, pero no por eso «no ha entrado».
+    if (!B.sesion()) return pantallaEntrar();
+    B.llamar('yo_turnos').then(function (y) {
+      if (!y || y.otra_cuenta) { M.olvidar(); marcaProducto(); return B.cliente.auth.signOut().then(function () { pantallaEntrar(y ? 'Esta cuenta no es de esta app.' : 'Este correo no tiene acceso a la app. Pida a su empresa que le dé acceso con este mismo correo.'); }); }
+      yo = y;
+      marcaDeCuenta = true; ponerMarca(yo.marca, true);
+      if (!yo.activo) return pantallaEntrar(B.mensaje('CUENTA_DESACTIVADA'));
+      var r = queVe();
+      if (!r) return pantallaEntrar('Esta cuenta aún no tiene nada que ver. Hable con el dueño de la empresa.');
+      empezar('cuenta', r);
+    }).catch(function (e) {
+      if (/SESION_CADUCADA|CUENTA_DESACTIVADA|SIN_ROL/.test((e && e.message) || '')) return pantallaEntrar(B.mensaje(e));
+      // Sin conexión y sin la copia de su cuenta (v0.65 o antes): el conserje, con sus últimos turnos.
       var guardado = leerMisTurnos();
       if (guardado) { yo = { nombre: guardado.persona }; return empezar('cuenta', 'conserje'); }
-      empezar('cuenta', 'voz');
+      pantallaSinRed();
     });
   }
+  // Sin conexión la primera vez (nada guardado en este móvil): se dice claro; al volver la red, entra sola.
+  var esperandoRed = false;
+  function pantallaSinRed() {
+    limpiarPantalla(); esperandoRed = true; rol = null;
+    cabecera('', false);
+    vista.innerHTML = '';
+    vista.appendChild(h('div', { clase: 'cuerpo' }, h('div', { clase: 'card vacio', id: 'sin-red-nada' }, h('h2', { texto: 'No hay conexión' }),
+      'En este móvil aún no hay turnos guardados. Cuando vuelva internet, la app se abrirá sola.'),
+      h('button', { type: 'button', clase: 'btn', style: 'margin-top:14px', onclick: function () { esperandoRed = false; vista.innerHTML = ''; vista.appendChild(h('p', { clase: 'cargando', texto: 'Cargando…' })); iniciar(); } }, 'Volver a intentarlo')));
+  }
+
+  // ---------- v0.66 · «Sin conexión · datos de hoy a las 8:15» y ponerse al día sola ----------
+  function horaDatos(t) {
+    var d = new Date(t), k = CU.clave(d), hoy = U.hoy(), hh = d.getHours() + ':' + ('0' + d.getMinutes()).slice(-2);
+    return 'datos de' + (k === hoy ? ' hoy' : k === CU.sumar(hoy, -1) ? ' ayer' : 'l ' + U.fechaLarga(k)) + ' a las ' + hh;
+  }
+  function pintarSinRed() {
+    var el = $('sinred'), r = B && B.red(), ver = !!r && r.sin && modo === 'cuenta' && !!rol;
+    if (ver) el.textContent = 'Sin conexión' + (r.de ? ' · ' + horaDatos(r.de) : '');
+    if (el.hidden === ver) el.hidden = !ver;
+  }
+  function alVolverRed() {
+    if (esperandoRed) { esperandoRed = false; return iniciar(); }
+    if (modo !== 'cuenta' || !rol) return;
+    B.llamar('yo_turnos').then(function (y) {
+      var antes = yoReal || yo, firmaYo = function (x) { return JSON.stringify([x.es_dueno, x.permisos, x.rol, x.activo]); };
+      if (!y || y.otra_cuenta || !y.activo || firmaYo(y) !== firmaYo(antes)) { if (!vistaComo) iniciar(); return; }   // le cambiaron el acceso
+      if (rol === 'conserje') { if (leerConserje) leerConserje(); }
+      else if (rol === 'tareas') pantallaTareas();
+      else if (rol === 'voz') leerAdelante().then(function (c) { if (c && c !== 'fuera' && rol === 'voz' && !$('enc-dias').hidden && !hayAlgoAbierto()) window.TurnosEncargado.pintar(vista, c); });
+      else if (rol === 'gestion') window.TurnosGestion.alDia();
+    }).catch(function (e) { if (/SESION_CADUCADA|CUENTA_DESACTIVADA|SIN_ROL/.test((e && e.message) || '')) pantallaEntrar(B.mensaje(e)); });
+  }
+  window.addEventListener('turnos-red', function (ev) { pintarSinRed(); if (ev.detail.volvio) alVolverRed(); });
 
   function empezar(m, r) {
-    modo = m; rol = r;
-    limpiarPantalla();
+    modo = m; rol = r; esperandoRed = false;
+    limpiarPantalla(); pintarSinRed();
     firma(modo === 'ejemplo' ? 'Ejemplo · ' : '');
     if (modo === 'ejemplo') { marcaDeCuenta = true; marcaProducto(); }
     if (rol === 'conserje') return conserje();
@@ -451,7 +486,9 @@
     return ka.length === kb.length && kb.every(function (k) { return a.dias[k] === b.dias[k]; });
   }
   function leerMisTurnos() { try { return JSON.parse(localStorage.getItem(CLAVE_MIS) || 'null'); } catch (e) { return null; } }
-  var relojConserje = null;
+  // v0.66: lo guardado solo vale mientras llegue a los próximos días (si no, saldrían «Día libre» que nadie sabe).
+  function guardadoVale(g) { return !!g && (!g._hasta || g._hasta >= CU.sumar(U.hoy(), 3)); }
+  var relojConserje = null, leerConserje = null;
   function conserje() {
     cabecera(modo === 'ejemplo' ? 'Demostración' : 'Conserje', false);
     // v0.10.38 (Carlos, 16 dic: «a la vista del conserje… quita de autonomIA Lab»): arriba solo «Turnos».
@@ -466,13 +503,14 @@
       return;
     }
     var guardado = leerMisTurnos();
-    if (guardado) window.TurnosConserje.pintar(vista, guardado);
+    if (guardadoVale(guardado)) window.TurnosConserje.pintar(vista, guardado);
     else vista.appendChild(h('p', { clase: 'cargando', texto: 'Cargando sus turnos…' }));
     function leer() {
       if (rol !== 'conserje' || vistaComo) return;
       var hoy = U.hoy();
-      B.llamar('mis_turnos_turnos', { p_desde: CU.sumar(hoy, -1), p_hasta: CU.sumar(hoy, DIAS_ADELANTE) }).then(function (d) {
+      B.llamar('mis_turnos_turnos', { p_desde: CU.sumar(hoy, -1), p_hasta: CU.sumar(hoy, DIAS_ADELANTE) }, { cubre: { desde: hoy, hasta: CU.sumar(hoy, 3) } }).then(function (d) {
         if (rol !== 'conserje') return;
+        d._hasta = d._copia ? d._copia.hasta : CU.sumar(hoy, DIAS_ADELANTE);
         d.nombre = yo && yo.nombre;
         if (d.marca) ponerMarca(d.marca, true);
         try { localStorage.setItem(CLAVE_MIS, JSON.stringify(d)); } catch (e) { /* nada */ }
@@ -496,13 +534,14 @@
           try { localStorage.removeItem(CLAVE_MIS); } catch (x) { /* nada */ }
           return pantallaEntrar(B.mensaje(e));
         }
-        if (!leerMisTurnos()) { vista.innerHTML = ''; vista.appendChild(h('div', { clase: 'cuerpo' }, h('div', { clase: 'card vacio' }, 'Ahora no puedo leer sus turnos. Compruebe que el móvil tiene internet.'))); }
+        if (!guardadoVale(leerMisTurnos())) { vista.innerHTML = ''; vista.appendChild(h('div', { clase: 'cuerpo' }, h('div', { clase: 'card vacio' }, 'Ahora no puedo leer sus turnos. Compruebe que el móvil tiene internet.'))); }
       });
     }
+    if (!leerConserje) document.addEventListener('visibilitychange', function () { if (!document.hidden) leerConserje(); });
+    leerConserje = leer;
     leer();
     clearInterval(relojConserje);
     relojConserje = setInterval(leer, 5 * 60 * 1000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) leer(); });
   }
 
   // =====================================================================
@@ -552,7 +591,8 @@
       var hoy = new Date();
       if (modo === 'ejemplo') { cuadrante = window.TurnosDatos.crearCuadranteEjemplo(hoy); return Promise.resolve(true); }
       var desde = CU.sumar(CU.clave(hoy), -7), hasta = CU.sumar(CU.clave(hoy), 21);
-      return conPlazo(B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta }), 8000).then(function (d) {
+      return conPlazo(B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta }, { cubre: { desde: CU.sumar(CU.clave(hoy), -1), hasta: CU.sumar(CU.clave(hoy), 7) } }), 8000).then(function (d) {
+        if (d._copia) { if (d._copia.desde > desde) desde = d._copia.desde; if (d._copia.hasta < hasta) hasta = d._copia.hasta; }
         cuadrante = CU.construir(sinBorrador(d), desde, hasta);
         if (d.marca) ponerMarca(d.marca, true);
         return true;
@@ -730,9 +770,10 @@
     // v0.61: desde ayer, para ver de madrugada a quien sigue trabajando desde anoche.
     var hoy = CU.sumar(U.hoy(), -1), hasta = CU.sumar(U.hoy(), DIAS_ENCARGADO);
     if (modo === 'ejemplo') return Promise.resolve(window.TurnosDatos.crearCuadranteEjemplo(new Date()));
-    return Promise.race([B.llamar('datos_turnos', { p_desde: hoy, p_hasta: hasta }),
+    return Promise.race([B.llamar('datos_turnos', { p_desde: hoy, p_hasta: hasta }, { cubre: { desde: hoy, hasta: CU.sumar(hoy, 2) } }),
       new Promise(function (_, mal) { setTimeout(function () { mal(new Error('Failed: plazo')); }, 8000); })]).then(function (d) {
       if (d.marca) ponerMarca(d.marca, true);
+      if (d._copia && d._copia.hasta < hasta) hasta = d._copia.hasta;
       cuadranteEnc = CU.construir(sinBorrador(d), hoy, hasta);
       return cuadranteEnc;
     }, function (e) {
@@ -795,7 +836,7 @@
   // ---------- empezar ----------
   (B ? vueltaDeGoogle() : Promise.resolve(false)).then(function (g) { if (!g) enlaceDeCorreo().then(function (era) { if (!era) iniciar(); }); });
 
-  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || window.TURNOS_SW_PRUEBA)) {
     navigator.serviceWorker.register('sw.js').catch(function () { /* sin conexión no pasa nada */ });
   }
 
