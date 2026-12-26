@@ -415,7 +415,12 @@
         if (!pedir && pestana === 'novedades') pedir = { desde: CU.sumar(hoy, -31), hasta: CU.sumar(hoy, 62) };
         if (!pedir && pestana === 'cuadrante' && mesSel) pedir = { desde: CU.sumar(mesSel, -7), hasta: CU.sumar(mesSel, 86) };
         if (pedir) { desde = pedir.desde; hasta = pedir.hasta; pedir = null; }
-        datos = await B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta });
+        // v0.66: sin red vale la copia del móvil que tenga entero lo que se va a mirar (el mes, la semana o los próximos días).
+        var cubre = pestana === 'cuadrante' ? { desde: mesSel || hoy.slice(0, 8) + '01', hasta: finMes(mesSel || hoy.slice(0, 8) + '01') }
+          : pestana === 'semana' || pestana === 'horario' ? { desde: lunes, hasta: CU.sumar(lunes, 6) } : { desde: hoy, hasta: CU.sumar(hoy, 6) };
+        var leidos = await B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta }, { cubre: cubre });
+        if (leidos._copia) { desde = leidos._copia.desde; hasta = leidos._copia.hasta; }
+        datos = leidos;
         datos.desde = desde; datos.hasta = hasta;
         if (ESPERAR_RESPUESTA && puede('editar_cuadrante')) datos.esperas = await B.llamar('esperas_turnos').catch(function () { return []; }) || [];
         if (NOVEDAD_GESTORIA && puede('editar_cuadrante')) matices = await B.llamar('matices_turnos').catch(function () { return matices; }) || {};
@@ -426,9 +431,23 @@
     } catch (e) {
       if (/SESION_CADUCADA|CUENTA_DESACTIVADA|SIN_ROL/.test(e.codigo || e.message || '')) { ctx.salir(); return; }
       vista.innerHTML = '';
-      vista.appendChild(h('div', { clase: 'cuerpo' }, h('p', { clase: 'error', texto: B.mensaje(e) }),
+      var este = U.hoy().slice(0, 8) + '01', otroMes = e.sinRed && pestana === 'cuadrante' && mesSel && mesSel !== este;
+      vista.appendChild(h('div', { clase: 'cuerpo' }, h('p', { clase: 'error', texto: otroMes ? 'Sin conexión. ' + U.mayus(MESES_T[U.deClave(mesSel).getMonth()]) + ' no está guardado en este móvil.' : B.mensaje(e) }),
+        otroMes ? h('button', { clase: 'btn', id: 'volver-mes', texto: 'Volver a ' + MESES_T[U.deClave(este).getMonth()].toLowerCase(), onclick: function () { mesSel = este; recargar(); } }) : null,
         h('button', { clase: 'btn sec', texto: 'Volver a intentarlo', onclick: recargar })));
     }
+  }
+  // v0.66: ha vuelto la red: se lee otra vez sin mover la pantalla, y nunca con algo abierto o un formulario a medias
+  // (en ese caso se intenta otra vez a los 5 s).
+  var CON_FORMULARIO = ['nueva-novedad', 'comunidad', 'aspecto', 'icono', 'equipo', 'preguntar', 'ajustes'], esperaDia = null;
+  function alDia() {
+    clearTimeout(esperaDia);
+    if (!ctx || $('cab').hidden || document.body.contains($('enc-dias')) && !$('enc-dias').hidden) return;
+    var velo = $('velo');
+    if ((velo && !velo.hidden) || $('desplegable') || document.querySelector('.ct-pantalla') || CON_FORMULARIO.indexOf(pestana) >= 0) { esperaDia = setTimeout(alDia, 5000); return; }
+    var lista = document.querySelector('#vista .mesl, #vista .hoyl-turnos');
+    scrollGuardado = { y: window.scrollY || 0, l: lista ? lista.scrollTop : 0 };
+    horasCache = {}; recargar();
   }
 
   function pintar() {
@@ -4279,5 +4298,5 @@
     U.abrirHoja('¿Qué conserje?', cuerpoH);
   }
 
-  raiz.TurnosGestion = { iniciar: iniciar, menu: menu };
+  raiz.TurnosGestion = { iniciar: iniciar, menu: menu, alDia: alDia };
 })(this);

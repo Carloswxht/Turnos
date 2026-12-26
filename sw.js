@@ -1,7 +1,7 @@
 /* Turnos · funciona aunque falle la conexión (la voz sí necesita internet). */
-var VERSION = 'turnos-v0.65.1';
-var ARCHIVOS = ['./', 'index.html', 'css/turnos.css?v=0.65.1', 'js/vendor/supabase-2.120.0.js', 'js/conexion.js?v=0.65.1', 'js/marca.js?v=0.65.1', 'js/cuadrante.js?v=0.65.1',
-  'js/datos-ejemplo.js?v=0.65.1', 'js/respuestas.js?v=0.65.1', 'js/ui.js?v=0.65.1', 'js/conserje.js?v=0.65.1', 'js/tareas.js?v=0.65.1', 'js/encargado.js?v=0.65.1', 'js/todos.js?v=0.65.1', 'js/informe-pdf.js?v=0.65.1', 'js/excel.js?v=0.65.1', 'js/gestion.js?v=0.65.1', 'js/app.js?v=0.65.1',
+var VERSION = 'turnos-v0.66';
+var ARCHIVOS = ['./', 'index.html', 'css/turnos.css?v=0.66', 'js/vendor/supabase-2.120.0.js', 'js/conexion.js?v=0.66', 'js/marca.js?v=0.66', 'js/cuadrante.js?v=0.66',
+  'js/datos-ejemplo.js?v=0.66', 'js/respuestas.js?v=0.66', 'js/ui.js?v=0.66', 'js/conserje.js?v=0.66', 'js/tareas.js?v=0.66', 'js/encargado.js?v=0.66', 'js/todos.js?v=0.66', 'js/informe-pdf.js?v=0.66', 'js/excel.js?v=0.66', 'js/gestion.js?v=0.66', 'js/app.js?v=0.66',
   'fuentes/inter.woff2', 'manifest.json', 'icons/icono-192.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));
@@ -15,9 +15,14 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   if (new URL(e.request.url).searchParams.has('nv')) return;   // v0.20.3: la consulta de versión, siempre a la red y sin guardar
-  e.respondWith(fetch(e.request).then(function (r) {
-    var copia = r.clone();
-    caches.open(VERSION).then(function (c) { c.put(e.request, copia); });
+  // v0.66: si la red tarda más de 4 s y hay copia, la copia (con mala señal la app no se queda en blanco).
+  var guardada = caches.match(e.request).then(function (r) { return r || (e.request.mode === 'navigate' ? caches.match('index.html') : undefined); });
+  var deRed = fetch(e.request).then(function (r) {
+    if (r.ok) { var copia = r.clone(); caches.open(VERSION).then(function (c) { c.put(e.request, copia); }); }
     return r;
-  }).catch(function () { return caches.match(e.request).then(function (r) { return r || caches.match('index.html'); }); }));
+  });
+  e.respondWith(new Promise(function (bien, mal) {
+    var plazo = setTimeout(function () { guardada.then(function (r) { if (r) bien(r); }); }, 4000);
+    deRed.then(function (r) { clearTimeout(plazo); bien(r); }, function (err) { clearTimeout(plazo); guardada.then(function (r) { if (r) bien(r); else mal(err); }); });
+  }));
 });
