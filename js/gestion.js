@@ -7,6 +7,8 @@
   var h = U.h, ic = U.ic, campo = U.campo, entrada = U.entrada, selector = U.selector;
   var $ = function (id) { return document.getElementById(id); };
   var vista = $('vista');
+  // v0.65.1: avisa de que el deslizamiento lo hace la app (no encoge el título; ver js/app.js).
+  var desliza = function () { if (window.TURNOS_DESLIZA_APP) window.TURNOS_DESLIZA_APP(); };
 
   var DIAS_L = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
   var FRANJAS = [['manana', 'Mañana'], ['tarde', 'Tarde'], ['noche', 'Noche']];
@@ -114,7 +116,7 @@
     var sg = scrollGuardado; scrollGuardado = null;
     setTimeout(function () {
       var lista = document.querySelector('#vista .mesl, #vista .hoyl-turnos');
-      if (lista) lista.scrollTop = sg.l;
+      if (lista) { desliza(); lista.scrollTop = sg.l; }
       window.scrollTo(0, sg.y);
     }, 60);
   }
@@ -825,7 +827,7 @@
       c.appendChild(tarjeta);
     })(k);
     if (hayFijos) c.appendChild(h('button', { type: 'button', clase: 'btn sec', texto: 'Ver el horario semanal', onclick: function () { ir('horario'); } }));
-    if (irAHoy) { irAHoy = false; var dh = $('dia-' + hoy); if (dh) setTimeout(function () { dh.scrollIntoView({ block: 'center' }); }, 0); }
+    if (irAHoy) { irAHoy = false; var dh = $('dia-' + hoy); if (dh) setTimeout(function () { desliza(); dh.scrollIntoView({ block: 'center' }); }, 0); }
   }
 
   // v0.19 (Carlos, 19 dic: «quita de la tarjeta nombre comunidad y los 3 botones… en la tarjeta pon el nombre del día
@@ -951,11 +953,11 @@
         panel.appendChild(dia);
       })(k);
       Array.prototype.forEach.call(barra.children, function (b) { var on = b.dataset.id === String(comSel); b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-      if (irADia) { var dd = $('dia-' + irADia); irADia = null; if (dd) setTimeout(function () { panel.scrollTop = dd.offsetTop - (limpia ? 0 : 8); }, 0); }
-      else if (irAHueco) { irAHueco = false; var xs = Array.prototype.map.call(panel.querySelectorAll('.cm-p.x'), function (x) { return x.closest('.mesl-dia'); }).filter(Boolean); var dx = xs.filter(function (d) { return d.id >= 'dia-' + hoy; })[0] || xs[0]; if (dx) setTimeout(function () { panel.scrollTop = dx.offsetTop - (limpia ? 0 : 8); }, 0); }
-      else if (irAHoy) { irAHoy = false; var dh = $('dia-' + hoy); if (dh) panel.scrollTop = dh.offsetTop - (limpia ? 0 : 8); }
+      if (irADia) { var dd = $('dia-' + irADia); irADia = null; if (dd) setTimeout(function () { desliza(); panel.scrollTop = dd.offsetTop - (limpia ? 0 : 8); }, 0); }
+      else if (irAHueco) { irAHueco = false; var xs = Array.prototype.map.call(panel.querySelectorAll('.cm-p.x'), function (x) { return x.closest('.mesl-dia'); }).filter(Boolean); var dx = xs.filter(function (d) { return d.id >= 'dia-' + hoy; })[0] || xs[0]; if (dx) setTimeout(function () { desliza(); panel.scrollTop = dx.offsetTop - (limpia ? 0 : 8); }, 0); }
+      else if (irAHoy) { irAHoy = false; var dh = $('dia-' + hoy); if (dh) { desliza(); } if (dh) panel.scrollTop = dh.offsetTop - (limpia ? 0 : 8); }
       // Sin el botón «Hoy», el mes de hoy abre ya en el día de hoy.
-      else if (!MES_BOTON_HOY && mesSel === hoy.slice(0, 8) + '01') setTimeout(function () { var d = $('dia-' + hoy); if (d && d.closest('.mesl') === panel) panel.scrollTop = d.offsetTop - (limpia ? 0 : 8); }, 0);
+      else if (!MES_BOTON_HOY && mesSel === hoy.slice(0, 8) + '01') setTimeout(function () { var d = $('dia-' + hoy); if (d && d.closest('.mesl') === panel) { desliza(); } if (d && d.closest('.mesl') === panel) panel.scrollTop = d.offsetTop - (limpia ? 0 : 8); }, 0);
     }
     coms.forEach(function (com) {
       barra.appendChild(h('button', { type: 'button', role: 'tab', 'data-id': String(com.id), onclick: function () { comSel = com.id; pintarPanel(); } }, h('span', { texto: com.nombre })));

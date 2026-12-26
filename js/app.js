@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.65';
+  var VERSION = '0.65.1';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -67,6 +67,10 @@
     var altoTit = function () { var t = titDe(); raizH.style.setProperty('--tit-alto', (t ? t.offsetHeight : 0) + 'px'); };
     var roTit = window.ResizeObserver ? new ResizeObserver(altoTit) : null;
     var poner = function (on) { if (on === encogido) return; encogido = on; raizH.classList.toggle('tit-encogido', on); };
+    // v0.65.1 · Lo que desliza la propia app (ir a hoy al abrir el mes, volver donde estaba) no encoge el título: el mes
+    // abría ya en hoy y la cabecera de Turnos salía siempre pequeña (Carlos, 26 dic). Se encoge al deslizar desde ahí.
+    var autoHasta = 0, base = window.WeakMap ? new WeakMap() : null;
+    window.TURNOS_DESLIZA_APP = function () { autoHasta = Date.now() + 500; };
     var mirar = function (ev) {
       var velo = $('velo'); if (velo && !velo.hidden) return;   // las hojas llevan lo suyo
       var el = ev && ev.target && ev.target.nodeType === 1 ? ev.target : null, s, max;
@@ -75,8 +79,12 @@
         s = el.scrollTop; max = el.scrollHeight - el.clientHeight;
       } else { s = window.scrollY || 0; max = raizH.scrollHeight - window.innerHeight; }
       if (sinEncoger()) { poner(false); return; }
+      var clave = el || raizH;
+      if (Date.now() < autoHasta) { if (base) base.set(clave, s); return; }
+      var b = base && base.has(clave) ? base.get(clave) : 0;
+      if (s <= 4 && base) base.delete(clave);
       // Margen a los dos lados para que no tiemble: se encoge pasados 48 px (si hay sitio de sobra) y crece al llegar arriba.
-      if (!encogido && s > 48 && max > 150) poner(true);
+      if (!encogido && Math.abs(s - b) > 48 && s > 48 && max > 150) poner(true);
       else if (encogido && s <= 4) poner(false);
     };
     document.addEventListener('scroll', mirar, { capture: true, passive: true });
