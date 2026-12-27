@@ -3881,7 +3881,7 @@
       err.hidden = true; guardar.disabled = cancelar.disabled = true; guardar.textContent = 'Guardando…';
       try {
         var url = await subirIcono(nuevo);
-        actual = (await B.llamar('guardar_icono_turnos', { p_icono: url })).icono;
+        actual = (await B.llamar('guardar_icono_turnos', { p_icono: url })).icono; window.TurnosMarca.ponerIconoIphone(actual);
         soltar(); U.avisar('Icono guardado. Lo verá quien instale la app; en los móviles que ya la tienen, Chrome lo cambia solo en unos días.');
       } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; }
       guardar.disabled = cancelar.disabled = false; guardar.textContent = 'Guardar este icono';
@@ -3890,7 +3890,7 @@
     quitar.addEventListener('click', async function () {
       if (!(await preguntar({ titulo: '¿Quitar el icono?', texto: 'Volverá a salir la «T» de Turnos.', si: 'Quitar', peligro: true }, '¿Quitar el icono? Volverá a salir la «T» de Turnos.'))) return;
       err.hidden = true; quitar.disabled = true;
-      try { actual = (await B.llamar('guardar_icono_turnos', { p_icono: null })).icono; U.avisar('Icono quitado.'); }
+      try { actual = (await B.llamar('guardar_icono_turnos', { p_icono: null })).icono; window.TurnosMarca.ponerIconoIphone(null); U.avisar('Icono quitado.'); }
       catch (x) { err.textContent = B.mensaje(x); err.hidden = false; }
       quitar.disabled = false; mostrar();
     });
