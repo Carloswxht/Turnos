@@ -61,6 +61,16 @@
     c = leer(); c.sitios = c.sitios || {}; c.sitios[k] = { lat: +r[0].lat, lon: +r[0].lon }; guardar(c);
     return c.sitios[k];
   }
+  // Si dos turnos del mismo sitio piden a la vez, sale una sola petición.
+  var enCurso = {};
+  function deLugar(l) {
+    var k = JSON.stringify(l);
+    if (!enCurso[k]) {
+      enCurso[k] = punto(l).then(function (p) { return p ? prevision(p) : null; });
+      var fin = function () { delete enCurso[k]; }; enCurso[k].then(fin, fin);
+    }
+    return enCurso[k];
+  }
   // La previsión de un sitio: la guardada si tiene menos de una hora; si no hay red, la última guardada y su hora.
   async function prevision(p) {
     var la = p.lat.toFixed(2), lo = p.lon.toFixed(2), k = la + ',' + lo, c = leer(), v = c.prev && c.prev[k];
@@ -137,7 +147,7 @@
     var hoy = claveEspana(ahora);
     var filas = quiero.filter(function (k) { return por[k]; }).map(function (k) {
       var x = por[k], q = tipo(x[2]);
-      return { ms: x[0], hora: k === hoy ? 'Ahora' : +k.slice(11) + ':00', temp: x[1], q: q[0], txt: q[1], viento: x[4] };
+      return { k: k, ms: x[0], hora: k === hoy ? 'Ahora' : +k.slice(11) + ':00', temp: x[1], q: q[0], txt: q[1], viento: x[4] };
     });
     return { filas: filas, faltan: quiero.some(function (k) { return k > hoy && !por[k]; }) };
   }
@@ -174,9 +184,9 @@
     async function cargar() {
       caja.innerHTML = ''; caja.appendChild(h('p', { clase: 'cl-aviso', texto: 'Cargando el clima…' }));
       try {
-        var p = await punto(l);
-        if (!p) { caja.innerHTML = ''; caja.appendChild(h('p', { clase: 'cl-aviso', texto: 'No se ha encontrado la ciudad de ' + t.comunidad + '. Dígaselo a su encargado.' })); return; }
-        pintar(caja, t, await prevision(p));
+        var v = await deLugar(l);
+        if (!v) { caja.innerHTML = ''; caja.appendChild(h('p', { clase: 'cl-aviso', texto: 'No se ha encontrado la ciudad de ' + t.comunidad + '. Dígaselo a su encargado.' })); return; }
+        pintar(caja, t, v);
       } catch (e) {
         caja.innerHTML = '';
         caja.appendChild(h('p', { clase: 'cl-aviso', texto: 'Ahora no se puede ver el clima. Compruebe internet y vuelva a intentarlo.' }));
@@ -185,10 +195,34 @@
     }
     cargar();
   }
+  // v0.72 · El dibujo del turno (Carlos, 27 dic: «con la lluvia si llueve en cualquier momento del turno»): tormenta, nieve o
+  // lluvia si las hay en algún momento (las mismas horas que la hoja); si no, el tiempo de la hora de entrar (o el de ahora, si
+  // ya empezó). null si no se sabe: sin previsión, sin ciudad, faltan horas o lo guardado tiene más de 6 horas.
+  async function icono(t) {
+    var l = lugar(t); if (!l) return null;
+    try {
+      var v = await deLugar(l), ahora = Date.now();
+      if (!v || (v.vieja && Math.abs(ahora - v.t) > 6 * HORA)) return null;
+      var r = filasDe(v.l, t, ahora), de = null, moja = ['tormenta', 'nieve', 'lluvia'];
+      for (var i = 0; i < moja.length && !de; i++) de = r.filas.filter(function (f) { return f.q === moja[i]; })[0];
+      if (de) return { q: de.q, txt: de.q };
+      if (r.faltan) return null;
+      var entra = horas(t)[1];
+      de = r.filas.filter(function (f) { return f.k === entra; })[0] || (entra < claveEspana(ahora) ? r.filas[0] : null);
+      return de ? { q: de.q, txt: de.txt.toLowerCase() + ', sin lluvia' } : null;
+    } catch (e) { return null; }
+  }
+  // «Clima» en letra, con el dibujo cuando se sabe.
+  function enlace(t) {
+    if (!t.direccion && (t.lat == null || t.lng == null)) return null;
+    var hueco = h('span', { clase: 'cl-hueco' }), b = h('button', { type: 'button', clase: 'clima-btn', 'aria-label': 'Clima durante su turno en ' + (t.comunidad || ''), onclick: function () { abrir(t); } }, hueco, 'Clima');
+    icono(t).then(function (i) { if (!i) return; hueco.appendChild(dibujo(i.q, 27)); b.dataset.tiempo = i.q; b.setAttribute('aria-label', 'Clima durante su turno en ' + (t.comunidad || '') + ': ' + i.txt); });
+    return b;
+  }
   // El botón: solo si el turno tiene dirección o ubicación.
   function boton(t) {
     if (!t.direccion && (t.lat == null || t.lng == null)) return null;
     return h('button', { type: 'button', clase: 'clima-btn', 'aria-label': 'Ver el clima durante su turno en ' + (t.comunidad || ''), onclick: function () { abrir(t); } }, dibujo('solnube', 24), 'Clima');
   }
-  raiz.TurnosClima = { boton: boton, lugar: lugar, horas: horas, filas: filasDe, resumen: resumen, tipo: tipo };
+  raiz.TurnosClima = { boton: boton, enlace: enlace, icono: icono, lugar: lugar, horas: horas, filas: filasDe, resumen: resumen, tipo: tipo };
 })(typeof window !== 'undefined' ? window : this);

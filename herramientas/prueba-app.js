@@ -89,6 +89,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid',
       geolocation: { latitude: 37.37601, longitude: -5.99852 }, permissions: ['geolocation'] });
     await ctx.route('https://dorunbacwnkwdatfscri.supabase.co/**', supabaseFalso);
+    await ctx.route(/api\.met\.no|nominatim\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '[]' }));   // el clima, sin salir fuera
     await ctx.addInitScript(() => { window.open = (u) => { window.__abierto = u; }; window.TURNOS_SEMANA_COMPLETA = true; window.TURNOS_VOZ_ENCARGADO = true; window.TURNOS_PESTANA_PREGUNTAR = true; window.TURNOS_PESTANAS_VIEJAS = true; window.TURNOS_INICIO_VIEJO = true; });
     // v0.26.4: las preguntas son hojas de la app; se aceptan solas salvo en las pruebas que las miran (window.__pregManual).
     await ctx.addInitScript(() => { setInterval(() => { if (window.__pregManual) return; const b = document.getElementById('preg-si'); if (b && !b.__t) { b.__t = 1; setTimeout(() => b.click(), 120); } }, 100); });
@@ -304,9 +305,9 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     pestanas: !document.getElementById('tabs').hidden, circulo: !document.getElementById('yo').hidden, micro: !document.getElementById('preguntar').hidden,
     hoy: (document.querySelector('#cons-tabla .cs-dia, #cons-tabla .ctab-t, .hero') || {}).innerText,
     otros: ['Pepa', 'Antonio', 'Rafael', 'Manuel', 'Lola', 'Carmen', 'Rocío', 'Javier', 'Paco'].filter((n) => document.body.innerText.includes(n)) }));
-  // v0.71: el mapa y el clima, al tocar un turno (si hoy o mañana tiene alguno).
+  // v0.72: el mapa y el clima, debajo de cada turno (si hoy o mañana tiene alguno).
   if (res.conserje.otros.length || !res.conserje.hoy) errores.push('conserje: ' + JSON.stringify(res.conserje));
-  if (await c.locator('button.cs-turno').count()) { await c.locator('button.cs-turno').first().click(); res.conserje.mapa = await c.locator('.cs-hoja .como-llegar').getAttribute('href'); await c.click('#cs-cerrar'); await c.waitForTimeout(300); if (!/google/.test(res.conserje.mapa || '')) errores.push('mapa: ' + res.conserje.mapa); }
+  if (await c.locator('.cs-acc').count()) { res.conserje.mapa = await c.locator('.cs-acc .como-llegar').first().getAttribute('href'); if (!/google/.test(res.conserje.mapa || '')) errores.push('mapa: ' + res.conserje.mapa); }
   // El dueño le pone un permiso mañana: el conserje lo ve al volver a abrir.
   const manana = (await db.query(`select to_char((now() at time zone 'Europe/Madrid')::date + 1, 'YYYY-MM-DD') d`)).rows[0].d;
   await pestana(d, 'cambios');

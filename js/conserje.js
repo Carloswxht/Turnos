@@ -111,6 +111,14 @@
   // «Fichar entrada» en el de hoy y «Ver más días». Sin cabecera, nombre, fechas, clima ni mapa a la vista: el clima y
   // «Cómo llegar» salen al tocar el turno. En false (o con window.TURNOS_CONSERJE_TABLA), la tabla de la v0.70.
   var CONSERJE_SIMPLE = !(typeof window !== 'undefined' && window.TURNOS_CONSERJE_TABLA);
+  // v0.72 (Carlos, 27 dic: «clima y cómo llegar en una misma línea y con letras pequeñas, sin botones… en el centro y le pones
+  // icono a cada uno»): debajo de cada turno, en letra, «Clima» (con el dibujo del tiempo) y «Cómo llegar»; el turno ya no se
+  // toca ni lleva flecha. En false, la hoja de la v0.71.
+  var ACCIONES_LINEA = true;
+  function lineaAcciones(t) {
+    var c = CLIMA_BOTON && raiz.TurnosClima ? raiz.TurnosClima.enlace(t) : null, m = comoLlegar(t);
+    return c || m ? h('div', { clase: 'cs-acc' }, c, m) : null;
+  }
   function hojaTurno(t) {
     U.abrirHoja(t.comunidad, h('div', { clase: 'cs-hoja', id: 'cs-hoja' },
       h('p', { clase: 'cs-sub', texto: U.mayus(U.fechaBanda(t.fecha)) + ' · ' + t.desde + ' a ' + t.hasta }),
@@ -120,7 +128,7 @@
   function turnoSimple(t, hoy, deNoche) {
     var dentro = [h('span', { clase: 'cs-txt' }, h('span', { clase: 'cs-h', texto: t.desde + ' a ' + t.hasta }), h('span', { clase: 'cs-c', texto: t.comunidad }),
       deNoche ? h('span', { clase: 'cs-n', texto: 'Desde anoche' }) : null)];
-    if (!U.mapa(t)) return h('div', { clase: 'cs-turno' }, dentro[0]);
+    if (ACCIONES_LINEA || !U.mapa(t)) return h('div', { clase: 'cs-turno' }, dentro[0]);
     return h('button', { type: 'button', clase: 'cs-turno', 'aria-haspopup': 'dialog', onclick: function () { hojaTurno(t); } }, dentro[0], h('i', { clase: 'cs-fl', 'aria-hidden': 'true' }, ic('der', 24)));
   }
   function diasSimples(datos, inicio, hoy, hoyTs, hoyAcabado, cambiados) {
@@ -134,6 +142,7 @@
         alguno = true;
         dia.appendChild(turnoSimple(t, hoy, k === hoy && t.fecha !== hoy));
         if (verFichar && !fichaPuesto && k === hoy && !hoyAcabado) { fichaPuesto = true; dia.appendChild(botonFichar()); }
+        var acc = ACCIONES_LINEA ? lineaAcciones(t) : null; if (acc) dia.appendChild(acc);
       });
       if (!ts.length) {
         var aus = ausenciaDe(datos, k);
