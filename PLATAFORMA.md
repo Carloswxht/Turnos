@@ -1,6 +1,6 @@
 # PLATAFORMA · las bases de todo el plan de autonomIA Lab
 
-> **Versión de las bases: 29 (26 dic 2026).** Al empezar una sesión, comparar este número con la copia maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`); si la de aquí es más antigua, copiarse la maestra como dice «Cómo se actualiza este archivo» antes de trabajar. Cada cambio en este archivo sube el número.
+> **Versión de las bases: 30 (26 dic 2026).** Al empezar una sesión, comparar este número con la copia maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`); si la de aquí es más antigua, copiarse la maestra como dice «Cómo se actualiza este archivo» antes de trabajar. Cada cambio en este archivo sube el número.
 >
 > **Archivo común a todos los repositorios de autonomIA Lab.** Es idéntico en cada uno (`AutonomIA-Lab`, `multibar-platform`, `gymbro`, `SueloPro`, `Sueloslagiralda-web`, `Turnos` y los que vengan). La **copia maestra** está en el repositorio `AutonomIA-Lab` y solo se cambia allí; cada repositorio se copia la maestra él mismo. Lo propio de cada producto va en el `CLAUDE.md` de su repositorio, no aquí.
 
@@ -27,7 +27,7 @@
 - **La SaaS es el repositorio `Carloswxht/AutonomIA-Lab`** (Next.js, público desde el 21 oct; ya tiene portada, solicitar acceso, `/admin`, `/miembros`, login con recuperación). Sus notas del 11 oct siguen valiendo salvo donde las contradiga este archivo (base, dominio, productos aparte).
 - **Dominio principal: `autonomialab.es`** (más confianza en el mercado español). `autonomialab.com` redirigirá a `.es`. SaaS en `autonomialab.es` (o `www.`), productos en subdominios: `carta.autonomialab.es` (MultiBar)… Correo: hoy sale de `avisos@autonomialab.com` (dominio verificado en Resend); pendiente verificar también `autonomialab.es` en Resend (registros DNS en DonDominio) y pasar los remitentes a `.es`.
 - **Productos aparte de la SaaS** (su repositorio y su diseño); la SaaS los enlaza desde «Tus aplicaciones».
-- **Cuentas:** tres tipos: Carlos (plataforma), clientes y miembros de la SaaS (entran en la web de autonomIA Lab) y personal de cada negocio (solo en la app de su negocio, una cuenta por negocio). Desde el 21 oct todas entran con el login de Supabase (ver «Decisiones del 21 oct»).
+- **Cuentas:** tres tipos: Carlos (plataforma), clientes y miembros de la SaaS (entran en la web de autonomIA Lab) y personal de cada negocio (solo en las apps que su negocio tenga contratadas, una cuenta por negocio; bases v30). Desde el 21 oct todas entran con el login de Supabase (ver «Decisiones del 21 oct»).
 - **Alojamiento:** desde el 21 oct la SaaS es de páginas fijas y va en GitHub Pages, como los productos (ver «Decisiones del 21 oct»). Hetzner queda para más adelante.
 - **Panel de plataforma de cada producto, dentro del producto** (Carlos, 18 oct): el de MultiBar vive en `carta.autonomialab.es/plataforma/` (repositorio `multibar-platform`), con el estilo de autonomIA Lab (fondo `#0A0B0D`, azul `#3B82F6`, Space Grotesk / Work Sans / IBM Plex Mono, marca `[autonomIA Lab]`). Da de alta bares, enciende opciones, cambia aspecto, datos legales y personal. La cuenta de Carlos para entrar es un negocio propio de `tipo = 'plataforma'` (slug `autonomialab`) en `comun.negocios`, con su usuario `carloswxht+plataforma@gmail.com`; así se cumple «cada cuenta es de un único negocio». El `/admin` de la SaaS no lo rehace: lo **enlaza**. Cada producto futuro hará igual (su `/plataforma/`).
 - **Orden al publicar un cambio que toca web y base:** primero se aplica el `.sql` de `datos/cambios/` en Supabase (los cambios se hacen siempre de forma que la web anterior siga funcionando) y **después** se fusiona el PR. Si se fusiona antes, la web nueva llama a funciones que la base aún no tiene y falla (pasó el 18 oct con la v30 de MultiBar: los interruptores nuevos se apagaban solos). Si Carlos fusiona él mismo, avisar de que falta aplicar la base.
@@ -82,7 +82,7 @@
   4. El panel de plataforma de cada producto tiene en la ficha de cada negocio un botón **«Copiar enlaces»** (app y panel).
   5. El correo de crear o cambiar contraseña (`resetPasswordForEmail`, `redirectTo`) lleva al enlace de ese negocio, para que la persona llegue a la app con su imagen. El subdominio del producto debe estar en las Redirect URLs de Supabase (`https://<subdominio>/**`).
   6. Además de la página, la app guarda en el móvil la última imagen usada, para abrir rápido.
-- **Regla 2 · Antes de diseñar algo que ya tiene otro producto** (alta de negocios, entrar, correos, enlaces, roles…), la sesión mira primero en la base, **solo leyendo**, cómo lo hacen los demás (funciones públicas con su sufijo y sus permisos) y sigue la misma estructura. Si no la sigue, lo dice y espera el «sí» de Carlos. Nunca cambia funciones ni carpetas de otro producto.
+- **Regla 2 · Antes de diseñar algo que ya tiene otro producto** (desde la v30, mirando primero la app de referencia: «Decisiones del 26 dic», apartado 5) (alta de negocios, entrar, correos, enlaces, roles…), la sesión mira primero en la base, **solo leyendo**, cómo lo hacen los demás (funciones públicas con su sufijo y sus permisos) y sigue la misma estructura. Si no la sigue, lo dice y espera el «sí» de Carlos. Nunca cambia funciones ni carpetas de otro producto.
 - **Regla 3 · Todos ven a todos, pero cada uno solo cambia lo suyo** (Carlos: «que solo MultiBar trabaje en MultiBar, que solo Turnos trabaje en Turnos»):
   1. **GitHub:** cada sesión cambia solo su propio repositorio. Los de otros productos se añaden **solo para leer** (`add_repo` con acceso `read`), nunca con `push`; nada de ramas, PR ni fusiones en un repositorio ajeno.
   2. **Base:** cada sesión cambia solo su carpeta y sus funciones (las de su sufijo). De las demás carpetas y funciones, solo lee. `comun`, `privado` y las funciones comunes las cambia solo la sesión de `autonomialab`.
@@ -171,6 +171,43 @@ Hecho primero en Turnos (15 dic, v0.10.25). La guía detallada, con el código y
 - **Privacidad:** la de cada app y la de `autonomialab.es` dicen que se puede entrar con Google y que se reciben el nombre y el correo (revisarlo con el asesor).
 - **Cómo se pone en marcha:** como en la v22, la v24, la v27 y la v28, cada sesión al copiarse estas bases revisa su app contra estos 7 puntos y se lo propone a Carlos en una línea («Google v29: aún no se puede entrar con Google. ¿Lo hago?»); lo hace con su «sí». Encargo para el `CLAUDE.md` de cada producto: «entrar con la cuenta de Google (bases v29, obligatorio)». Las apps nuevas (Rutas, Fichaje y las que vengan) lo cumplen desde el primer día.
 
+## Decisiones del 26 dic (Carlos): apps que se suman, ventanillas y app de referencia
+Carlos: «sí a todo». Hasta ahora, una cuenta entraba solo en el producto de su negocio. Desde ahora **una persona tiene una sola cuenta y entra en todas las apps que su empresa tenga contratadas**, con un rol distinto en cada una (ejemplo: el conserje ficha desde Turnos sin abrir Fichaje ni volver a entrar). Nada se rehace: las apps de hoy siguen funcionando igual mientras se adaptan, porque hoy cada empresa tiene contratada justo su app.
+
+**1 · La regla nueva**
+1. **Una cuenta = una persona = una empresa** (eso no cambia: nadie entra nunca en otra empresa; quien trabaja en dos empresas tiene dos cuentas con correos distintos; un correo = una cuenta).
+2. **La cuenta entra en las apps que su empresa tenga contratadas**, según `comun.productos_contratados` (activo = contratada). `comun.negocios.tipo` pasa a ser **la app principal** de la empresa (su imagen, sus correos, su entrada), pero ya no decide a qué apps entra.
+3. **Carlos enciende o apaga cada app de cada empresa** desde `/admin` → ficha del negocio, cuando el cliente la contrata o la deja. Apagar no borra nada: al volver a encenderla, todo sigue como estaba.
+
+**2 · Roles**
+1. **Cada app guarda sus propios roles** en su carpeta, como hoy. No hay roles comunes, salvo la cuenta de plataforma de Carlos.
+2. **Al contratar una app nueva, el dueño de la empresa entra en ella como administrador automáticamente** (la base lo reconoce porque ya es dueño en su app principal: `es_dueno_<tipo>`).
+3. **Los demás aparecen en el panel de la app nueva, en «Personas de tu empresa», como «Sin acceso».** El dueño les da acceso con un toque, o con «Dar acceso a todos», con el rol por defecto de esa app. Sin cuentas nuevas ni contraseñas.
+4. **Cada app dice en su `CLAUDE.md` su rol por defecto** (el de menos poder: en Fichaje, trabajador). Opción de cada app, apagada por defecto: dar ese rol solo a todas las personas activas de la empresa. **En Fichaje va encendida** (Carlos, 26 dic).
+5. **Una persona nueva** se da de alta en cualquiera de las apps de su empresa y aparece en las demás en «Personas de tu empresa».
+6. **Bajas:** quitar el acceso en una app solo afecta a esa app (con estado, sin borrar); dar de baja a la persona en la empresa la saca de todas.
+
+**3 · Ventanillas entre apps** (una app usa algo de otra solo así; nunca se copia una app dentro de otra ni se leen sus tablas)
+1. **La da la app dueña de los datos**, con su sufijo (p. ej. `fichar_fichaje`).
+2. **Solo hace lo programado:** una cosa concreta, con nombre propio.
+3. **Solo la misma empresa:** comprueba con `auth.uid()` quién llama y que su empresa tiene contratada la app dueña.
+4. **Solo leer, salvo excepción escrita.** Una ventanilla que escribe solo actúa por la propia persona que llama (fichar es fichar uno mismo).
+5. **Cada app escribe solo lo suyo y la otra lo lee** (p. ej. SueloPro da a Rutas el material de cada obra y Rutas da a SueloPro las entregas).
+6. **Se apunta en el `CLAUDE.md` de las dos apps** (quién la da, quién la usa y qué devuelve) y no se cambia de forma que rompa a quien la usa: se añade una nueva y la vieja se retira con `revoke`.
+7. **Si la empresa no tiene la otra app, el botón que la usa no aparece.**
+
+**4 · Quién hace qué**
+- **La sesión de `autonomialab`:** la función común que dice si la empresa de quien llama tiene una app contratada y la lista de sus apps (en `comun`/`privado`, con su `.sql` probado y el «sí» de Carlos); el interruptor de apps en `/admin`; «Tus aplicaciones» de la web con todas las apps de la empresa. Hasta que exista la función común, cada app sigue como hoy.
+- **Cada app, en su sesión (Regla 3):** sus funciones comprueban «su empresa tiene esta app contratada» en lugar del tipo; «Personas de tu empresa», dueño administrador automático y rol por defecto en su panel; sus ventanillas.
+- **Pruebas fijas (bases v22):** dos empresas, una con la app contratada y otra sin ella: la segunda no entra; el dueño entra como administrador; quitar el acceso en una app no lo quita en las demás.
+- **Cómo se pone en marcha:** como en las versiones anteriores, cada sesión al copiarse estas bases lo revisa y lo propone en una línea («Apps que se suman v30: mis funciones aún miran el tipo. ¿Lo hago?»); lo hace con el «sí» de Carlos. **Sin prisa para todas:** Fichaje nace así; Turnos, para su botón «Fichar»; MultiBar, Gymbro y SueloPro, cuando una empresa contrate dos apps. Encargo para el `CLAUDE.md` de cada producto: «apps que se suman (bases v30)».
+
+**5 · App de referencia para empezar una app nueva**
+1. **Qué hace la app** (nicho, pantallas, datos) sale **solo de su ficha y su maqueta**, nunca de otra app.
+2. **Las piezas técnicas comunes** (entrar con Google, botón de atrás, aviso de versión nueva, imagen de cada empresa, estructura de carpetas y pruebas) se toman de **la app de referencia: hoy, Turnos** (`Carloswxht/Turnos`). Solo la estructura y las piezas, nunca su diseño. Lo que pidan las bases y la referencia aún no tenga (p. ej. funcionar sin internet), se hace según las bases. La sesión de `autonomialab` cambia la referencia aquí cuando haya otra más completa.
+3. **Nunca se copia nada de una app que no esté en el registro de productos** (sin registrar o a medias, como Rutas hoy).
+4. Más adelante: una **plantilla oficial de app** en `AutonomIA-Lab`, con todas las piezas obligatorias hechas y probadas, que la sesión de `autonomialab` pone al día con cada versión de las bases.
+
 ## Repositorios, dominios y sesiones
 - `Carloswxht/multibar-platform` → MultiBar, `https://carta.autonomialab.es` (GitHub Pages).
 - `Carloswxht/gymbro` (antes `war300`, renombrado por Carlos el 19 oct) → Gymbro, `https://gymbro.autonomialab.es` (GitHub Pages).
@@ -194,7 +231,7 @@ Hecho primero en Turnos (15 dic, v0.10.25). La guía detallada, con el código y
 
 - **Regla de nombres (Carlos, 17 oct):** todo lo propio de un producto (tablas, funciones, roles…) lleva **el nombre del producto al final**, con guion bajo (la base no admite «-»): `ejercicios_gimnasio`, `pedidos_multibar`, `ver_carta_multibar`. Así nunca hay dos cosas iguales aunque dos productos tengan «ejercicios» o «pedidos». **Lo común no lleva nada** (solo el nombre: `negocios`, `usuarios`) y lo de la empresa lleva `_autonomialab` (`cuotas_autonomialab`). **Lo de un negocio concreto nunca lleva su nombre** (nada de `tapas_multibar_lamardegambas`): es **contenido** dentro de las tablas de su gremio, marcado con su número de negocio (su carta = filas de `productos_multibar`; sus colores, textos y opciones = sus `ajustes_multibar`); si un negocio necesita un dato que solo tiene él, va en su apartado de **«datos extra»** (un campo JSON de su ficha), sin crear tablas ni campos nuevos. Así el programa del gremio es uno solo para todos sus negocios (decisión de Carlos, 18 oct). Lo nuevo nace así; lo que ya existe en MultiBar se renombra en el paso 2 (se añade el nombre nuevo, la web pasa a usarlo y luego se retira el viejo, sin que La Mar de Gambas note nada).
 - Un nombre de carpeta, un subdominio y un sufijo **no se repiten nunca**. Los nombres de producto en minúsculas y sin espacios (`multibar`, `gimnasio`…).
-- **Pensado para crecer:** cada producto es independiente (su repositorio, su sesión, su carpeta, su diseño); lo único compartido es `comun` (negocios, personas, login) y este archivo. **Cada cuenta de usuario pertenece a un único negocio** (un bar, un gimnasio…) y solo entra en ese negocio y en su producto (decisión de Carlos, 17 oct: alguien de un bar nunca puede entrar en otro bar ni en un gimnasio); quien trabaje en dos sitios tiene dos cuentas, con correos distintos. Cada repositorio solo puede ver `comun` y su propia carpeta. Si un producto crece mucho (carga o tamaño), su carpeta se puede sacar entera a otra base sin tocar a los demás: por eso nunca se cruzan tablas entre carpetas de productos.
+- **Pensado para crecer:** cada producto es independiente (su repositorio, su sesión, su carpeta, su diseño); lo único compartido es `comun` (negocios, personas, login) y este archivo. **Cada cuenta de usuario pertenece a un único negocio** (un bar, un gimnasio…) y solo entra en ese negocio y en los productos que su negocio tenga contratados (decisión de Carlos, 17 oct: alguien de un bar nunca puede entrar en otro bar ni en un gimnasio; desde el 26 dic, bases v30, «apps que se suman»); quien trabaje en dos sitios tiene dos cuentas, con correos distintos. Cada repositorio solo puede ver `comun` y su propia carpeta. Si un producto crece mucho (carga o tamaño), su carpeta se puede sacar entera a otra base sin tocar a los demás: por eso nunca se cruzan tablas entre carpetas de productos.
 
 ## Tres niveles: SaaS, gremio y cliente (decidido por Carlos, 18 oct)
 - **autonomIA Lab es la SaaS**; cada repositorio es un **gremio** (MultiBar = bares, gimnasio = gimnasios…) y dentro de cada gremio hay **muchos clientes** (cada bar, cada gimnasio).
@@ -214,7 +251,7 @@ Hecho primero en Turnos (15 dic, v0.10.25). La guía detallada, con el código y
 6. Subdominio en DonDominio (CNAME `nombre` → `carloswxht.github.io`) y GitHub Pages con dominio propio y HTTPS; añadir `https://<subdominio>/**` a las Redirect URLs de Supabase.
 7. Desde su sesión: `public.marca_correo_<tipo>` (correos con la imagen de cada negocio) y `public.es_dueno_<tipo>` (el dueño entra en la web), como dicen las «Decisiones del 23–24 oct» y del 24–25 oct.
    - **Y además (13 dic),** desde su sesión, como dicen las «Decisiones del 13 dic»: antes de diseñar, mirar (solo leer) cómo lo hacen los demás productos; `public.marca_publica_<tipo>(p_slug)` (anon, solo nombre, color y logo; vacío si no existe o está de baja), enlaces con el slug a la app y al panel con la imagen antes de entrar, «Copiar enlaces» en la ficha de cada negocio de su `/plataforma/` y el correo de contraseña al enlace del negocio.
-   - **Y además (26 dic):** entrar con la cuenta de Google desde el primer día, como dicen las «Decisiones del 26 dic».
+   - **Y además (26 dic):** entrar con la cuenta de Google desde el primer día, y «apps que se suman» (comprobar la app contratada, no el tipo; «Personas de tu empresa»; rol por defecto), con las piezas técnicas de la app de referencia, como dicen las «Decisiones del 26 dic».
 8. **Registrarlo:** la sesión del producto deja en su `CLAUDE.md` «Para llevar a las bases» (fila del registro y ficha para la web) y Carlos dice en la sesión de `autonomialab`: «registra el producto X». Esa sesión lee el repositorio del producto (solo leer), añade la fila al registro, sube la versión de este archivo y pone el producto en la web; cada repositorio se copia las bases nuevas al empezar su próxima sesión.
 9. Desde entonces se trabaja en **su propia sesión** de Claude Code.
 
@@ -230,7 +267,7 @@ Hecho primero en Turnos (15 dic, v0.10.25). La guía detallada, con el código y
   - **Negocio:** id, nombre comercial, `slug`, `tipo`, activo/de baja, fechas de alta y baja, zona horaria, idioma, moneda, país, teléfono, correo, dirección física, ciudad, código postal, provincia, ubicación (latitud/longitud), web, redes sociales, descripción corta.
   - **Titular:** nombre, razón social, NIF/CIF, domicilio fiscal, correo legal, teléfono, datos registrales.
   - **Identidad mínima:** nombre y logo (para el panel de plataforma, los correos y la página legal; cada producto parte de ellos y puede cambiarlos).
-  - **Usuarios y acceso** (el código del login es común, pero **cada cuenta es de un único negocio**): id, **negocio al que pertenece (uno solo)**, nombre, correo (único: identifica la cuenta), teléfono, contraseña cifrada, activo, debe cambiar la contraseña, intentos fallidos, bloqueado hasta, último acceso, fecha de alta, idioma preferido; sesiones; enlaces de recuperación. La base no deja a una cuenta entrar en otro negocio ni en otro producto. El único rol común es **«plataforma»** (Carlos, para administrar).
+  - **Usuarios y acceso** (el código del login es común, pero **cada cuenta es de un único negocio**): id, **negocio al que pertenece (uno solo)**, nombre, correo (único: identifica la cuenta), teléfono, contraseña cifrada, activo, debe cambiar la contraseña, intentos fallidos, bloqueado hasta, último acceso, fecha de alta, idioma preferido; sesiones; enlaces de recuperación. La base no deja a una cuenta entrar en otro negocio ni en un producto que su negocio no tenga contratado (bases v30). El único rol común es **«plataforma»** (Carlos, para administrar).
   - **Productos contratados** por cada negocio.
   - **Legal:** versión y fecha del aviso legal y de la privacidad.
   - **Archivos:** el logo de la identidad mínima.
