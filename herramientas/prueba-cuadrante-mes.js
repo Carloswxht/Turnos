@@ -290,7 +290,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.avisoSinCubrir = await d.locator('#aviso').innerText();
   // v0.21: al guardar, si quedan huecos, «Siguiente hueco» abre el próximo sin buscarlo. Se dejan sin cubrir los dos
   // últimos turnos del mes (de hoy en adelante): al segundo, sale el aviso y lleva al otro.
-  const hoyT = new Date().toISOString().slice(0, 10);
+  const hoyT = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
   for (let i = 0; i < 2; i++) {
     const ids = await d.$$eval('#vista .mesl-dia[id] .cm-p:not(.x)', (bs, hoyT) => bs.filter((b) => b.closest('.mesl-dia').id >= 'dia-' + hoyT).map((b, j) => j), hoyT);
     if (!ids.length) break;
@@ -444,7 +444,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   // v0.24: «Esperando respuesta». Un turno sin cubrir de hoy en adelante: WhatsApp a Ana → «¿Apunto que espera…?» →
   // sale en ámbar en el mes y en «Pendiente»; «Dijo que no» lo quita; otra vez y «Dijo que sí» la pone en el turno.
   const huecoFuturo = async () => d.evaluate(() => {
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
     const xs = Array.from(document.querySelectorAll('.mesl-t.cm-p.x')).filter((x) => (x.closest('.mesl-dia') || {}).id >= 'dia-' + hoy);
     if (!xs.length) return null;
     xs[0].setAttribute('data-prueba', 'hueco'); return xs[0].closest('.mesl-dia').id;
@@ -569,7 +569,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#eq-apuntar'); await d.waitForSelector('#hoja select[name=miembro]');
   await d.selectOption('#hoja select[name=miembro]', { label: 'María Prueba · Administración' });
   await d.fill('#hoja textarea[name=texto]', 'Llamar a la comunidad por el turno de noche');
-  await d.evaluate(() => { const i = document.querySelector('#hoja input[name=para]'); i.min = ''; const x = new Date(); x.setDate(x.getDate() + 2); i.value = x.toISOString().slice(0, 10); });
+  await d.evaluate(() => { const i = document.querySelector('#hoja input[name=para]'); i.min = ''; const x = new Date(); x.setDate(x.getDate() + 2); i.value = x.toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }); });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(1200);
   res.tareaEquipo = await leerEq();
   res.tareaEquipo.juan = (await d.locator('.eq-per:has-text("Juan Prueba")').innerText()).replace(/\n+/g, ' | ');
@@ -1046,7 +1046,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
   if (await d.locator('#ir-hoy').count()) await d.click('#ir-hoy'); await d.waitForTimeout(500);
   await d.screenshot({ path: CAP + '/m22-hoy.png' });
-  res.hoyVisible = await d.$eval('#dia-' + new Date().toISOString().slice(0, 10), (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }).catch(() => 'sin turnos hoy');
+  res.hoyVisible = await d.$eval('#dia-' + new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }), (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }).catch(() => 'sin turnos hoy');
   // v0.12: preparar enero revisa las novedades: Dani (de baja) queda fuera y avisa.
   if (await d.locator('#vista button[aria-label="Mes siguiente"]').count()) await d.click('#vista button[aria-label="Mes siguiente"]');
   else { await d.click('#elegir-mes'); await d.waitForTimeout(250); await d.locator('#elegir-lista .f.on + .f').click(); }
@@ -1351,5 +1351,5 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.corta = await corta(d);
   res.errores = errores;
   console.log(JSON.stringify(res, null, 1));
-  await b.close(); srv.close(); await db.end(); process.exit(0);
+  await b.close(); srv.close(); await db.end(); process.exit(errores.length ? 1 : 0);
 })();
