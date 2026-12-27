@@ -84,6 +84,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid',
       geolocation: { latitude: 37.37601, longitude: -5.99852 }, permissions: ['geolocation'] });
     await ctx.route('https://dorunbacwnkwdatfscri.supabase.co/**', supabaseFalso);
+    await ctx.route(/api\.met\.no|nominatim\.openstreetmap\.org/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '[]' }));   // el clima, sin salir fuera
     await ctx.addInitScript(() => { window.open = (u) => { window.__abierto = u; }; window.TURNOS_INICIO_VIEJO = !window.__inicioNuevo; });
     // v0.26.4: las preguntas son hojas de la app; se aceptan solas salvo en las pruebas que las miran (window.__pregManual).
     await ctx.addInitScript(() => { setInterval(() => { if (window.__pregManual) return; const b = document.getElementById('preg-si'); if (b && !b.__t) { b.__t = 1; setTimeout(() => b.click(), 120); } }, 100); });

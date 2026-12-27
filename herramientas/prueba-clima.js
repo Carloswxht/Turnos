@@ -38,7 +38,7 @@ const T = (o) => Object.assign({ fecha: '2026-12-28', franja: 'manana', desde: '
     if (letra) await p.addStyleTag({ content: '.conserje, .hoja { zoom: 1.3 }' });
     // Los turnos que hacen falta en cada caso, en la pantalla de verdad.
     p.poner = (ts) => p.evaluate((x) => { const c = document.querySelector('.conserje'); window.TurnosConserje.pintar(c, { persona: 'Ana Prueba', franjas: null, turnos: x, ausencias: [], demo: true }); }, ts);
-    p.abrir = async () => { if (!tabla) await p.click('button.cs-turno'); await p.click('.clima-btn'); await p.waitForFunction(() => { const c = document.querySelector('#clima-caja'); return c && c.children.length && !/Cargando/.test(c.textContent); }); };
+    p.abrir = async () => { await p.click('.clima-btn'); await p.waitForFunction(() => { const c = document.querySelector('#clima-caja'); return c && c.children.length && !/Cargando/.test(c.textContent); }); };
     p.horas = () => p.$$eval('.cl-horas .cl-h', (x) => x.map((y) => y.textContent));
     p.texto = () => p.locator('#clima-caja').innerText();
     return p;
@@ -46,14 +46,15 @@ const T = (o) => Object.assign({ fecha: '2026-12-28', franja: 'manana', desde: '
 
   // 1 · Un turno de mañana, 7:00 a 15:00: de 6:00 a 16:00.
   let p = await pagina('2026-12-27T20:10:00+01:00');
+  await p.waitForTimeout(250); await p.evaluate(() => localStorage.removeItem('turnos-copia:clima')); p.pedidos.length = 0;   // lo que pidió la demostración al abrir
   await p.poner([T()]);
-  ok(p.pedidos.length === 0, 'sin tocar el botón no se pide nada fuera');
+  ok(await p.locator('.cs-acc').count() === 1, 'una línea debajo del turno');
   const caja = async (s) => p.locator(s).first().boundingBox();
-  ok(await p.locator('.clima-btn, .como-llegar').count() === 0, 'a la vista, ni clima ni mapa'); await p.click('button.cs-turno');
+  await p.waitForSelector('.clima-btn[data-tiempo]'); ok(p.pedidos.length === 2, 'para el dibujo, solo dos peticiones');
   const cl = await caja('.clima-btn'), ma = await caja('.como-llegar');
-  ok(await p.locator('.clima-btn').count() === 1 && ma.y + ma.height <= cl.y + 1 && Math.abs(cl.x - ma.x) < 6, 'al tocar el turno salen «Cómo llegar» y «Clima»');
+  ok(await p.locator('.clima-btn').count() === 1 && Math.abs(cl.y - ma.y) < 2 && cl.x + cl.width <= ma.x && Math.abs((cl.x + ma.x + ma.width) / 2 - 195) < 3, '«Clima» y «Cómo llegar» en la misma línea y centrados');
   ok(cl.height >= 44 && ma.height >= 44, 'los dos se tocan bien con el dedo (44 px)');
-  await p.screenshot({ path: CAP + '/k1-boton.png' }); await p.click('#cs-cerrar');
+  await p.screenshot({ path: CAP + '/k1-boton.png' });
   await p.abrir();
   let hs = await p.horas();
   ok(hs.join() === '6:00,7:00,8:00,9:00,10:00,11:00,12:00,13:00,14:00,15:00,16:00', 'de una hora antes a una hora después: ' + hs);
@@ -65,7 +66,7 @@ const T = (o) => Object.assign({ fecha: '2026-12-28', franja: 'manana', desde: '
   ok(cb.y + cb.height <= 844, 'se llega al botón Cerrar');
   // «Atrás» la cierra y no sale de la app.
   await p.goBack().catch(() => 0); await p.waitForTimeout(200);
-  ok(await p.locator('#clima-caja').count() === 0 && await p.locator('button.cs-turno').isVisible(), '«Atrás» cierra la hoja');
+  ok(await p.locator('#clima-caja').count() === 0 && await p.locator('.clima-btn').isVisible(), '«Atrás» cierra la hoja');
   // Otra vez dentro de la hora: no vuelve a pedir nada.
   await p.abrir(); ok(p.pedidos.length === 2, 'en la misma hora usa lo guardado'); await p.click('#clima-cerrar');
   // Sin internet y pasada una hora: lo guardado, con su aviso.
@@ -85,10 +86,10 @@ const T = (o) => Object.assign({ fecha: '2026-12-28', franja: 'manana', desde: '
   p = await pagina('2026-12-28T10:00:00+01:00');
   await p.poner([T({ franja: 'tarde', desde: '17:30', hasta: '22:30' })]); await p.abrir();
   hs = await p.horas(); ok(hs[0] === '16:00' && hs[hs.length - 1] === '23:00', 'de 17:30 a 22:30: ' + hs); await p.click('#clima-cerrar');
-  const antes = p.pedidos.length;
+  await p.waitForTimeout(100); const antes = p.pedidos.length;
   await p.poner([T({ direccion: 'calle Inventada, 40' })]); await p.abrir();
   ok(/falta la ciudad en la dirección/.test(await p.texto()) && p.pedidos.length === antes, 'sin ciudad no se inventa ni se pregunta fuera'); await p.click('#clima-cerrar');
-  await p.poner([T({ direccion: null })]); ok(await p.locator('button.cs-turno').count() === 0, 'sin dirección no se puede tocar');
+  await p.poner([T({ direccion: null })]); ok(await p.locator('.cs-acc').count() === 0, 'sin dirección, ni clima ni mapa');
   await p.poner([T({ direccion: null, lat: 36.123456, lng: -5.445678 })]); await p.abrir();
   ok(/lat=36\.12&lon=-5\.45$/.test(p.pedidos[p.pedidos.length - 1]), 'con ubicación guardada, redondeada'); await p.click('#clima-cerrar');
   p.red = 'corte'; await p.poner([T({ direccion: 'Plaza Inventada, 1, 28999 Madrid' })]); await p.abrir();
@@ -106,6 +107,16 @@ const T = (o) => Object.assign({ fecha: '2026-12-28', franja: 'manana', desde: '
   const lug = await p.evaluate(() => [['Calle X, 5, Sevilla'], ['Calle X, 5, bloque B'], ['Avenida 41003, 7'], ['Polígono Y, 41500 Pueblo, Sevilla']].map(([d]) => window.TurnosClima.lugar({ direccion: d })));
   ok(JSON.stringify(lug) === '[{"ciudad":"Sevilla"},null,null,{"cp":"41500"}]', 'de dónde sale la ciudad: ' + JSON.stringify(lug));
   await p.context().close();
+
+  // v0.72 · El dibujo: lluvia si llueve en algún momento del turno; si no, el de la hora de entrar; si no se sabe, ninguno.
+  const dib = async (hora, t, lluvia, red) => { const q = await pagina(hora); q.lluvia = lluvia; if (red) q.red = red;
+    await q.evaluate(() => localStorage.removeItem('turnos-copia:clima')); await q.poner([t]); await q.waitForTimeout(250);
+    const r = await q.evaluate(() => { const b = document.querySelector('.clima-btn'); return [b.dataset.tiempo || 'nada', b.innerText.trim(), b.querySelectorAll('svg').length, b.getAttribute('aria-label')].join('|'); }); await q.context().close(); return r; };
+  const D = '2026-12-27T20:10:00+01:00', N = { franja: 'noche', desde: '22:00', hasta: '6:00' };
+  for (const [que, espero, ...a] of [['entra seco y llueve después', 'lluvia', D, T({ desde: '7:00', hasta: '15:00' }), [13]], ['de noche despejado', 'luna', D, T(N), []], ['de noche, lluvia de madrugada', 'lluvia', D, T(N), [4]],
+    ['llueve otro rato del día', 'nube', D, T({ desde: '9:00', hasta: '15:00' }), [20, 21]], ['de tarde, sol y nubes', 'solnube', D, T({ desde: '15:00', hasta: '18:00' }), []], ['ya empezado y ya no llueve', 'solnube', '2026-12-28T12:30:00+01:00', T(), [8]],
+    ['sin red', 'nada', D, T(), [], 'corte'], ['sin ciudad', 'nada', D, T({ direccion: 'calle Inventada, 40' }), [10]]]) {
+    const r = await dib(...a); ok(r.startsWith(espero + '|Clima|' + (espero === 'nada' ? 0 : 1)), 'dibujo, ' + que + ': ' + r); }
 
   // 4 · Letra del móvil al 130 %: nada se sale.
   p = await pagina('2026-12-27T20:10:00+01:00', true); await p.poner([T({ comunidad: 'Residencial Los Remedios', desde: '17:30', hasta: '22:30' })]);
