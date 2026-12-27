@@ -985,7 +985,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#perfil-menu [data-m="ajustes"]'); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m31-ajustes.png' });
   await d.click('#ajustes-lista [data-m="vercomo"]'); await d.waitForTimeout(200);
   await d.click('#hoja [data-vista="conserje"]'); await d.waitForTimeout(300); await d.click('#hoja [data-persona]:has-text("Ciro Tres")'); await d.waitForTimeout(900);
-  if (/Ver mis/.test(await d.locator('#cons-ver').innerText())) await d.click('#cons-ver'); await d.waitForTimeout(300);
+  if (/Ver m[iá]s/.test(await d.locator('#cons-ver').innerText())) await d.click('#cons-ver'); await d.waitForTimeout(300);
   res.conserjeBorradorNoches = ((await d.locator('#vista').innerText()).match(/23:00/g) || []).length;
   await d.click('#vercomo-volver'); await d.waitForTimeout(800);
   res.pestanaInicial = await d.$eval('#vista .tit h1', (x) => x.innerText.trim());
@@ -1191,7 +1191,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await menu(d, 'vercomo'); await d.waitForTimeout(200);
   await d.click('#hoja [data-vista="conserje"]'); await d.waitForTimeout(300); await d.click('#hoja [data-persona]:has-text("Ciro Tres")'); await d.waitForTimeout(900);
   res.conserje = (await d.locator('#vista').innerText()).replace(/\n+/g, ' | ').slice(0, 260);
-  if (/Ver mis/.test(await d.locator('#cons-ver').innerText())) await d.click('#cons-ver'); await d.waitForTimeout(300);
+  if (/Ver m[iá]s/.test(await d.locator('#cons-ver').innerText())) await d.click('#cons-ver'); await d.waitForTimeout(300);
   res.conserjeEnviadoNoches = ((await d.locator('#vista').innerText()).match(/23:00/g) || []).length;
   res.conserjeProx = (await d.locator('#vista').innerText()).replace(/\n+/g, ' | ').slice(200, 600);
   await d.screenshot({ path: CAP + '/m21-conserje-prox.png', fullPage: true });

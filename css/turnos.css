@@ -1954,3 +1954,50 @@ html.premium.cab-fija .vista > .tit ~ .cuerpo { padding-top: 12px; }
 .cl-aviso { margin: 0 0 14px; font-size: 20px; line-height: 1.4; }
 .cl-vieja { margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: #FFE9B8; color: #5A3B00; font-size: 17px; font-weight: 600; }
 .cl-fuente { margin: 12px 0 0; font-size: 13.5px; color: #5F6670; }
+
+/* v0.71 · Conserje con lo mínimo: hoy, mañana y «Ver más días» (Carlos, 27 dic). CONSERJE_SIMPLE en js/conserje.js. */
+.app:has(> .vista.conserje.simple:not([hidden])) > #cab { display: none; }
+html .vista.conserje.simple { background: #fff; }
+html .vista.conserje.simple::before { content: ''; display: block; flex: none; height: calc(14px + env(safe-area-inset-top, 0px)); background: var(--oscuro, var(--marca)); }
+html .vista.conserje.simple > .tit { position: absolute !important; width: 1px; height: 1px; min-height: 0; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: column; gap: 0; padding: 0; margin: 0; border-radius: 0; background: #fff; }
+.simple .cs-dias { flex: 1; display: flex; flex-direction: column; }
+.simple .cs-dia { padding: 26px 24px 30px; }
+.simple .cs-dia.otro { flex: 1; background: color-mix(in srgb, var(--marca) 14%, #fff); padding-bottom: 40px; }
+.simple .cs-dia h2 { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--marca-o); margin: 0; }
+.simple .cs-turno { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0 0; margin: 0; background: none; border: 0; text-align: left; color: #14171C; font: inherit; }
+.simple .cs-turno + .cs-turno, .simple .fichar + .cs-turno { margin-top: 16px; }
+.simple button.cs-turno:active { opacity: .6; }
+.simple .cs-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.simple .cs-h { font-size: 46px; font-size: min(46px, 11.8vw); line-height: 1.18; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.simple .cs-libre { color: #1E7B4F; }
+.simple .cs-c { font-size: 29px; line-height: 1.25; font-weight: 500; overflow-wrap: anywhere; }
+.simple .cs-n { font-size: 21px; font-weight: 600; color: #4B5260; margin-top: 2px; }
+.simple .cs-fl { flex: none; color: var(--marca-o); opacity: .7; }
+.simple .cs-dia .fichar { margin: 20px 0 0; }
+.simple .cs-dia .fichar-btn { width: 100%; min-height: 76px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 18px; font: inherit; font-size: 24px; font-weight: 700; color: #fff; background: var(--oscuro, var(--marca)); }
+.simple .cs-dia .fichar-btn:active { transform: scale(.98); }
+.simple .cs-dia .fichar-nota { margin: 8px 2px 0; font-size: 18px; color: #3A4049; text-align: center; }
+.simple .cs-dia .fichar-btn svg { display: none; }
+.simple .cs-dia .vuelve { font-size: 21px; line-height: 1.4; margin-top: 12px; color: #2B3038; }
+.simple .cs-dia.cambiado h2::after { content: ' · cambiado'; text-transform: none; font-size: 21px; letter-spacing: 0; color: #9A5B00; }
+.simple .cons-cambio { margin: 16px 16px 0; }
+.simple .cuerpo > .card { margin: 24px 16px; }
+.simple .cuerpo > .cons-ver.recto { min-height: 76px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); justify-content: center; background: #fff; }
+.simple .cons-ver.recto span { flex: none; }
+.simple .cons-ver.recto b { font-size: 22px; font-weight: 600; letter-spacing: 0; color: var(--marca-o); }
+.simple .cons-ver.recto i { display: none; }
+.simple .ctab-prox { margin: 0 16px 28px; }
+.simple .ctab-prox > .banda { display: none; }
+.simple .ctab-prox .lista .fila { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 12px; padding: 14px 16px; min-height: 0; }
+.simple .ctab-prox .lista .fila .d { flex: 0 0 74px; font-size: 20px; color: #3A4049; }
+.simple .ctab-prox .lista .fila .d b { font-size: 20px; }
+.simple .ctab-prox .lista .fila .h { flex: 1; font-size: 22px; font-weight: 700; color: #14171C; text-align: left; order: 1; }
+.simple .ctab-prox .lista .fila .c { order: 2; flex: 0 0 100%; padding-left: 86px; box-sizing: border-box; font-size: 19px; font-weight: 500; white-space: normal; overflow: visible; }
+.simple .ctab-prox .lista .fila .c:empty { display: none; }
+.simple .ctab-prox .lista .pill { font-size: 19px; }
+.cs-hoja { display: flex; flex-direction: column; gap: 12px; }
+.cs-hoja .cs-sub { font-size: 20px; line-height: 1.35; color: #3A4049; margin: 0 0 6px; }
+.cs-hoja .como-llegar, .cs-hoja .clima-btn { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 68px; margin: 0; padding: 10px 18px; box-sizing: border-box;
+  font-size: 22px; font-weight: 600; color: #14171C; background: #fff; border: 1.5px solid #CDD1D7; border-radius: 16px; text-decoration: none; }
+.cs-hoja .como-llegar svg, .cs-hoja .clima-btn svg { width: 28px; height: 28px; }

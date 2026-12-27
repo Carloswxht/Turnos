@@ -106,6 +106,45 @@
     b.onclick = function () { nota.hidden = false; };
     return h('div', { clase: 'fichar' }, b, nota);
   }
+  // v0.71 (Carlos, 27 dic: «no se entiende nada, hay muchas cosas ahí»; maqueta de lo mínimo, «Sí, hazla así en la app»):
+  // solo dos días grandes (hoy y mañana; terminado el turno de hoy, mañana y pasado mañana) con la hora y el sitio,
+  // «Fichar entrada» en el de hoy y «Ver más días». Sin cabecera, nombre, fechas, clima ni mapa a la vista: el clima y
+  // «Cómo llegar» salen al tocar el turno. En false (o con window.TURNOS_CONSERJE_TABLA), la tabla de la v0.70.
+  var CONSERJE_SIMPLE = !(typeof window !== 'undefined' && window.TURNOS_CONSERJE_TABLA);
+  function hojaTurno(t) {
+    U.abrirHoja(t.comunidad, h('div', { clase: 'cs-hoja', id: 'cs-hoja' },
+      h('p', { clase: 'cs-sub', texto: U.mayus(U.fechaBanda(t.fecha)) + ' · ' + t.desde + ' a ' + t.hasta }),
+      comoLlegar(t), botonClima(t),
+      h('button', { type: 'button', clase: 'btn sec', id: 'cs-cerrar', texto: 'Cerrar', onclick: function () { U.cerrarHoja(); } })));
+  }
+  function turnoSimple(t, hoy, deNoche) {
+    var dentro = [h('span', { clase: 'cs-txt' }, h('span', { clase: 'cs-h', texto: t.desde + ' a ' + t.hasta }), h('span', { clase: 'cs-c', texto: t.comunidad }),
+      deNoche ? h('span', { clase: 'cs-n', texto: 'Desde anoche' }) : null)];
+    if (!U.mapa(t)) return h('div', { clase: 'cs-turno' }, dentro[0]);
+    return h('button', { type: 'button', clase: 'cs-turno', 'aria-haspopup': 'dialog', onclick: function () { hojaTurno(t); } }, dentro[0], h('i', { clase: 'cs-fl', 'aria-hidden': 'true' }, ic('der', 24)));
+  }
+  function diasSimples(datos, inicio, hoy, hoyTs, hoyAcabado, cambiados) {
+    var caja = h('div', { clase: 'cs-dias', id: 'cons-tabla' }), alguno = false, fichaPuesto = false;
+    var verFichar = FICHAR_BOTON && !!(datos.demo || datos.vistaPrevia || (typeof window !== 'undefined' && window.TURNOS_FICHAR));
+    for (var n = 0; n < 2; n++) {
+      var k = CU.sumar(inicio, n), ts = k === hoy ? hoyTs : delDia(datos, k);
+      var dia = h('section', { clase: 'cs-dia' + (n ? ' otro' : '') + (cambiados[k] ? ' cambiado' : '') },
+        h('h2', { texto: k === hoy ? 'Hoy' : k === CU.sumar(hoy, 1) ? 'Mañana' : 'Pasado mañana' }));
+      ts.forEach(function (t) {
+        alguno = true;
+        dia.appendChild(turnoSimple(t, hoy, k === hoy && t.fecha !== hoy));
+        if (verFichar && !fichaPuesto && k === hoy && !hoyAcabado) { fichaPuesto = true; dia.appendChild(botonFichar()); }
+      });
+      if (!ts.length) {
+        var aus = ausenciaDe(datos, k);
+        dia.appendChild(h('div', { clase: 'cs-turno' }, h('span', { clase: 'cs-txt' }, h('span', { clase: 'cs-h cs-libre', texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : 'Día libre' }))));
+        // Si no trabaja ninguno de los dos días, dice cuándo y dónde vuelve.
+        if (n === 1 && !alguno) { var v = proximoCorto(datos, k, hoy); if (v) dia.appendChild(v); }
+      }
+      caja.appendChild(dia);
+    }
+    return caja;
+  }
   function banda(clase, titulo, fecha) { return h('div', { clase: clase }, titulo, h('i', { clase: 'sep' }), fecha); }
 
   // El próximo turno después de hoy, para «Su próximo turno es mañana, a las 7:00, en Los Remedios».
@@ -172,7 +211,7 @@
   function avisoCambio(lista, alVer) {
     var caja = h('div', { clase: 'cons-cambio', id: 'cons-cambio', role: 'status' }, h('b', { texto: lista.length > 1 ? 'Tiene cambios en sus turnos' : 'Tiene un cambio en sus turnos' }));
     lista.slice(0, 3).forEach(function (c) { caja.appendChild(h('p', { texto: c.texto })); });
-    if (lista.length > 3) caja.appendChild(h('p', { texto: 'Y ' + (lista.length - 3) + ' más: mírelos en «Ver mis próximos turnos».' }));
+    if (lista.length > 3) caja.appendChild(h('p', { texto: 'Y ' + (lista.length - 3) + ' más: mírelos en «' + (CONSERJE_SIMPLE ? 'Ver más días' : 'Ver mis próximos turnos') + '».' }));
     var b = h('button', { type: 'button', clase: 'cons-entendido', id: 'cons-entendido', texto: 'Entendido' });
     b.onclick = function () { caja.remove(); document.querySelectorAll('.conserje .cambiado').forEach(function (x) { x.classList.remove('cambiado'); }); if (alVer) alVer(); };
     caja.appendChild(b);
@@ -183,7 +222,7 @@
     ahora = ahora || new Date();
     var hoy = CU.clave(ahora), manana = CU.sumar(hoy, 1);
     cont.innerHTML = '';
-    cont.className = 'vista conserje';
+    cont.className = 'vista conserje' + (CONSERJE_SIMPLE ? ' simple' : '');
     cont.appendChild(h('div', { clase: 'tit' }, h('h1', { texto: datos.persona || datos.nombre || '' })));
     var cuerpo = h('div', { clase: 'cuerpo' });
     cont.appendChild(cuerpo);
@@ -229,7 +268,7 @@
           clara ? null : h('p', { texto: 'Descanse.' + (sig ? ' ' + sig : '') })));
     }
     var desdeProx = null;
-    if (CONSERJE_TABLA) {
+    if (CONSERJE_TABLA || CONSERJE_SIMPLE) {
       var ya = ahora.getHours() * 60 + ahora.getMinutes();
       var hoyAcabado = hoyTs.length > 0 && hoyTs.every(function (t) {
         if (t.fecha !== hoy) return false;                                  // el de noche de ayer, aún en curso
@@ -237,6 +276,10 @@
         return fin > ini && ya >= fin;                                      // el que pasa de medianoche no ha acabado
       });
       var inicio = hoyAcabado ? manana : hoy;
+      if (CONSERJE_SIMPLE) {
+        cuerpo.appendChild(diasSimples(datos, inicio, hoy, hoyTs, hoyAcabado, cambiados));
+        desdeProx = CU.sumar(inicio, 2);
+      } else {
       // v0.52 (Carlos, 25 dic): hoy queda como una tarjeta aparte, separada de mañana por un hueco del color del fondo;
       // las esquinas del corte van rectas (abajo en hoy, arriba en mañana) para que se vea que es todo lo mismo. En false, una sola tabla.
       var HOY_SEPARADO = HOY_DESTACADO && SIN_DIRECCION && CONSERJE_BANDAS;
@@ -296,6 +339,7 @@
       }
       if (grupo) { grupo.appendChild(tabla); cuerpo.appendChild(grupo); } else cuerpo.appendChild(tabla);
       desdeProx = CU.sumar(inicio, 3);
+      }
     } else {
     cuerpo.appendChild(tarjetaDia('Hoy', hoy, hoyTs, false));
     cuerpo.appendChild(tarjetaDia('Mañana', manana, delDia(datos, manana), true));
@@ -346,7 +390,7 @@
         caja.hidden = !proxAbierto;
         btn.classList.toggle('abierto', proxAbierto);
         btn.setAttribute('aria-expanded', proxAbierto ? 'true' : 'false');
-        txt.textContent = proxAbierto ? 'Ocultar mis próximos turnos' : 'Ver mis próximos turnos';
+        txt.textContent = CONSERJE_SIMPLE ? (proxAbierto ? 'Ver menos días' : 'Ver más días') : proxAbierto ? 'Ocultar mis próximos turnos' : 'Ver mis próximos turnos';
         sub.hidden = proxAbierto || !PROX_HASTA;
       };
       // v0.45 · «Atrás» del móvil vuelve a plegar «Mis próximos turnos» (después, sale de la app).
@@ -364,6 +408,7 @@
     }
     // v0.20.2 (Carlos: «debajo de ver mis próximos turnos, quita el resto. Solo pon una línea gris claro… al final de la
     // pantalla»): sin el aviso ni la versión, solo una línea fina. En false, como antes.
+    if (CONSERJE_SIMPLE) return;
     if (PIE_SOLO_LINEA) { cuerpo.appendChild(h('div', { clase: 'cons-fin', 'aria-hidden': 'true' })); return; }
     cuerpo.appendChild(h('p', { clase: 'aviso-pie', texto: 'Si su encargado cambia algo, lo verá aquí.' }));
     cuerpo.appendChild(h('p', { clase: 'version', texto: window.TURNOS_FIRMA || '' }));   // v0.10.16: la versión, al final
