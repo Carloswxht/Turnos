@@ -119,6 +119,9 @@
     var c = CLIMA_BOTON && raiz.TurnosClima ? raiz.TurnosClima.enlace(t) : null, m = comoLlegar(t);
     return c || m ? h('div', { clase: 'cs-acc' }, c, m) : null;
   }
+  // v0.73 (Carlos, 27 dic: «pon el encabezado como en la foto»; «el nombre del día completo y abajo el número»): la cabecera de
+  // siempre (logo y «TURNOS») y, en «Ver más días», «Martes» y debajo «29». En false, sin cabecera y «Mar 29».
+  var CONSERJE_CABECERA = true, DIA_COMPLETO = true;
   function hojaTurno(t) {
     U.abrirHoja(t.comunidad, h('div', { clase: 'cs-hoja', id: 'cs-hoja' },
       h('p', { clase: 'cs-sub', texto: U.mayus(U.fechaBanda(t.fecha)) + ' · ' + t.desde + ' a ' + t.hasta }),
@@ -231,7 +234,7 @@
     ahora = ahora || new Date();
     var hoy = CU.clave(ahora), manana = CU.sumar(hoy, 1);
     cont.innerHTML = '';
-    cont.className = 'vista conserje' + (CONSERJE_SIMPLE ? ' simple' : '');
+    cont.className = 'vista conserje' + (CONSERJE_SIMPLE ? ' simple' + (CONSERJE_CABECERA ? ' con-cab' : '') : '');
     cont.appendChild(h('div', { clase: 'tit' }, h('h1', { texto: datos.persona || datos.nombre || '' })));
     var cuerpo = h('div', { clase: 'cuerpo' });
     cont.appendChild(cuerpo);
@@ -372,7 +375,7 @@
         lista.appendChild(h('div', { clase: 'semana-sep', texto: 'Semana del ' + ini + ' al ' + U.diaMesC(fin) }));
       }
       var ts = delDia(datos, k);
-      var dia = h('div', { clase: 'd' }, U.diaCorto(k) + ' ', h('b', { texto: String(U.deClave(k).getDate()) }));
+      var dia = h('div', { clase: 'd' }, CONSERJE_SIMPLE && DIA_COMPLETO ? h('span', { texto: U.mayus(U.diaNombre(k)) }) : U.diaCorto(k) + ' ', h('b', { texto: String(U.deClave(k).getDate()) }));
       if (ts.length) ts.forEach(function (t, i) {
         lista.appendChild(h('div', { clase: 'fila' + (cambiados[k] ? ' cambiado' : '') }, i ? h('div', { clase: 'd' }) : dia,
           h('div', { clase: 'c', texto: t.comunidad }), h('div', { clase: 'h', texto: t.desde + (SIN_DIRECCION ? ' a ' : ' – ') + t.hasta })));

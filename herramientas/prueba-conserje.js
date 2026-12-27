@@ -35,14 +35,15 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   // 1 · Lo que ve un conserje de verdad: dos días y «Ver más días»; nada más.
   let p = await pantalla('27T18:00:00', SEMANA, { cap: 'p1-real' });
   son(await p.dias(), 'Hoy | 20:00 a 8:00 | Edificio Sur // Mañana | 22:30 a 8:30 | Edificio Sur', 'hoy y mañana');
-  ok(!await p.locator('#cab').isVisible() && !/Antonio|Fichar|diciembre|Edificio Norte/.test(await p.locator('#app').innerText().then((t) => t.replace(/^Antonio Ejemplo/, ''))), 'sin cabecera, nombre, fechas ni fichar');
+  ok(await p.locator('#cab #logo').isVisible() && !await p.locator('#yo').isVisible() && (await p.locator('#cab').boundingBox()).height < 80 && !/Antonio|Fichar|diciembre|Edificio Norte/.test(await p.locator('#app').innerText().then((t) => t.replace(/Antonio Ejemplo/, ''))), 'con cabecera y sin botones (el nombre, solo para lectores de pantalla); sin, fechas ni fichar');
   const ver = await p.locator('#cons-ver').boundingBox();
   ok(await p.locator('#cons-ver').innerText() === 'Ver más días' && ver.y + ver.height <= 761 && await p.evaluate(() => document.documentElement.scrollHeight) <= 761, 'todo cabe sin deslizar: ' + JSON.stringify(ver));
   ok(await p.ancho(), 'nada se sale');
   // Ver más días: desde pasado mañana, y «Atrás» lo pliega.
   await p.click('#cons-ver'); await p.waitForTimeout(500);
   const lista = (await p.locator('#cons-proximos').innerText()).replace(/\s*\n+\s*/g, ' ');
-  ok(/29.*Edificio Norte.*7:00 a 15:00/.test(lista) && /31 Edificio Sur/.test(lista) && !/22:30/.test(lista) && await p.locator('#cons-ver').innerText() === 'Ver menos días', 'los demás días: ' + lista.slice(0, 90));
+  ok(/Martes 29.*Edificio Norte.*7:00 a 15:00/.test(lista) && /Miércoles 30.*Jueves 31.*Edificio Sur/.test(lista) && !/22:30/.test(lista) && await p.locator('#cons-ver').innerText() === 'Ver menos días', 'los demás días: ' + lista.slice(0, 90));
+  ok(await p.$$eval('#cons-proximos .d', (x) => x.every((d) => { const a = d.children[0].getBoundingClientRect(), b = d.children[1].getBoundingClientRect(); return b.top >= a.bottom - 1 && a.right <= d.parentElement.querySelector('.h').getBoundingClientRect().left; })), 'el número debajo del día y sin montarse');
   await p.screenshot({ path: CAP + '/p2-mas-dias.png' });
   await p.goBack().catch(() => 0); await p.waitForTimeout(200); ok(!await p.locator('#cons-proximos').isVisible(), '«Atrás» vuelve a plegarlos');
   // v0.72 · Debajo de cada día, «Clima» y «Cómo llegar» en una línea; el turno ya no se toca.
@@ -79,8 +80,8 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   ok(await p.locator('#cons-cambio').isVisible() && await p.locator('.cs-dia.cambiado').count() === 1, 'aviso de cambio y mañana marcado');
   await p.click('#cons-entendido'); ok(await p.locator('.cambiado').count() === 0 && await p.evaluate(() => window._visto) === 1, '«Entendido» lo quita y lo guarda'); await p.context().close();
   // 8 · Letra del móvil al 130 % y un nombre largo.
-  p = await pantalla('27T18:00:00', [T(27, '17:30', '22:30', { comunidad: 'Residencial Jardines de la Constitución' }), T(28, '22:30', '10:30')], { letra: true, vista: 'previa', cap: 'p8-grande' });
-  ok(await p.ancho(), 'con letra grande y nombre largo nada se sale'); await p.context().close();
+  p = await pantalla('27T18:00:00', [T(27, '17:30', '22:30', { comunidad: 'Residencial Jardines de la Constitución' }), T(28, '22:30', '10:30'), T(30, '17:30', '22:30', { comunidad: 'Residencial Jardines de la Constitución' })], { letra: true, vista: 'previa', cap: 'p8-grande' });
+  ok(await p.ancho(), 'con letra grande y nombre largo nada se sale'); await p.click('#cons-ver'); await p.waitForTimeout(400); ok(await p.ancho(), 'ni la lista'); await p.screenshot({ path: CAP + '/p9-grande-dias.png' }); await p.context().close();
   await b.close(); srv.close();
   ok(!errores.length, 'errores de la página: ' + errores.join(' | '));
   if (fallan) { console.log('CONSERJE_FALLA ' + fallan + ' de ' + n); process.exit(1); }
