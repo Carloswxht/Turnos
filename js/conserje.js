@@ -230,6 +230,30 @@
     return caja;
   }
 
+  // v0.74 (Carlos, 27 dic: «que el horario más grande no quede de 2 renglones, sino siempre de un renglón»): si alguna hora no cabe
+  // (letra grande del móvil, pantalla estrecha), baja lo justo, y todas las de su bloque a la vez para que sigan iguales.
+  var HORA_UN_RENGLON = true, vigia = null;
+  function ajustarHoras(cont) {
+    var lista = cont.querySelector('#cons-proximos');
+    if (lista) lista.classList.remove('estrecha');
+    ['.cs-h', '#cons-proximos .fila > .h'].forEach(function (sel) {
+      var xs = [].slice.call(cont.querySelectorAll(sel)).filter(function (x) { return !x.querySelector('.pill'); }), f = 1;
+      xs.forEach(function (x) { x.style.fontSize = ''; });
+      if (!xs.length || !xs[0].getBoundingClientRect().width) return;   // la lista, plegada
+      var base = parseFloat(getComputedStyle(xs[0]).fontSize), r = document.createRange();
+      var medir = function () { f = 1; xs.forEach(function (x) { r.selectNodeContents(x); f = Math.min(f, x.getBoundingClientRect().width / r.getBoundingClientRect().width); }); };
+      medir();
+      if (f < .8 && lista && lista.contains(xs[0])) { lista.classList.add('estrecha'); medir(); }   // quedaría pequeña: debajo del día
+      if (f < 1) xs.forEach(function (x) { x.style.fontSize = Math.floor(base * f * 10 - 1) / 10 + 'px'; });
+    });
+  }
+  function vigilarHoras(cont) {
+    if (!HORA_UN_RENGLON) return;
+    ajustarHoras(cont);
+    if (vigia) vigia.disconnect();
+    if (raiz.ResizeObserver) { vigia = new raiz.ResizeObserver(function () { ajustarHoras(cont); }); [].forEach.call(cont.querySelectorAll('.cs-h, #cons-proximos'), function (x) { vigia.observe(x); }); }
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { ajustarHoras(cont); });
+  }
   function pintar(cont, datos, ahora) {
     ahora = ahora || new Date();
     var hoy = CU.clave(ahora), manana = CU.sumar(hoy, 1);
@@ -420,7 +444,7 @@
     }
     // v0.20.2 (Carlos: «debajo de ver mis próximos turnos, quita el resto. Solo pon una línea gris claro… al final de la
     // pantalla»): sin el aviso ni la versión, solo una línea fina. En false, como antes.
-    if (CONSERJE_SIMPLE) return;
+    if (CONSERJE_SIMPLE) { vigilarHoras(cont); return; }
     if (PIE_SOLO_LINEA) { cuerpo.appendChild(h('div', { clase: 'cons-fin', 'aria-hidden': 'true' })); return; }
     cuerpo.appendChild(h('p', { clase: 'aviso-pie', texto: 'Si su encargado cambia algo, lo verá aquí.' }));
     cuerpo.appendChild(h('p', { clase: 'version', texto: window.TURNOS_FIRMA || '' }));   // v0.10.16: la versión, al final
