@@ -1,6 +1,6 @@
 # PLATAFORMA · las bases de todo el plan de autonomIA Lab
 
-> **Versión de las bases: 28 (25 dic 2026).** Al empezar una sesión, comparar este número con la copia maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`); si la de aquí es más antigua, copiarse la maestra como dice «Cómo se actualiza este archivo» antes de trabajar. Cada cambio en este archivo sube el número.
+> **Versión de las bases: 29 (26 dic 2026).** Al empezar una sesión, comparar este número con la copia maestra (`https://raw.githubusercontent.com/Carloswxht/AutonomIA-Lab/main/PLATAFORMA.md`); si la de aquí es más antigua, copiarse la maestra como dice «Cómo se actualiza este archivo» antes de trabajar. Cada cambio en este archivo sube el número.
 >
 > **Archivo común a todos los repositorios de autonomIA Lab.** Es idéntico en cada uno (`AutonomIA-Lab`, `multibar-platform`, `gymbro`, `SueloPro`, `Sueloslagiralda-web`, `Turnos` y los que vengan). La **copia maestra** está en el repositorio `AutonomIA-Lab` y solo se cambia allí; cada repositorio se copia la maestra él mismo. Lo propio de cada producto va en el `CLAUDE.md` de su repositorio, no aquí.
 
@@ -159,6 +159,18 @@ Por qué: las páginas van en GitHub Pages (no usa Cloudflare), pero los datos v
 - **Además, antes del primer cliente de pago:** un servidor propio en Europa fuera de Cloudflare delante de Supabase (Hetzner u otro proveedor europeo; `docs/publicar.md` de `AutonomIA-Lab`), para que los bloqueos no corten los datos; lo prepara la sesión de `autonomialab` con el «sí» de Carlos. Y probar todas las apps un día de partido con datos móviles.
 - **Cómo se pone en marcha:** al copiarse estas bases, cada sesión revisa su app contra estos 8 puntos **con prioridad sobre lo demás** y se lo propone a Carlos en una línea («Sin internet v28: la app no abre sin red y no guarda la cola. ¿Lo hago?»); lo hace con su «sí», empezando por lo que la gente usa a diario. Encargo para el `CLAUDE.md` de cada producto: «la app funciona sin internet (bases v28, obligatorio)». Las apps nuevas (Rutas y las que vengan) lo cumplen desde el primer día.
 
+## Decisiones del 26 dic (Carlos): entrar con la cuenta de Google (OBLIGATORIO en todas las apps)
+Hecho primero en Turnos (15 dic, v0.10.25). La guía detallada, con el código y lo comprobado, está en `docs/entrar-con-google.md` de `Turnos` (público: `https://raw.githubusercontent.com/Carloswxht/Turnos/main/docs/entrar-con-google.md`). Desde ahora, en todas las apps (app, panel del dueño y `/plataforma/`):
+1. **El ajuste común ya está hecho y no se repite** (15 dic): proyecto de Google Cloud «autonomIA Lab» y Google encendido en Supabase (Authentication → Sign In / Providers). Una sola clave de Google sirve para todas las apps porque todas usan `autonomialab-db`. El secreto de Google solo vive en Supabase y lo pega Carlos: nunca en un repositorio ni en el chat.
+2. **Pantalla de entrar:** arriba **«Acceder con Google»** (botón blanco con la «G» de colores; es el texto que pide Google) y debajo **«Otro método de ingreso»**, que abre el correo y la contraseña de siempre con «He olvidado mi contraseña». **La contraseña se mantiene siempre** (correos que no son de Google, cuentas con «+»).
+3. **Solo entra quien su negocio ya dio de alta con ese correo.** Supabase une sola la cuenta de Google con la que ya existe si el correo es el mismo: misma persona, mismo negocio, mismo rol, nada nuevo en `comun`. Un Gmail sin acceso (sin fila en `comun.usuarios`) no ve nada: la app le dice «Este correo no tiene acceso» y cierra la sesión. Nunca se crean accesos desde Google.
+4. **Las direcciones con «+» (`nombre+rol@gmail.com`) no sirven con Google**, que da siempre el Gmail real: siguen con contraseña (también las cuentas de plataforma de Carlos). Para que alguien entre con Google, su acceso se da con su Gmail real.
+5. **Vuelve al enlace de su negocio** (`redirectTo` con el slug, Regla 1 del 13 dic) y la vuelta de Google no deja pantallas fantasma en el historial (bases v27, fallo F7). Si Google está apagado o no hay red, la app enseña el formulario de siempre (bases v28).
+6. **Interruptor para apagarlo sin borrar nada** (en Turnos, `ENTRAR_GOOGLE` en `js/app.js`).
+7. **Pruebas fijas (bases v22):** entrar con Google con un Gmail dado de alta; con un Gmail sin acceso (aviso y sesión cerrada); con Google apagado (sale el formulario); dar atrás después de volver de Google; y con la app instalada en la pantalla de inicio.
+- **Privacidad:** la de cada app y la de `autonomialab.es` dicen que se puede entrar con Google y que se reciben el nombre y el correo (revisarlo con el asesor).
+- **Cómo se pone en marcha:** como en la v22, la v24, la v27 y la v28, cada sesión al copiarse estas bases revisa su app contra estos 7 puntos y se lo propone a Carlos en una línea («Google v29: aún no se puede entrar con Google. ¿Lo hago?»); lo hace con su «sí». Encargo para el `CLAUDE.md` de cada producto: «entrar con la cuenta de Google (bases v29, obligatorio)». Las apps nuevas (Rutas, Fichaje y las que vengan) lo cumplen desde el primer día.
+
 ## Repositorios, dominios y sesiones
 - `Carloswxht/multibar-platform` → MultiBar, `https://carta.autonomialab.es` (GitHub Pages).
 - `Carloswxht/gymbro` (antes `war300`, renombrado por Carlos el 19 oct) → Gymbro, `https://gymbro.autonomialab.es` (GitHub Pages).
@@ -202,6 +214,7 @@ Por qué: las páginas van en GitHub Pages (no usa Cloudflare), pero los datos v
 6. Subdominio en DonDominio (CNAME `nombre` → `carloswxht.github.io`) y GitHub Pages con dominio propio y HTTPS; añadir `https://<subdominio>/**` a las Redirect URLs de Supabase.
 7. Desde su sesión: `public.marca_correo_<tipo>` (correos con la imagen de cada negocio) y `public.es_dueno_<tipo>` (el dueño entra en la web), como dicen las «Decisiones del 23–24 oct» y del 24–25 oct.
    - **Y además (13 dic),** desde su sesión, como dicen las «Decisiones del 13 dic»: antes de diseñar, mirar (solo leer) cómo lo hacen los demás productos; `public.marca_publica_<tipo>(p_slug)` (anon, solo nombre, color y logo; vacío si no existe o está de baja), enlaces con el slug a la app y al panel con la imagen antes de entrar, «Copiar enlaces» en la ficha de cada negocio de su `/plataforma/` y el correo de contraseña al enlace del negocio.
+   - **Y además (26 dic):** entrar con la cuenta de Google desde el primer día, como dicen las «Decisiones del 26 dic».
 8. **Registrarlo:** la sesión del producto deja en su `CLAUDE.md` «Para llevar a las bases» (fila del registro y ficha para la web) y Carlos dice en la sesión de `autonomialab`: «registra el producto X». Esa sesión lee el repositorio del producto (solo leer), añade la fila al registro, sube la versión de este archivo y pone el producto en la web; cada repositorio se copia las bases nuevas al empezar su próxima sesión.
 9. Desde entonces se trabaja en **su propia sesión** de Claude Code.
 
