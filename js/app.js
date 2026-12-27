@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.66';
+  var VERSION = '0.67';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -346,6 +346,8 @@
     modo = m; rol = r; esperandoRed = false;
     limpiarPantalla(); pintarSinRed();
     firma(modo === 'ejemplo' ? 'Ejemplo · ' : '');
+    // v0.67: pedir que la pongan en la pantalla de inicio (js/instalar.js), solo con su cuenta.
+    if (window.TurnosInstalar) window.TurnosInstalar.entro(function () { return modo === 'cuenta' && !!rol && !vistaComo; });
     if (modo === 'ejemplo') { marcaDeCuenta = true; marcaProducto(); }
     if (rol === 'conserje') return conserje();
     if (rol === 'tareas') return pantallaTareas();
