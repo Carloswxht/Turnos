@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.67';
+  var VERSION = '0.68';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -177,7 +177,7 @@
   }
   function pantallaEntrar(motivo) {
     Voz.callar(); Voz.parar();
-    yo = null; rol = null; vistaComo = null; yoReal = null; esperandoRed = false;
+    yo = null; rol = null; vistaComo = null; yoReal = null; esperandoRed = false; M.deCuenta(null);
     if (B) B.olvidarCopias();   // v0.66: sin cuenta no quedan datos suyos en el móvil
     pintarSinRed();
     $('vercomo').hidden = true; document.body.classList.remove('viendo-como');
@@ -294,7 +294,7 @@
     B.llamar('yo_turnos').then(function (y) {
       if (!y || y.otra_cuenta) { M.olvidar(); marcaProducto(); return B.cliente.auth.signOut().then(function () { pantallaEntrar(y ? 'Esta cuenta no es de esta app.' : 'Este correo no tiene acceso a la app. Pida a su empresa que le dé acceso con este mismo correo.'); }); }
       yo = y;
-      marcaDeCuenta = true; ponerMarca(yo.marca, true);
+      marcaDeCuenta = true; M.deCuenta(yo.empresa && yo.empresa.slug); ponerMarca(yo.marca, true);
       if (!yo.activo) return pantallaEntrar(B.mensaje('CUENTA_DESACTIVADA'));
       var r = queVe();
       if (!r) return pantallaEntrar('Esta cuenta aún no tiene nada que ver. Hable con el dueño de la empresa.');

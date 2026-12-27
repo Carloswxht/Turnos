@@ -27,7 +27,8 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
       const u = new URL(rt.request().url()), f = u.pathname.split('/').pop(), json = (x) => rt.fulfill({ contentType: 'application/json', body: JSON.stringify(x) });
       if (!m.red) return rt.abort('internetdisconnected');
       if (rt.request().method() === 'OPTIONS') return rt.fulfill({ status: 204 });
-      if (f === 'yo_turnos') return json(Object.assign({ usuario_id: 1, nombre: 'Carlos', activo: true, marca: { nombre: 'Prueba', color: '#0E3A5F' } }, ROLES[rol]));
+      if (f === 'manifiesto_turnos') { m.leidos = (m.leidos || 0) + 1; m.slug = u.searchParams.get('p_slug'); return o.sinManifiesto ? rt.abort() : json({ name: o.empresa || 'Prueba', icons: o.icono ? [{ src: o.icono }] : [{ src: 'https://turnos.autonomialab.es/icons/icono-192.png' }, { src: 'x' }, { src: 'y' }] }); }
+      if (f === 'yo_turnos') return json(Object.assign({ usuario_id: 1, nombre: 'Carlos', activo: true, empresa: { nombre: 'Prueba', slug: 'prueba' }, marca: { nombre: 'Prueba', color: '#0E3A5F' } }, ROLES[rol]));
       if (f === 'datos_turnos') return json({ negocio: 'Prueba', franjas: {}, comunidades: [{ id: 1, nombre: 'Edificio Sur', activo: true }], trabajadores: [{ id: 1, nombre: 'Ana Uno', activo: true }], fijos: [], cambios: [], puestos: [], festivos: [], meses: [], meses_com: [], dia: [{ id: 1, fecha: hoy, comunidad_id: 1, trabajador_id: 1, desde: '07:00', hasta: '15:00' }] });
       if (f === 'mis_turnos_turnos') return json({ persona: 'Luis Prueba', franjas: {}, ausencias: [], turnos: [{ fecha: hoy, franja: 'manana', desde: '00:00', hasta: '23:59', comunidad: 'Edificio Sur' }] });
       if (f === 'equipo_turnos') return json({ miembros: [], roles: [] });
@@ -83,6 +84,19 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
   no('tocando la pantalla', 'conserje', 'iphone', {}, (m) => { m.toca = setInterval(() => m.p.mouse.click(195, 700).catch(() => clearInterval(m.toca)), 1000); });
   casos.push(async () => { const m = await movil('conserje', 'iphone', { antes: { veces: 1, cuando: Date.now() - 1000 } }); ok('pasados los 3 días', 'lo vuelve a pedir', await m.sale(9000)); const d = await m.dato(); ok('pasados los 3 días', 'y luego a los 7', d.veces === 2 && Math.round((d.cuando - Date.now()) / 86400000) === 7, d); await m.fin(); });
   casos.push(async () => { const m = await movil('dueno', 'iphone', { antes: { hecha: true } }); await m.p.click('#yo'); await m.p.click('[data-m=instalar]'); ok('desde el perfil', 'siempre a mano', await m.sale(1000)); await m.p.goBack(); await espera(300); ok('desde el perfil', '«Atrás» la cierra', await m.p.evaluate(() => document.getElementById('velo').hidden)); await m.fin(); });
+
+  // v0.68: el icono de la empresa también en el iPhone (apple-touch-icon), y nunca el de otra.
+  const SUYO = 'https://ejemplo.supabase.co/storage/iconos/25-a.png';
+  const icono = (caso, nav, o, espero, lee) => casos.push(async () => { const m = await movil('conserje', nav, Object.assign({ ruta: '?e=prueba' }, o)); await m.p.waitForSelector('text=Edificio Sur'); await espera(700);
+    const x = await m.p.evaluate(() => document.querySelector('link[rel="apple-touch-icon"]').href); ok('icono: ' + caso, 'el que toca', x.endsWith(espero), x);
+    ok('icono: ' + caso, 'lecturas', lee ? m.leidos >= 1 : !m.leidos, m.leidos); await m.fin(); });
+  const LA_T = '/icons/icono-180.png';
+  icono('iPhone con icono propio', 'iphone', { icono: SUYO }, SUYO, true); icono('Chrome en iPhone', 'chromeIos', { icono: SUYO }, SUYO, true);
+  icono('iPhone sin icono propio', 'iphone', {}, LA_T, true); icono('cuenta de otra empresa', 'iphone', { icono: SUYO, empresa: 'Otra' }, LA_T, true);
+  icono('la base no contesta', 'iphone', { sinManifiesto: true }, LA_T, true); icono('icono que no es https', 'iphone', { icono: 'http://x/y.png' }, LA_T, true);
+  icono('iPhone abierto sin el enlace', 'iphone', { icono: SUYO, ruta: '' }, SUYO, true); icono('Android no lo necesita', 'android', { icono: SUYO }, LA_T, false);
+  casos.push(async () => { const m = await movil('conserje', 'iphone', { icono: SUYO, ruta: '?e=otra-empresa' }); await m.p.waitForSelector('text=Edificio Sur'); await espera(700);
+    ok('icono: enlace de otra empresa', 'manda la cuenta', m.slug === 'prueba', m.slug); await m.fin(); });
 
   const cola = casos.slice(); await Promise.all(Array.from({ length: 6 }, async () => { while (cola.length) { const f = cola.shift(); try { await f(); } catch (e) { mal.push('CAYÓ: ' + f.toString().slice(0, 90) + ' → ' + e.message.slice(0, 200)); } } }));
   console.log('✓ ' + bien + ' comprobaciones en ' + casos.length + ' móviles'); mal.concat(errores).forEach((x) => console.log('✗ ' + x));

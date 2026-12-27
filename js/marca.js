@@ -69,7 +69,13 @@
   // v0.17: se recuerda el enlace de la empresa en este móvil (para el manifiesto, aunque luego se abra sin él).
   var CLAVE_SLUG = 'turnos-enlace';
   try { if (SLUG) localStorage.setItem(CLAVE_SLUG, SLUG); } catch (x) { /* nada */ }
-  function slugConocido() { if (SLUG) return SLUG; try { var s = localStorage.getItem(CLAVE_SLUG) || ''; return /^[a-z0-9][a-z0-9-]{1,39}$/.test(s) ? s : null; } catch (x) { return null; } }
+  // v0.68: al entrar manda la cuenta (yo_turnos da su enlace): vale aunque abriera sin él o con el de otra empresa.
+  var slugCuenta = null;
+  function deCuenta(s) {
+    slugCuenta = /^[a-z0-9][a-z0-9-]{1,39}$/.test(s || '') ? s : null;
+    try { if (slugCuenta) localStorage.setItem(CLAVE_SLUG, slugCuenta); } catch (x) { /* nada */ }
+  }
+  function slugConocido() { if (slugCuenta) return slugCuenta; if (SLUG) return SLUG; try { var s = localStorage.getItem(CLAVE_SLUG) || ''; return /^[a-z0-9][a-z0-9-]{1,39}$/.test(s) ? s : null; } catch (x) { return null; } }
   function enlace() { return SLUG; }
   // La misma página con el enlace de la empresa (para la vuelta de los correos).
   function conEnlace(ruta) { return ruta + (SLUG ? '?e=' + SLUG : ''); }
@@ -82,6 +88,31 @@
 
   // El acceso directo del móvil lleva el nombre de la empresa (p. ej. «Timón»), no «Turnos»:
   // título de la página, título para iPhone y un manifiesto hecho al momento con su nombre y su enlace.
+  // v0.68: el iPhone no mira el icono del manifiesto si la página lleva apple-touch-icon, y ese era siempre la «T».
+  // Se lee el mismo manifiesto y se pone ahí el icono de la empresa; sin icono propio o sin red, sigue la «T».
+  var ICONO_IPHONE = true, iconoLeido = null, iconoT = null;
+  function esIphone() { return /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1); }
+  function ponerIconoIphone(src) {   // sin src (o si no es https), la «T» de Turnos
+    var l = document.querySelector('link[rel="apple-touch-icon"]');
+    if (!l || !ICONO_IPHONE || !esIphone()) return;
+    if (!iconoT) iconoT = l.href;
+    l.href = /^https:\/\//.test(src || '') ? src : iconoT;
+  }
+  function iconoIphone(url, nombre) {
+    if (!ICONO_IPHONE || !esIphone()) return;
+    if (!url) { iconoLeido = null; ponerIconoIphone(null); return; }
+    var cual = url + ' ' + nombre;
+    if (iconoLeido === cual) return;
+    iconoLeido = cual;
+    fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (m) {
+      if (iconoLeido !== cual) return;
+      // Nunca el icono de otra empresa: si entró una cuenta de otra distinta a la del enlace, la «T».
+      // Sin icono propio, el manifiesto trae los de Turnos (varios): la «T» de 180 px de siempre.
+      var suyo = m && m.name === nombre && m.icons && m.icons.length === 1;
+      ponerIconoIphone(suyo ? m.icons[0].src : null);
+    }).catch(function () { if (iconoLeido === cual) iconoLeido = null; });   // sin red: se prueba otra vez
+  }
+
   var manifiestoBase = null;
   var MANIFIESTO_BASE = true;
   function instalable(marca) {
@@ -101,6 +132,7 @@
       var tb = raiz.TurnosBase, slug = slugConocido();
       var url = (slug && tb && tb.url && tb.clave) ? tb.url + '/rest/v1/rpc/manifiesto_turnos?p_slug=' + encodeURIComponent(slug) + '&apikey=' + encodeURIComponent(tb.clave) : manifiestoBase;
       if (link.href !== url) link.href = url;
+      iconoIphone(url !== manifiestoBase ? url : null, nombre);
       return;
     }
     var base = new URL('./', manifiestoBase).href;
@@ -122,5 +154,5 @@
 
   raiz.TurnosMarca = { AZUL: AZUL, aplicar: aplicar, guardar: guardar, guardada: guardada, olvidar: olvidar,
     contrasteBlanco: contrasteBlanco, valido: valido, inicial: inicial, enlace: enlace, conEnlace: conEnlace, delEnlace: delEnlace,
-    instalable: instalable };
+    instalable: instalable, ponerIconoIphone: ponerIconoIphone, deCuenta: deCuenta };
 })(this);
