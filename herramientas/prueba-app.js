@@ -302,8 +302,11 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     titulo: document.querySelector('.conserje h1') && document.querySelector('.conserje h1').textContent,
     cabecera: document.getElementById('quien').textContent,
     pestanas: !document.getElementById('tabs').hidden, circulo: !document.getElementById('yo').hidden, micro: !document.getElementById('preguntar').hidden,
-    hoy: (document.querySelector('#cons-tabla .ctab-t, .hero') || {}).innerText, mapa: ((document.querySelector('.enlace-mapa, .hero .ir, .mapa') || {}).href || null),
+    hoy: (document.querySelector('#cons-tabla .cs-dia, #cons-tabla .ctab-t, .hero') || {}).innerText,
     otros: ['Pepa', 'Antonio', 'Rafael', 'Manuel', 'Lola', 'Carmen', 'Rocío', 'Javier', 'Paco'].filter((n) => document.body.innerText.includes(n)) }));
+  // v0.71: el mapa y el clima, al tocar un turno (si hoy o mañana tiene alguno).
+  if (res.conserje.otros.length || !res.conserje.hoy) errores.push('conserje: ' + JSON.stringify(res.conserje));
+  if (await c.locator('button.cs-turno').count()) { await c.locator('button.cs-turno').first().click(); res.conserje.mapa = await c.locator('.cs-hoja .como-llegar').getAttribute('href'); await c.click('#cs-cerrar'); await c.waitForTimeout(300); if (!/google/.test(res.conserje.mapa || '')) errores.push('mapa: ' + res.conserje.mapa); }
   // El dueño le pone un permiso mañana: el conserje lo ve al volver a abrir.
   const manana = (await db.query(`select to_char((now() at time zone 'Europe/Madrid')::date + 1, 'YYYY-MM-DD') d`)).rows[0].d;
   await pestana(d, 'cambios');
@@ -363,7 +366,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#vercomo-volver'); await d.waitForTimeout(700);
   await verComo('conserje', 'Luis Moreno');
   res.verConserje = { banda: await d.locator('#vercomo').innerText(), titulo: await d.locator('.conserje h1').innerText(),
-    hoy: await d.locator('#cons-tabla .ctab-t >> nth=0').innerText().catch(() => null), igualQueLuis: (await d.locator('#vista').innerText().catch(() => 'a')) === (await c.locator('#vista').innerText().catch(() => 'b')),
+    hoy: await d.locator('#cons-tabla .cs-dia >> nth=0').innerText().catch(() => null), igualQueLuis: (await d.locator('#vista').innerText().catch(() => 'a')) === (await c.locator('#vista').innerText().catch(() => 'b')),
     manana: (await d.locator('#cons-tabla').innerText()).replace(/\n+/g, ' | ') };
   await d.screenshot({ path: CAP + '/e4-ver-como-conserje.png', fullPage: true });
   await d.click('#vercomo-volver'); await d.waitForTimeout(900);
