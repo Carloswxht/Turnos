@@ -3938,6 +3938,9 @@
       h('div', { clase: 'pm-quien' }, h('b', { texto: yo.nombre || '' }), h('span', { texto: (yo.rol || '') + (yo.email ? ' · ' + yo.email : '') })));
     if (opcionesAjustes().length) pm.appendChild(h('button', { type: 'button', clase: 'pm-b', 'data-m': 'ajustes', role: 'menuitem',
       onclick: function () { cerrarPerfil(); ir('ajustes'); } }, ic('ajustes', 20), 'Ajustes'));
+    // v0.67: en el móvil y sin instalar, aquí siempre a mano.
+    if (window.TurnosInstalar && window.TurnosInstalar.sePuede()) pm.appendChild(h('button', { type: 'button', clase: 'pm-b', 'data-m': 'instalar', role: 'menuitem',
+      onclick: function () { cerrarPerfil(); window.TurnosInstalar.abrir(); } }, ic('casa', 20), 'Poner en la pantalla de inicio'));
     pm.appendChild(h('button', { type: 'button', clase: 'pm-b pm-salir', 'data-m': 'salir', role: 'menuitem',
       onclick: function () { cerrarPerfil(); preguntar({ titulo: '¿Cerrar sesión?', texto: 'Para volver a entrar en este móvil tendrá que acceder otra vez.', si: 'Cerrar sesión', peligro: true }, '¿Cerrar sesión en este móvil?').then(function (ok) { if (ok) ctx.salir(); }); } }, ic('salir', 20), 'Cerrar sesión'));
     var fondo = h('div', { clase: 'perfil-fondo', id: 'perfil-fondo', onclick: cerrarPerfil });
