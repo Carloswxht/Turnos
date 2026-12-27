@@ -39,11 +39,14 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   const ver = await p.locator('#cons-ver').boundingBox();
   ok(await p.locator('#cons-ver').innerText() === 'Ver más días' && ver.y + ver.height <= 761 && await p.evaluate(() => document.documentElement.scrollHeight) <= 761, 'todo cabe sin deslizar: ' + JSON.stringify(ver));
   ok(await p.ancho(), 'nada se sale');
+  // v0.73: el color de mañana acaba justo debajo de «Clima» y «Cómo llegar», y «Ver más días» va detrás.
+  const color = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return [Math.round(r('.cs-dia.otro').bottom - r('.cs-dia.otro .cs-acc').bottom), Math.round(r('#cons-ver').top - r('.cs-dia.otro').bottom)]; });
+  ok(color[0] >= 0 && color[0] <= 32 && color[1] === 0, 'el color de mañana no llena la pantalla: ' + color);
   // Ver más días: desde pasado mañana, y «Atrás» lo pliega.
   await p.click('#cons-ver'); await p.waitForTimeout(500);
   const lista = (await p.locator('#cons-proximos').innerText()).replace(/\s*\n+\s*/g, ' ');
   ok(/Martes 29.*Edificio Norte.*7:00 a 15:00/.test(lista) && /Miércoles 30.*Jueves 31.*Edificio Sur/.test(lista) && !/22:30/.test(lista) && await p.locator('#cons-ver').innerText() === 'Ver menos días', 'los demás días: ' + lista.slice(0, 90));
-  ok(await p.$$eval('#cons-proximos .d', (x) => x.every((d) => { const a = d.children[0].getBoundingClientRect(), b = d.children[1].getBoundingClientRect(); return b.top >= a.bottom - 1 && a.right <= d.parentElement.querySelector('.h').getBoundingClientRect().left; })), 'el número debajo del día y sin montarse');
+  ok(await p.$$eval('#cons-proximos .d', (x) => x.every((d) => { const a = d.children[0].getBoundingClientRect(), b = d.children[1].getBoundingClientRect(); return a.left >= d.parentElement.getBoundingClientRect().left && b.top >= a.bottom - 1 && Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) < 1 && a.right <= d.parentElement.querySelector('.h').getBoundingClientRect().left; })), 'el número debajo del día, centrado y sin montarse');
   await p.screenshot({ path: CAP + '/p2-mas-dias.png' });
   await p.goBack().catch(() => 0); await p.waitForTimeout(200); ok(!await p.locator('#cons-proximos').isVisible(), '«Atrás» vuelve a plegarlos');
   // v0.72 · Debajo de cada día, «Clima» y «Cómo llegar» en una línea; el turno ya no se toca.
