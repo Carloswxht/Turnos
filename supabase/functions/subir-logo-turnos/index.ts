@@ -21,6 +21,7 @@ const CORS = {
   'Access-Control-Max-Age': '86400',
 };
 const MAX_BYTES = 2 * 1024 * 1024;
+const TOPE_LECTURA = 20 * 1024 * 1024;
 const BUCKET = 'logos-turnos';
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 
@@ -40,6 +41,26 @@ export function vale(b: Uint8Array, mime: string): boolean {
   if (mime === 'image/jpeg') return b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
   if (mime === 'image/webp') return txt(0, 4) === 'RIFF' && txt(8, 4) === 'WEBP';
   return false;
+}
+
+// Lee el archivo. Si pasa de 2 MB devuelve null, pero lo termina de recibir (sin guardarlo): si se contesta antes de
+// recibirlo entero, Supabase no entrega la respuesta y quien lo manda se queda esperando (v0.69.1). Como mucho, 20 MB.
+async function leer(req: Request): Promise<Uint8Array | null> {
+  if (!req.body) return new Uint8Array(0);
+  const lector = req.body.getReader();
+  let trozos: Uint8Array[] = [], total = 0;
+  while (true) {
+    const { done, value } = await lector.read();
+    if (done) break;
+    total += value.length;
+    if (total <= MAX_BYTES) trozos.push(value); else trozos = [];
+    if (total > TOPE_LECTURA) { lector.cancel().catch(() => {}); break; }
+  }
+  if (total > MAX_BYTES) return null;
+  const b = new Uint8Array(total);
+  let i = 0;
+  for (const t of trozos) { b.set(t, i); i += t.length; }
+  return b;
 }
 
 // De quién es la sesión que manda la web (o '' si no hay o no vale).
@@ -94,10 +115,9 @@ export async function atender(req: Request): Promise<Response> {
   const pedido = (req.headers.get('x-negocio') || '').trim();
   if (pedido && !/^[1-9][0-9]{0,8}$/.test(pedido)) return fallo('FALTAN_DATOS');
 
-  if (Number(req.headers.get('content-length') || '0') > MAX_BYTES) return fallo('ARCHIVO_GRANDE', 413);
-  let bytes: Uint8Array;
-  try { bytes = new Uint8Array(await req.arrayBuffer()); } catch (_) { return fallo('FALTAN_DATOS'); }
-  if (bytes.length > MAX_BYTES) return fallo('ARCHIVO_GRANDE', 413);
+  let bytes: Uint8Array | null;
+  try { bytes = await leer(req); } catch (_) { return fallo('FALTAN_DATOS'); }
+  if (!bytes) return fallo('ARCHIVO_GRANDE', 413);
   if (!vale(bytes, mime)) return fallo('ARCHIVO_NO_VALIDO');
 
   const auth = await quien(req, url, clave);
