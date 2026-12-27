@@ -2023,3 +2023,11 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 /* v0.73 · Hoy y mañana, centrados enteros (la lista de «Ver más días» no: las horas van una debajo de otra). */
 .simple .cs-dia, .simple .cs-dia .cs-turno > * { text-align: center; }
 .simple .cs-dia .cs-turno > * { flex: 1; }
+
+/* v0.74 · La hora, siempre en un renglón (js/conserje.js la encoge lo justo si no cabe), y las líneas de «Ver más días», más oscuras. */
+.simple .cs-h, .simple .ctab-prox .lista .fila .h { white-space: nowrap; }
+.simple .ctab-prox { border-color: #BFC5CE; }
+.simple .ctab-prox .lista .fila { border-top-color: #BFC5CE; }
+.simple .ctab-prox.estrecha .lista .fila { grid-template-columns: minmax(0, 1fr); }
+.simple .ctab-prox.estrecha .lista .fila .d { grid-row: auto; flex-direction: row; align-items: baseline; gap: 7px; }
+.simple .ctab-prox.estrecha .lista .fila .h, .simple .ctab-prox.estrecha .lista .fila .c { grid-column: 1; }

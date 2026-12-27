@@ -87,7 +87,15 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   await p.click('#cons-entendido'); ok(await p.locator('.cambiado').count() === 0 && await p.evaluate(() => window._visto) === 1, '«Entendido» lo quita y lo guarda'); await p.context().close();
   // 8 · Letra del móvil al 130 % y un nombre largo.
   p = await pantalla('27T18:00:00', [T(27, '17:30', '22:30', { comunidad: 'Residencial Jardines de la Constitución' }), T(28, '22:30', '10:30'), T(30, '17:30', '22:30', { comunidad: 'Residencial Jardines de la Constitución' })], { letra: true, vista: 'previa', cap: 'p8-grande' });
-  ok(await p.ancho(), 'con letra grande y nombre largo nada se sale'); await p.click('#cons-ver'); await p.waitForTimeout(400); ok(await p.ancho(), 'ni la lista'); await p.screenshot({ path: CAP + '/p9-grande-dias.png' }); await p.context().close();
+  ok(await p.ancho(), 'con letra grande y nombre largo nada se sale'); await p.click('#cons-ver'); await p.waitForTimeout(400); ok(await p.ancho(), 'ni la lista');
+  // v0.74: la hora, en un renglón y sin salirse de su sitio, también con la letra a tope y en un móvil estrecho.
+  const renglon = () => p.$$eval('.cs-h, #cons-proximos .fila > .h', (xs) => xs.filter((x) => /\d a \d/.test(x.innerText)).map((x) => { const r = document.createRange(); r.selectNodeContents(x); const c = r.getBoundingClientRect(), b = x.getBoundingClientRect(); return [r.getClientRects().length === 1 && c.width <= b.width + .5, parseFloat(getComputedStyle(x).fontSize)]; }));
+  for (const [zoom, ancho] of [[1.3, 390], [1.5, 390], [1.3, 320], [1, 390]]) {
+    await p.addStyleTag({ content: '.conserje { zoom: ' + zoom + ' !important }' }); await p.setViewportSize({ width: ancho, height: 760 }); await p.waitForTimeout(200);
+    const r = await renglon(); ok(r.length === 3 && r.every((x) => x[0]) && r[0][1] === r[1][1] && r.every((x) => x[1] >= 17), 'la hora en un renglón, letra ' + zoom + ', ancho ' + ancho + ': ' + JSON.stringify(r));
+    if (zoom === 1.3) await p.evaluate(() => window.scrollTo(0, 0)), await p.screenshot({ path: CAP + '/h-' + ancho + '.png' }), ancho === 320 && (await p.locator('#cons-proximos').scrollIntoViewIfNeeded(), await p.waitForTimeout(100), await p.screenshot({ path: CAP + '/h-320-lista.png' }));
+    if (zoom === 1) ok(r[0][1] === 46 && r[2][1] === 22, 'con la letra normal no encoge'); }
+  await p.addStyleTag({ content: '.conserje { zoom: 1.3 !important }' }); await p.waitForTimeout(200); await p.locator('#cons-proximos').scrollIntoViewIfNeeded(); await p.screenshot({ path: CAP + '/p9-grande-dias.png' }); await p.context().close();
   await b.close(); srv.close();
   ok(!errores.length, 'errores de la página: ' + errores.join(' | '));
   if (fallan) { console.log('CONSERJE_FALLA ' + fallan + ' de ' + n); process.exit(1); }
