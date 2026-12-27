@@ -2020,3 +2020,6 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 .simple .ctab-prox .lista .fila .d b { font-size: 24px; line-height: 1.15; color: #14171C; }
 .simple .ctab-prox .lista .fila .h { grid-column: 2; line-height: 1.25; white-space: normal; }
 .simple .ctab-prox .lista .fila .c { grid-column: 2; padding-left: 0; line-height: 1.25; overflow-wrap: anywhere; }
+/* v0.73 · Hoy y mañana, centrados enteros (la lista de «Ver más días» no: las horas van una debajo de otra). */
+.simple .cs-dia, .simple .cs-dia .cs-turno > * { text-align: center; }
+.simple .cs-dia .cs-turno > * { flex: 1; }

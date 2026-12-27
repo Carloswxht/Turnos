@@ -42,6 +42,9 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   // v0.73: el color de mañana acaba justo debajo de «Clima» y «Cómo llegar», y «Ver más días» va detrás.
   const color = await p.evaluate(() => { const r = (s) => document.querySelector(s).getBoundingClientRect(); return [Math.round(r('.cs-dia.otro').bottom - r('.cs-dia.otro .cs-acc').bottom), Math.round(r('#cons-ver').top - r('.cs-dia.otro').bottom)]; });
   ok(color[0] >= 0 && color[0] <= 32 && color[1] === 0, 'el color de mañana no llena la pantalla: ' + color);
+  // v0.73: hoy y mañana, centrados; la lista de otros días, no.
+  const centros = () => p.$$eval('.cs-dia', (ds) => ds.flatMap((d) => { const w = document.createTreeWalker(d, 4), o = []; while (w.nextNode()) { const n = w.currentNode; if (!n.data.trim() || n.parentElement.closest('.cs-acc')) continue; const r = document.createRange(); r.selectNodeContents(n.parentElement); const b = r.getBoundingClientRect(); o.push(Math.round((b.left + b.right) / 2)); } return o; }));
+  const cen = await centros(); ok(cen.length >= 6 && cen.every((x) => Math.abs(x - 195) <= 2), 'hoy y mañana centrados: ' + cen);
   // Ver más días: desde pasado mañana, y «Atrás» lo pliega.
   await p.click('#cons-ver'); await p.waitForTimeout(500);
   const lista = (await p.locator('#cons-proximos').innerText()).replace(/\s*\n+\s*/g, ' ');
