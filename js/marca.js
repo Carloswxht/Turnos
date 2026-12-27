@@ -39,7 +39,7 @@
       a.style.background = color;
       a.style.color = legible ? '#fff' : '#15171A';
       var letra = document.createTextNode(inicial(marca.nombre));
-      if (marca.logo && /^https:\/\//.test(marca.logo)) {
+      if (marca.logo && /^(https:\/\/|blob:)/.test(marca.logo)) {   // blob: la vista previa del logo recién elegido (v0.69)
         var img = document.createElement('img');
         img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = marca.logo;
         img.onerror = function () { a.innerHTML = ''; a.appendChild(letra); a.classList.remove('con-logo'); };
@@ -113,6 +113,9 @@
     }).catch(function () { if (iconoLeido === cual) iconoLeido = null; });   // sin red: se prueba otra vez
   }
 
+  // v0.69: cambió el logo o el icono: se vuelve a leer cuál toca.
+  function releerIcono() { iconoLeido = null; }
+
   var manifiestoBase = null;
   var MANIFIESTO_BASE = true;
   function instalable(marca) {
@@ -154,5 +157,5 @@
 
   raiz.TurnosMarca = { AZUL: AZUL, aplicar: aplicar, guardar: guardar, guardada: guardada, olvidar: olvidar,
     contrasteBlanco: contrasteBlanco, valido: valido, inicial: inicial, enlace: enlace, conEnlace: conEnlace, delEnlace: delEnlace,
-    instalable: instalable, ponerIconoIphone: ponerIconoIphone, deCuenta: deCuenta };
+    instalable: instalable, ponerIconoIphone: ponerIconoIphone, releerIcono: releerIcono, deCuenta: deCuenta };
 })(this);

@@ -3772,11 +3772,11 @@
     var avatar = h('div', { clase: 'logo', 'aria-hidden': 'true' }), titulo = h('b');
     var aviso = h('p', { clase: 'nota', hidden: true, texto: 'Es un color claro: los botones usarán el azul de Turnos para que se lean bien.' });
     var nombre = entrada('nombre', m.nombre && m.nombre !== empresa ? m.nombre : '', 'text', { maxlength: 40, placeholder: empresa });
-    var logo = entrada('logo', m.logo || '', 'url', { inputmode: 'url', placeholder: 'https://…', autocapitalize: 'none', spellcheck: 'false' });
+    var logoVisto = m.logo || null;   // v0.69: el guardado o el que acaba de elegir
     var libre = h('input', { type: 'color', name: 'color_libre', 'aria-label': 'Otro color', title: 'Otro color' }); libre.value = color;
     var colores = h('div', { clase: 'colores' });
     function vistaPrevia() {
-      M.aplicar({ nombre: nombre.value.trim() || empresa, color: color, logo: logo.value.trim() || null }, { avatar: avatar, titulo: titulo });
+      M.aplicar({ nombre: nombre.value.trim() || empresa, color: color, logo: logoVisto }, { avatar: avatar, titulo: titulo });
       ctx.ponerMarca(yo.marca);   // la cabecera sigue con lo guardado hasta guardar
       aviso.hidden = M.contrasteBlanco(color) >= 4.5;
       Array.prototype.forEach.call(colores.children, function (b) { if (b.dataset.c) { b.classList.toggle('si', b.dataset.c === color); b.setAttribute('aria-pressed', String(b.dataset.c === color)); } });
@@ -3786,22 +3786,32 @@
     });
     colores.appendChild(libre);
     libre.addEventListener('input', function () { color = libre.value.toUpperCase(); vistaPrevia(); });
-    nombre.addEventListener('input', vistaPrevia); logo.addEventListener('change', vistaPrevia);
+    nombre.addEventListener('input', vistaPrevia);
     var err = h('p', { clase: 'error', hidden: true });
-    var boton = h('button', { type: 'submit', clase: 'btn', texto: 'Guardar' });
+    var boton = h('button', { type: 'submit', clase: 'btn', texto: 'Guardar nombre y color' });
     var f = h('form', { novalidate: true }, err,
       campo('Nombre en la app', nombre, 'Sale arriba en la app. Si lo deja vacío: ' + empresa + '.'),
-      h('div', { clase: 'campo' }, h('span', { texto: 'Color' }), colores), aviso,
-      campo('Logo (opcional)', logo, 'Dirección de la imagen, que empiece por https://. Sin logo, sale la inicial.'), h('div', { style: 'height:16px' }), boton);
+      h('div', { clase: 'campo' }, h('span', { texto: 'Color' }), colores), aviso, h('div', { style: 'height:16px' }), boton);
     f.addEventListener('submit', async function (ev) {
       ev.preventDefault(); err.hidden = true; boton.disabled = true;
       try {
-        yo.marca = await B.llamar('guardar_marca_turnos', { p: { nombre: nombre.value.trim(), color: color, logo: logo.value.trim() } });
+        yo.marca = await B.llamar('guardar_marca_turnos', { p: { nombre: nombre.value.trim(), color: color } });
         ctx.ponerMarca(yo.marca); U.avisar('Aspecto guardado. Su equipo lo verá al abrir la app.');
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
       boton.disabled = false;
     });
     c.appendChild(h('div', { clase: 'card vista-previa' }, avatar, h('div', { clase: 'q' }, titulo, h('span', { texto: 'Así la verá su equipo' }))));
+    // v0.69 (bases v24; Carlos, 27 dic: «Sí, hazlo del logo»): el dueño elige su logo entre las fotos del móvil.
+    // Se guarda aparte del nombre y el color, que se quedan como estén escritos.
+    c.appendChild(h('div', { clase: 'card', style: 'padding:14px 16px 16px' }, h('h2', { clase: 'logo-tit', texto: 'Su logo' }),
+      window.TurnosLogo.bloque({ h: h, btn: 'btn', sec: 'btn sec', actual: m.logo || null,
+        ver: function (u) { logoVisto = u; vistaPrevia(); },
+        poner: async function (u) {
+          yo.marca = await B.llamar('guardar_logo_turnos', { p_logo: u });
+          M.releerIcono(); ctx.ponerMarca(yo.marca); return yo.marca;
+        },
+        preguntar: function () { return preguntar({ titulo: '¿Quitar el logo?', texto: 'Volverá a salir la inicial de su empresa.', si: 'Quitar', peligro: true }, '¿Quitar el logo? Volverá a salir la inicial.'); },
+        avisar: function (t) { U.avisar(t + ' Su equipo lo verá al abrir la app.'); } })));
     c.appendChild(h('div', { clase: 'card', style: 'padding:4px 16px 18px' }, f));
     vistaPrevia();
   }
@@ -3850,6 +3860,7 @@
     var c = cuerpo();
     var nombreApp = (yo.marca && yo.marca.nombre) || yo.empresa.nombre;
     var actual = null, nuevo = null, nuevoUrl = null;
+    var suLogo = window.TurnosLogo.deIcono(yo.marca && yo.marca.logo);   // v0.69: sin icono propio, sale su logo
     var img = h('img', { alt: 'Icono de la app', id: 'icono-img', src: ICONO_T });
     var movil = h('div', { clase: 'ico-movil' }, h('div', { clase: 'ico-app' }, img), h('span', { clase: 'ico-nom', texto: nombreApp }));
     var estado = h('p', { clase: 'ico-estado', id: 'icono-estado' });
@@ -3860,19 +3871,20 @@
     var cancelar = h('button', { type: 'button', clase: 'btn sec', id: 'icono-cancelar', texto: 'Cancelar', hidden: true });
     var quitar = h('button', { type: 'button', clase: 'btn sec', id: 'icono-quitar', texto: 'Quitar el icono', hidden: true });
     function mostrar() {
-      img.src = nuevoUrl || actual || ICONO_T;
+      img.src = nuevoUrl || actual || suLogo || ICONO_T;
       estado.textContent = nuevo ? 'Así quedará. Si le gusta, pulse «Guardar este icono».'
-        : actual ? 'Este es el icono de su app.' : 'Ahora sale la «T» de Turnos.';
+        : actual ? 'Este es el icono de su app.' : suLogo ? 'Ahora sale su logo. Si quiere otro dibujo, elija una imagen.' : 'Ahora sale la «T» de Turnos.';
       elegir.hidden = !!nuevo; elegir.textContent = actual ? 'Cambiar la imagen' : 'Elegir una imagen';
       guardar.hidden = cancelar.hidden = !nuevo;
       quitar.hidden = !!nuevo || !actual;
     }
-    function soltar() { if (nuevoUrl) URL.revokeObjectURL(nuevoUrl); nuevo = null; nuevoUrl = null; }
-    elegir.addEventListener('click', function () { err.hidden = true; archivo.value = ''; archivo.click(); });
+    archivo.addEventListener('cancel', function () { if (!nuevo) img.removeAttribute('data-a-medias'); });
+    function soltar() { img.removeAttribute('data-a-medias'); if (nuevoUrl) URL.revokeObjectURL(nuevoUrl); nuevo = null; nuevoUrl = null; }
+    elegir.addEventListener('click', function () { err.hidden = true; archivo.value = ''; img.setAttribute('data-a-medias', ''); archivo.click(); });   // v0.69: la app no se recarga sola mientras elige
     archivo.addEventListener('change', async function () {
       var f = archivo.files && archivo.files[0]; if (!f) return;
       err.hidden = true;
-      try { soltar(); nuevo = await prepararIcono(f); nuevoUrl = URL.createObjectURL(nuevo); }
+      try { soltar(); nuevo = await prepararIcono(f); img.setAttribute('data-a-medias', ''); nuevoUrl = URL.createObjectURL(nuevo); }
       catch (x) { soltar(); err.textContent = 'Esa imagen no se puede abrir. Pruebe con otra (una foto o un PNG).'; err.hidden = false; }
       mostrar();
     });
@@ -3888,9 +3900,9 @@
       mostrar();
     });
     quitar.addEventListener('click', async function () {
-      if (!(await preguntar({ titulo: '¿Quitar el icono?', texto: 'Volverá a salir la «T» de Turnos.', si: 'Quitar', peligro: true }, '¿Quitar el icono? Volverá a salir la «T» de Turnos.'))) return;
+      if (!(await preguntar({ titulo: '¿Quitar el icono?', texto: suLogo ? 'Volverá a salir su logo.' : 'Volverá a salir la «T» de Turnos.', si: 'Quitar', peligro: true }, '¿Quitar el icono?'))) return;
       err.hidden = true; quitar.disabled = true;
-      try { actual = (await B.llamar('guardar_icono_turnos', { p_icono: null })).icono; window.TurnosMarca.ponerIconoIphone(null); U.avisar('Icono quitado.'); }
+      try { actual = (await B.llamar('guardar_icono_turnos', { p_icono: null })).icono; window.TurnosMarca.ponerIconoIphone(suLogo); U.avisar('Icono quitado.'); }
       catch (x) { err.textContent = B.mensaje(x); err.hidden = false; }
       quitar.disabled = false; mostrar();
     });
