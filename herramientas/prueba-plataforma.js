@@ -36,6 +36,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-13-turnos-enlaces.sql', { cwd: RAIZ });
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-13-turnos-roles.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-19-turnos-manifiesto.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+  for (const f of ['2026-12-19-turnos-icono', '2026-12-27-turnos-logo']) execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/' + f + '.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const llamadas = [], correos = [];
 
   async function supabaseFalso(route) {
@@ -118,7 +119,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.correos = correos.slice();
   await p.screenshot({ path: CAP + '/pl4-ficha-nueva.png' });
   res.fichaNueva = await p.locator('#hoja-titulo').innerText();
-  await p.click('#hoja button:has-text("Cancelar")'); await p.waitForTimeout(200);
+  await p.click('#hoja button:visible:has-text("Cancelar")'); await p.waitForTimeout(200);
   res.lista2 = await p.$$eval('.empresa b', (bs) => bs.map((b) => b.textContent));
 
   // 3b) Repetir la dirección corta da un aviso claro.
@@ -126,7 +127,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await p.fill('#hoja input[name=nombre]', 'Limpiezas Sur, S.L.'); await p.fill('#hoja input[name=dueno]', 'Otro'); await p.fill('#hoja input[name=email]', 'otro@sur.es');
   await p.click('#hoja button[type=submit]'); await p.waitForTimeout(500);
   res.slugRepetido = await p.locator('#hoja .error').innerText();
-  await p.click('#hoja button:has-text("Cancelar")');
+  await p.click('#hoja button:visible:has-text("Cancelar")');
 
   // 4) Cambiar el aspecto de la nueva (nombre en la app y otro color) y darla de baja.
   await p.click('.empresa:has-text("Limpiezas Sur")'); await p.waitForTimeout(300);

@@ -44,7 +44,7 @@
     var color = M.valido(marca.color) ? marca.color : M.AZUL;
     var a = h('span', { clase: 'avatar', 'aria-hidden': 'true', style: 'background:' + color + ';color:' + (M.contrasteBlanco(color) >= 4.5 ? '#fff' : '#15171A') });
     var letra = M.inicial(marca.nombre);
-    if (marca.logo && /^https:\/\//.test(marca.logo)) {
+    if (marca.logo && /^(https:\/\/|blob:)/.test(marca.logo)) {
       var img = h('img', { alt: '', referrerpolicy: 'no-referrer', src: marca.logo });
       img.onerror = function () { a.textContent = letra; };
       a.appendChild(img);
@@ -247,15 +247,15 @@
     var vistaAv = h('span'), vistaNombre = h('b'), vistaPie = h('small', { texto: 'Turnos de autonomIA Lab' });
     var nombre = entrada('nombre', e.nombre, 'text', { maxlength: 60 });
     var nombreApp = entrada('nombre_app', m.nombre && m.nombre !== e.nombre ? m.nombre : '', 'text', { maxlength: 40, placeholder: e.nombre });
-    var logo = entrada('logo', m.logo || '', 'url', { inputmode: 'url', placeholder: 'https://…', autocapitalize: 'none', spellcheck: 'false' });
+    var logoVisto = m.logo || null;
     var colorActual = m.color;
     function vista() {
-      var actual = { nombre: nombreApp.value.trim() || nombre.value.trim() || e.nombre, color: colorActual, logo: logo.value.trim() || null };
+      var actual = { nombre: nombreApp.value.trim() || nombre.value.trim() || e.nombre, color: colorActual, logo: logoVisto };
       var nuevo = avatar(actual); vistaAv.replaceWith(nuevo); vistaAv = nuevo;
       vistaNombre.textContent = actual.nombre;
     }
     var color = selectorColor(m.color, function (c) { colorActual = c; vista(); });
-    [nombre, nombreApp, logo].forEach(function (x) { x.addEventListener('input', vista); });
+    [nombre, nombreApp].forEach(function (x) { x.addEventListener('input', vista); });
     var vistaCaja = h('div', { clase: 'vista' }, vistaAv, h('span', null, vistaNombre, vistaPie));
 
     var f = formulario([
@@ -265,12 +265,17 @@
       campo('Nombre de la empresa', nombre),
       campo('Nombre en la app (opcional)', nombreApp, 'Si la empresa quiere que su app se llame de otra forma.'),
       color.nodo,
-      campo('Logo (dirección de la imagen)', logo, 'Una dirección que empiece por https://. Si no hay, sale la inicial.'),
+      // v0.69 (bases v24): el logo se elige del móvil y se guarda aparte del resto de la ficha.
+      h('span', { clase: 'etiqueta', texto: 'Logo' }),
+      window.TurnosLogo.bloque({ h: h, btn: 'boton', sec: 'boton sec', actual: m.logo || null, negocio: e.id,
+        ver: function (u) { logoVisto = u; vista(); },
+        poner: async function (u) { e.marca = await B.llamar('plataforma_logo_turnos', { p_id: e.id, p_logo: u }); recargar(); return e.marca; },
+        preguntar: function () { return Promise.resolve(confirm('¿Quitar el logo de «' + e.nombre + '»? Volverá a salir la inicial.')); }, avisar: avisar }),
       campo('Correo para las respuestas', entrada('correo', e.correo || '', 'email', { inputmode: 'email', autocapitalize: 'none' }), 'Si alguien responde a un correo de la app, le llega aquí.')
     ], 'Guardar', async function (f) {
       await B.llamar('plataforma_guardar_empresa_turnos', { p_id: e.id, p: {
         nombre: valor(f, 'nombre'), correo: B.limpiarCorreo(valor(f, 'correo')),
-        marca: { nombre: valor(f, 'nombre_app') || null, color: colorActual.toLowerCase(), logo: valor(f, 'logo') || null } } });
+        marca: { nombre: valor(f, 'nombre_app') || null, color: colorActual.toLowerCase() } } });
       cerrarHoja(); avisar('Guardado.'); await recargar();
     });
     var dirs = enlaces(e.slug);

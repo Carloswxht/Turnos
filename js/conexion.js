@@ -24,7 +24,7 @@
     PASSWORD_CORTA: 'La contraseña debe tener al menos 8 caracteres.',
     NOMBRE_EN_USO: 'Ya hay un rol con ese nombre.',
     YA_HAY_DATOS: 'La empresa ya tiene datos: el ejemplo solo se carga en una empresa vacía.',
-    LOGO_NO_VALIDO: 'El logo debe ser una dirección que empiece por https://',
+    LOGO_NO_VALIDO: 'Ese logo no vale. Elija la imagen otra vez.',
     ICONO_NO_VALIDO: 'El icono no es válido. Elija otra imagen.',
     TELEFONO_NO_VALIDO: 'El teléfono no es válido. Escríbalo solo con números, por ejemplo 612 345 678.',
     ARCHIVO_NO_VALIDO: 'Esa imagen no vale. Elija otra (una foto o un PNG).',

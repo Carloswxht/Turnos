@@ -1928,3 +1928,8 @@ html.premium.cab-fija .vista > .tit ~ .cuerpo { padding-top: 12px; }
 .ins-n { flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--marca-o, var(--marca)); color: #fff; font-size: 18px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .ins-dib { flex: none; width: 46px; height: 46px; border-radius: 12px; border: 1px solid #D9DDE2; display: flex; align-items: center; justify-content: center; color: var(--marca-o, var(--marca)); }
 .ins-nota { font-size: 17px; line-height: 1.4; color: #4B525C; margin-top: 8px; }
+
+/* v0.69 · «Su logo» en Aspecto: se elige del móvil (js/logo.js). */
+.logo-tit { margin: 0 0 4px; font-size: 19px; font-weight: 700; }
+.logo-bloque .nota { margin: 0; padding: 0; font-size: 16px; }
+.vista-previa .logo.con-logo { background: #fff !important; box-shadow: 0 0 0 1px rgba(21, 23, 26, .1); }

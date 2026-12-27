@@ -183,3 +183,9 @@ select case when
   and has_function_privilege('authenticated', 'public.guardar_marca_turnos(jsonb)', 'execute')
   then 'CAMBIO_OK' else 'CAMBIO_MAL' end;
 SQL
+# v0.69: el dueño sube el logo de su empresa (dos veces: no rompe).
+dropdb --if-exists turnos_logo && createdb turnos_logo
+for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql datos/cambios/2026-12-13-turnos-plataforma.sql datos/cambios/2026-12-13-turnos-enlaces.sql datos/cambios/2026-12-13-turnos-roles.sql datos/cambios/2026-12-13-turnos-cuatro-roles.sql datos/cambios/2026-12-14-turnos-cuadrante-mes.sql datos/cambios/2026-12-18-turnos-borrador.sql datos/cambios/2026-12-18-turnos-novedades.sql datos/cambios/2026-12-19-turnos-manifiesto.sql datos/cambios/2026-12-19-turnos-icono.sql datos/cambios/2026-12-19-turnos-telefonos.sql datos/cambios/2026-12-20-turnos-envio-comunidad.sql datos/cambios/2026-12-20-turnos-esperas.sql datos/cambios/2026-12-20-turnos-historial.sql datos/cambios/2026-12-24-turnos-tareas.sql datos/cambios/2026-12-24-turnos-limpiadora.sql datos/cambios/2026-12-25-turnos-novedades-gestoria.sql datos/cambios/2026-12-25-turnos-vistos.sql datos/cambios/2026-12-26-turnos-nombre-miembro.sql datos/cambios/2026-12-27-turnos-logo.sql datos/cambios/2026-12-27-turnos-logo.sql; do
+  psql -q -X -v ON_ERROR_STOP=1 -d turnos_logo -f $f
+done
+psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_logo -f pruebas/logo.test.sql | tail -1

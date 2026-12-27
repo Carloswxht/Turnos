@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.68';
+  var VERSION = '0.69';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -849,7 +849,7 @@
   var AUTO_ACTUALIZAR = true;
   function hayAlgoAbierto() {
     var velo = document.getElementById('velo');
-    return (velo && !velo.hidden) || !!document.getElementById('desplegable') || !!document.querySelector('.ct-pantalla, .cal-enc:not([hidden])');
+    return (velo && !velo.hidden) || !!document.getElementById('desplegable') || !!document.querySelector('[data-a-medias], .ct-pantalla, .cal-enc:not([hidden])');
   }
   function mirarVersion() {
     if (!AUTO_ACTUALIZAR || document.hidden || !navigator.onLine || (location.protocol !== 'https:' && !window.TURNOS_AUTO_PRUEBA)) return;
