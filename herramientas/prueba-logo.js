@@ -104,6 +104,11 @@ const ok = (si, txt) => { n++; if (!si) fallos.push(txt); if (!si || process.env
   ok(/inicial/.test(await d.locator('#logo-estado').innerText()) && !(await d.locator('#logo-quitar').isVisible()), 'sin logo: dice que sale la inicial');
   await d.setInputFiles('#logo-archivo', { name: 'mal.png', mimeType: 'image/png', buffer: Buffer.from('no soy una imagen') }); await d.waitForSelector('#logo-error:visible');
   ok(/no se puede abrir/.test(await d.locator('#logo-error').innerText()), 'archivo que no es imagen: aviso claro');
+  // v0.69.1: más de 2 MB (aunque sea una imagen de verdad): aviso corto y no se queda nada a medias.
+  const pesada = Buffer.concat([await imagen(d, 300, 300, 'image/png'), Buffer.alloc(2 * 1024 * 1024)]);
+  await d.setInputFiles('#logo-archivo', { name: 'pesada.png', mimeType: 'image/png', buffer: pesada }); await d.waitForFunction(() => document.querySelector('#logo-error').textContent === 'Máximo 2 MB.');
+  ok(await d.locator('#logo-error').isVisible() && await d.locator('#logo-elegir').isVisible() && !(await d.locator('#logo-guardar').isVisible()) && !(await d.locator('#logo-bloque[data-a-medias]').count()), 'más de 2 MB: «Máximo 2 MB.» y puede elegir otra');
+  await d.screenshot({ path: CAP + '/l6-maximo.png', fullPage: true });
   const ancho = await imagen(d, 1200, 400, 'image/png'), cuadrada = await imagen(d, 3000, 3000, 'image/jpeg');
   await d.fill('#vista input[name=nombre]', 'Mi App'); // a medias, sin guardar
   await d.setInputFiles('#logo-archivo', { name: 'logo.png', mimeType: 'image/png', buffer: ancho }); await d.waitForSelector('#logo-guardar:visible');
@@ -156,6 +161,10 @@ const ok = (si, txt) => { n++; if (!si) fallos.push(txt); if (!si || process.env
   ok(await sube({}) === '401 SESION_CADUCADA', 'sin sesión, no');
   ok(await sube({ h: { authorization: 'Bearer ' + clave } }) === '401 SESION_CADUCADA', 'la clave no es una sesión');
   ok(await sube({ quien: 'dueno@prueba.es', b: Buffer.alloc(2 * 1024 * 1024 + 1) }) === '413 ARCHIVO_GRANDE', 'más de 2 MB, no');
+  // En Supabase, si se contesta sin recibir el archivo entero, la respuesta no llega nunca: hay que leerlo hasta el final.
+  let leidos = 0; const largo = new ReadableStream({ pull(c) { if (leidos >= 5) return c.close(); leidos++; c.enqueue(new Uint8Array(1024 * 1024)); } }, { highWaterMark: 0 });
+  const rg = await atender(new Request(SB, { method: 'POST', duplex: 'half', headers: { 'content-type': 'image/png', 'content-length': String(5 * 1024 * 1024) }, body: largo }));
+  ok(rg.status === 413 && leidos === 5, 'un archivo de 5 MB se recibe entero antes de contestar que es demasiado grande');
   ok(await sube({ quien: 'dueno@prueba.es', b: Buffer.from('<svg onload=alert(1)>'.padEnd(60)) }) === '400 ARCHIVO_NO_VALIDO', 'un texto disfrazado de PNG, no');
   ok(await sube({ quien: 'dueno@prueba.es', b: ancho }) === '400 ARCHIVO_NO_VALIDO', 'PNG que no es de 512 px, no');
   ok(await sube({ quien: 'dueno@prueba.es', h: { 'content-type': 'image/svg+xml' } }) === '400 ARCHIVO_NO_VALIDO', 'SVG, no');

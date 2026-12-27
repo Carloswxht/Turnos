@@ -4,6 +4,9 @@
 (function (raiz) {
   'use strict';
   var LADO = 512, MARGEN = 24;
+  // v0.69.1 (Carlos, 27 dic: «si hay un archivo de más de 2 megas, dile máximo 2 megabytes y ya»). En 0, sin máximo:
+  // la app reduce cualquier imagen a 512 px antes de subirla.
+  var MAX_ARCHIVO = 2 * 1024 * 1024, TEXTO_MAX = 'Máximo 2 MB.';
 
   // Sin recortar nunca: una imagen ya cuadrada llena el cuadro; una ancha o alta lleva un poco de margen blanco.
   function preparar(archivo) {
@@ -65,6 +68,7 @@
     archivo.addEventListener('change', async function () {
       var f = archivo.files && archivo.files[0]; if (!f) return;
       err.hidden = true; soltar();
+      if (MAX_ARCHIVO && f.size > MAX_ARCHIVO) { mal(TEXTO_MAX); aMedias(false); mostrar(); return; }
       try { nuevo = await preparar(f); nuevoUrl = URL.createObjectURL(nuevo); }
       catch (x) { mal('Esa imagen no se puede abrir. Pruebe con otra (una foto o un PNG).'); }
       aMedias(!!nuevo); mostrar();
@@ -73,7 +77,7 @@
     guardar.addEventListener('click', async function () {
       err.hidden = true; ocupado(true);
       try { actual = (await o.poner(await subir(nuevo, o.negocio))).logo || null; soltar(); aMedias(false); o.avisar('Logo guardado.'); }
-      catch (x) { mal(raiz.TurnosBase.mensaje(x)); }
+      catch (x) { mal(/ARCHIVO_GRANDE/.test(x && x.message) ? TEXTO_MAX : raiz.TurnosBase.mensaje(x)); }
       ocupado(false); mostrar();
     });
     quitar.addEventListener('click', async function () {
