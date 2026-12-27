@@ -1956,14 +1956,14 @@ html.premium.cab-fija .vista > .tit ~ .cuerpo { padding-top: 12px; }
 .cl-fuente { margin: 12px 0 0; font-size: 13.5px; color: #5F6670; }
 
 /* v0.71 · Conserje con lo mínimo: hoy, mañana y «Ver más días» (Carlos, 27 dic). CONSERJE_SIMPLE en js/conserje.js. */
-.app:has(> .vista.conserje.simple:not([hidden])) > #cab { display: none; }
+.app:has(> .vista.conserje.simple:not(.con-cab):not([hidden])) > #cab { display: none; }
 html .vista.conserje.simple { background: #fff; }
-html .vista.conserje.simple::before { content: ''; display: block; flex: none; height: calc(14px + env(safe-area-inset-top, 0px)); background: var(--oscuro, var(--marca)); }
+html .vista.conserje.simple:not(.con-cab)::before { content: ''; display: block; flex: none; height: calc(14px + env(safe-area-inset-top, 0px)); background: var(--oscuro, var(--marca)); }
 html .vista.conserje.simple > .tit { position: absolute !important; width: 1px; height: 1px; min-height: 0; padding: 0; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: column; gap: 0; padding: 0; margin: 0; border-radius: 0; background: #fff; }
-.simple .cs-dias { flex: 1; display: flex; flex-direction: column; }
+.simple .cs-dias { display: flex; flex-direction: column; }
 .simple .cs-dia { padding: 26px 24px 30px; }
-.simple .cs-dia.otro { flex: 1; background: color-mix(in srgb, var(--marca) 14%, #fff); padding-bottom: 40px; }
+.simple .cs-dia.otro { background: color-mix(in srgb, var(--marca) 14%, #fff); }
 .simple .cs-dia h2 { font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--marca-o); margin: 0; }
 .simple .cs-turno { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 0 0; margin: 0; background: none; border: 0; text-align: left; color: #14171C; font: inherit; }
 .simple .cs-turno + .cs-turno, .simple .fichar + .cs-turno { margin-top: 16px; }
@@ -2012,3 +2012,14 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 .simple .cs-acc .cl-hueco, .simple .cs-acc .cl-dib { display: inline-flex; }
 .simple .cs-acc .cl-hueco:empty { display: none; }
 .simple .cs-acc .pin-g svg { width: 23px; height: 23px; }
+
+/* v0.73 · Conserje con la cabecera de siempre y, en «Ver más días», el día entero con el número debajo. */
+.premium .app:has(> .vista.conserje.simple.con-cab:not([hidden])) > #cab { padding-bottom: 14px; }
+.simple .ctab-prox .lista .fila { display: grid; grid-template-columns: 98px minmax(0, 1fr); column-gap: 12px; row-gap: 2px; align-items: start; padding: 14px 2px; }
+.simple .ctab-prox .lista .fila .d { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; justify-self: start; width: max-content; flex: none; gap: 1px; line-height: 1.25; }
+.simple .ctab-prox .lista .fila .d b { font-size: 24px; line-height: 1.15; color: #14171C; }
+.simple .ctab-prox .lista .fila .h { grid-column: 2; line-height: 1.25; white-space: normal; }
+.simple .ctab-prox .lista .fila .c { grid-column: 2; padding-left: 0; line-height: 1.25; overflow-wrap: anywhere; }
+/* v0.73 · Hoy y mañana, centrados enteros (la lista de «Ver más días» no: las horas van una debajo de otra). */
+.simple .cs-dia, .simple .cs-dia .cs-turno > * { text-align: center; }
+.simple .cs-dia .cs-turno > * { flex: 1; }
