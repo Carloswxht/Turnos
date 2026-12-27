@@ -96,6 +96,10 @@
     var pin = pinMapas(); var sv = pin.querySelector('svg'); sv.setAttribute('width', '18'); sv.setAttribute('height', '18');
     return h('a', { clase: 'como-llegar enlace-mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Cómo llegar a ' + (t.comunidad || '') }, pin, 'Cómo llegar');
   }
+  // v0.70 (Carlos, 27 dic: «arriba del mapa pon otro botón que diga clima»): encima de «Cómo llegar», el clima hora a hora
+  // de una hora antes a una hora después de ese turno (js/clima.js). En false, sin botón.
+  var CLIMA_BOTON = true;
+  function botonClima(t) { return CLIMA_BOTON && raiz.TurnosClima ? raiz.TurnosClima.boton(t) : null; }
   function botonFichar() {
     var nota = h('p', { clase: 'fichar-nota', hidden: true, texto: 'Vista previa: el fichaje aún no está activo.' });
     var b = h('button', { type: 'button', clase: 'fichar-btn', id: 'cons-fichar' }, ic('reloj', 24), 'Fichar entrada');
@@ -258,7 +262,7 @@
               // «Cómo llegar» a la derecha de la hora y «Fichar entrada» justo debajo de la comunidad.
               var llegar = LLEGAR_PRIMER_TURNO ? (!llegarPuesto ? comoLlegar(t) : null) : (n === 0 ? comoLlegar(t) : null);
               if (llegar) llegarPuesto = true;
-              if (LLEGAR_ARRIBA) der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila llegar-arriba' }, h('div', { clase: 'cu-txt' }, hh, cc), llegar), ficha ? botonFichar() : null));
+              if (LLEGAR_ARRIBA) der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-fila llegar-arriba' }, h('div', { clase: 'cu-txt' }, hh, cc), llegar ? h('div', { clase: 'cu-acc' }, botonClima(t), llegar) : null), ficha ? botonFichar() : null));
               else der.appendChild(h('div', { clase: 'ctab-u' }, h('div', { clase: 'cu-txt' }, hh, cc, llegar), ficha ? botonFichar() : null));
               return;
             }
