@@ -134,24 +134,28 @@
     if (ACCIONES_LINEA || !U.mapa(t)) return h('div', { clase: 'cs-turno' }, dentro[0]);
     return h('button', { type: 'button', clase: 'cs-turno', 'aria-haspopup': 'dialog', onclick: function () { hojaTurno(t); } }, dentro[0], h('i', { clase: 'cs-fl', 'aria-hidden': 'true' }, ic('der', 24)));
   }
-  function diasSimples(datos, inicio, hoy, hoyTs, hoyAcabado, cambiados) {
+  // v0.75 (Carlos, 28 dic, 0:35: «aparece un turno montado»): de madrugada, el turno que empezó ayer y sigue salía junto al de hoy,
+  // los dos bajo «Hoy». Ahora van en bloques aparte: «Ahora» (el que está haciendo) y «Hoy, lunes»; mañana, en «Ver más días».
+  // En false, los dos en «Hoy» con «Desde anoche».
+  var AHORA_APARTE = true;
+  function diasSimples(datos, inicio, hoy, hoyTs, hoyAcabado, cambiados, noche) {
     var caja = h('div', { clase: 'cs-dias', id: 'cons-tabla' }), alguno = false, fichaPuesto = false;
     var verFichar = FICHAR_BOTON && !!(datos.demo || datos.vistaPrevia || (typeof window !== 'undefined' && window.TURNOS_FICHAR));
     for (var n = 0; n < 2; n++) {
-      var k = CU.sumar(inicio, n), ts = k === hoy ? hoyTs : delDia(datos, k);
+      var k = CU.sumar(inicio, noche ? n - 1 : n), ts = noche ? (n ? delDia(datos, k) : noche) : k === hoy ? hoyTs : delDia(datos, k);
       var dia = h('section', { clase: 'cs-dia' + (n ? ' otro' : '') + (cambiados[k] ? ' cambiado' : '') },
-        h('h2', { texto: k === hoy ? 'Hoy' : k === CU.sumar(hoy, 1) ? 'Mañana' : 'Pasado mañana' }));
+        h('h2', { texto: noche ? (n ? 'Hoy, ' + U.diaNombre(k) : 'Ahora') : k === hoy ? 'Hoy' : k === CU.sumar(hoy, 1) ? 'Mañana' : 'Pasado mañana' }));
       ts.forEach(function (t) {
         alguno = true;
         dia.appendChild(turnoSimple(t, hoy, k === hoy && t.fecha !== hoy));
-        if (verFichar && !fichaPuesto && k === hoy && !hoyAcabado) { fichaPuesto = true; dia.appendChild(botonFichar()); }
+        if (verFichar && !fichaPuesto && (noche ? !n : k === hoy) && !hoyAcabado) { fichaPuesto = true; dia.appendChild(botonFichar()); }
         var acc = ACCIONES_LINEA ? lineaAcciones(t) : null; if (acc) dia.appendChild(acc);
       });
       if (!ts.length) {
         var aus = ausenciaDe(datos, k);
         dia.appendChild(h('div', { clase: 'cs-turno' }, h('span', { clase: 'cs-txt' }, h('span', { clase: 'cs-h cs-libre', texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : 'Día libre' }))));
         // Si no trabaja ninguno de los dos días, dice cuándo y dónde vuelve.
-        if (n === 1 && !alguno) { var v = proximoCorto(datos, k, hoy); if (v) dia.appendChild(v); }
+        if (n === 1 && (!alguno || noche)) { var v = proximoCorto(datos, k, hoy); if (v) dia.appendChild(v); }
       }
       caja.appendChild(dia);
     }
@@ -313,8 +317,9 @@
       });
       var inicio = hoyAcabado ? manana : hoy;
       if (CONSERJE_SIMPLE) {
-        cuerpo.appendChild(diasSimples(datos, inicio, hoy, hoyTs, hoyAcabado, cambiados));
-        desdeProx = CU.sumar(inicio, 2);
+        var noche = AHORA_APARTE && ayerNoche.length ? ayerNoche : null;
+        cuerpo.appendChild(diasSimples(datos, inicio, hoy, hoyTs, hoyAcabado, cambiados, noche));
+        desdeProx = CU.sumar(inicio, noche ? 1 : 2);
       } else {
       // v0.52 (Carlos, 25 dic): hoy queda como una tarjeta aparte, separada de mañana por un hueco del color del fondo;
       // las esquinas del corte van rectas (abajo en hoy, arriba en mañana) para que se vea que es todo lo mismo. En false, una sola tabla.

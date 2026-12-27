@@ -72,7 +72,15 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   son(await p.dias(), 'Mañana | 7:00 a 15:00 | Edificio Sur // Pasado mañana | 7:00 a 15:00 | Edificio Sur', 'acabado el de hoy'); await p.context().close();
   // 4 · De madrugada, el turno que empezó anoche sigue ahí.
   p = await pantalla('28T03:10:00', [T(27, '23:00', '7:00'), T(28, '23:00', '7:00'), T(29, '23:00', '7:00')], { cap: 'p5-anoche' });
-  son(await p.dias(), 'Hoy | 23:00 a 7:00 | Edificio Sur | Desde anoche | 23:00 a 7:00 | Edificio Sur // Mañana | 23:00 a 7:00 | Edificio Sur', 'desde anoche'); await p.context().close();
+  son(await p.dias(), 'Ahora | 23:00 a 7:00 | Edificio Sur // Hoy, lunes | 23:00 a 7:00 | Edificio Sur', 'de madrugada, el de anoche en «Ahora» y el de hoy aparte');
+  await p.click('#cons-ver'); await p.waitForTimeout(300); ok(/^Martes 29/.test((await p.locator('#cons-proximos .fila').first().innerText()).replace(/\s+/g, ' ').trim()), 'mañana, el primero de «Ver más días»'); await p.context().close();
+  // v0.75 · El caso de la captura: 20:00 a 8:00 en curso a las 0:35 y 22:30 a 8:30 esta noche. Y con el día libre después.
+  p = await pantalla('28T00:35:00', [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '22:30', '8:30'), T(30, '22:30', '8:30')], { vista: 'previa', cap: 'p10-ahora' });
+  son(await p.dias(), 'Ahora | 20:00 a 8:00 | Edificio Sur | Fichar entrada // Hoy, lunes | 22:30 a 8:30 | Edificio Sur', 'cada turno en su bloque'); await p.context().close();
+  p = await pantalla('28T03:00:00', [T(27, '20:00', '8:00'), T(29, '7:00', '15:00')], { cap: 'p11-ahora-libre' });
+  son(await p.dias(), 'Ahora | 20:00 a 8:00 | Edificio Sur // Hoy, lunes | Día libre | Su próximo turno: mañana a las 7:00, en Edificio Sur.', 'sale de noche y hoy libra'); await p.context().close();
+  p = await pantalla('28T08:05:00', [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '22:30', '8:30')], {});
+  son(await p.dias(), 'Hoy | 22:30 a 8:30 | Edificio Sur // Mañana | 22:30 a 8:30 | Edificio Sur', 'terminado, vuelve a hoy y mañana'); await p.context().close();
   // 5 · Días libres, vacaciones y cuándo vuelve.
   p = await pantalla('27T10:00:00', [T(31, '7:00', '15:00')], { cap: 'p6-libre' });
   son(await p.dias(), 'Hoy | Día libre // Mañana | Día libre | Su próximo turno: jueves 31 a las 7:00, en Edificio Sur.', 'dos días libres'); ok(await p.locator('.cs-acc').count() === 0, 'el día libre, sin clima ni mapa'); await p.context().close();
