@@ -254,6 +254,9 @@
     return de || filas.filter(function (f) { return f.k === entra; })[0] || (entra < claveEspana(ahora) ? filas[0] : null) || null;
   }
 
+  // v0.78 (Carlos, 28 dic): la frase pequeña arriba del todo, sin la figura grande, y «Entre 7° y 10°» debajo de las horas,
+  // encima de «Probabilidad de lluvia». En false, la tarjeta de la v0.76.
+  var CLIMA_CORTO = true;
   function pintar(caja, t, v, poner) {
     var ahora = Date.now(), r = filasDe(v.l, t, ahora);
     caja.innerHTML = '';
@@ -267,14 +270,15 @@
       var k = claveEspana(v.t), d = new Date(v.t);
       caja.appendChild(h('p', { clase: 'cl-vieja', texto: 'Sin conexión · previsión ' + (k.slice(0, 10) === claveEspana(ahora).slice(0, 10) ? 'de hoy' : 'del ' + +k.slice(8, 10)) + ' a las ' + d.getHours() + ':' + dos(d.getMinutes()) }));
     }
-    caja.appendChild(figura(p.q, 116));
-    caja.appendChild(h('div', { clase: 'cl-res' }, h('b', { texto: s.temp }), h('p', { clase: s.moja ? 'moja' : '', texto: s.agua }), s.viento ? h('p', { texto: s.viento }) : null));
+    if (!CLIMA_CORTO) caja.appendChild(figura(p.q, 116));
+    caja.appendChild(h('div', { clase: 'cl-res' }, CLIMA_CORTO ? null : h('b', { texto: s.temp }), h('p', { clase: s.moja ? 'moja' : '', texto: s.agua }), s.viento ? h('p', { texto: s.viento }) : null));
     var ul = h('ul', { clase: 'cl-horas', tabindex: '0', 'aria-label': 'Hora a hora' }), con = r.filas.some(function (f) { return f.prob != null; });
     r.filas.forEach(function (f) {
       ul.appendChild(h('li', { 'data-tiempo': f.q }, h('span', { clase: 'cl-h', texto: f.hora }), figura(f.q, 50), h('span', { clase: 'cl-t', texto: f.txt }), h('b', { texto: grados(f.temp) }),
         !con ? null : f.prob == null ? h('span', { clase: 'cl-p' }) : h('span', { clase: 'cl-p' + (f.prob >= 40 ? ' si' : '') }, gota(), f.prob + ' %')));
     });
     caja.appendChild(ul);
+    if (CLIMA_CORTO) caja.appendChild(h('p', { clase: 'cl-temp', texto: s.temp }));
     if (con) caja.appendChild(h('p', { clase: 'cl-ley' }, gota(), 'Probabilidad de lluvia'));
     if (r.faltan) caja.appendChild(h('p', { clase: 'cl-fuente', texto: 'Las demás horas saldrán cuando se acerque el turno.' }));
     caja.appendChild(h('p', { clase: 'cl-fuente', texto: 'Previsión de ' + v.de }));
@@ -285,8 +289,9 @@
     var hoy = claveEspana(Date.now()).slice(0, 10), man = claveEspana(Date.parse(hoy + 'T12:00:00Z') + 24 * HORA).slice(0, 10);
     var x = h('button', { type: 'button', clase: 'cl-x', id: 'clima-cerrar', 'aria-label': 'Cerrar', onclick: function () { U.cerrarHoja(); } });
     x.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
-    var card = h('div', { clase: 'clima', 'data-cielo': 'noche' }, x, h('h3', { texto: t.comunidad }), h('p', { clase: 'cl-tu', texto: t.desde + ' a ' + t.hasta }),
-      h('p', { clase: 'cl-fr', texto: 'El clima en su turno' + (t.fecha === hoy ? ' de hoy' : t.fecha === man ? ' de mañana' : t.fecha > man ? ' del ' + U.diaNombre(t.fecha).toLowerCase() : '') }), caja);
+    var frase = h('p', { clase: 'cl-fr' + (CLIMA_CORTO ? ' arriba' : ''), texto: 'El clima en su turno' + (t.fecha === hoy ? ' de hoy' : t.fecha === man ? ' de mañana' : t.fecha > man ? ' del ' + U.diaNombre(t.fecha).toLowerCase() : '') });
+    var card = h('div', { clase: 'clima', 'data-cielo': 'noche' }, x, CLIMA_CORTO ? frase : null, h('h3', { texto: t.comunidad }), h('p', { clase: 'cl-tu', texto: t.desde + ' a ' + t.hasta }),
+      CLIMA_CORTO ? null : frase, caja);
     U.abrirHoja(null, card, 'velo-clima');
     if (!lugar(t)) { caja.appendChild(h('p', { clase: 'cl-aviso', texto: 'No se puede ver el clima: falta la ciudad en la dirección de ' + t.comunidad + '. Dígaselo a su encargado.' })); return; }
     async function cargar() {

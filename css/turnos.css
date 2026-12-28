@@ -2081,3 +2081,9 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 .esp-caja .esp-viene:disabled { opacity: .6; }
 .esp-caja.suelto .esp-tit { color: var(--mal); }
 .esp-caja.suelto .esp-tit::before { background: var(--mal); }
+
+/* v0.78 · La tarjeta del clima, más corta: la frase arriba y los grados debajo de las horas. */
+.clima .cl-fr.arriba { margin: 2px 0 8px; padding: 0 60px; font-size: 16px; line-height: 1.3; text-wrap: balance; }
+.clima .cl-fr.arriba ~ .cl-caja .cl-res { margin-top: 16px; }
+.clima .cl-temp { margin-top: 16px; padding: 0 20px; font-size: 27px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em; }
+.clima .cl-temp + .cl-ley { margin-top: 8px; }
