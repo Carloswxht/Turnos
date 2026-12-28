@@ -1941,19 +1941,60 @@ html.premium.cab-fija .vista > .tit ~ .cuerpo { padding-top: 12px; }
   font-size: 16px; font-weight: 600; color: var(--marca-o, var(--marca)); white-space: nowrap; cursor: pointer; }
 .ctab-u .clima-btn:active { opacity: .7; }
 .cl-dib { display: inline-flex; flex: none; }
-.clima .cl-sub { margin: 0; font-size: 18px; line-height: 1.4; color: #4B525C; }
-.cl-caja { margin: 14px 0 16px; }
-.cl-res b { display: block; font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; }
-.cl-res p { margin: 4px 0 0; font-size: 20px; line-height: 1.35; }
-.cl-res p.moja { color: #17559A; font-weight: 600; }
-.cl-horas { list-style: none; margin: 14px 0 0; padding: 0; }
-.cl-horas li { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid #DCDFE4; font-size: 19px; }
-.cl-horas .cl-h { flex: none; min-width: 58px; font-variant-numeric: tabular-nums; }
-.cl-horas .cl-t { flex: 1; min-width: 0; }
-.cl-horas b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.cl-aviso { margin: 0 0 14px; font-size: 20px; line-height: 1.4; }
-.cl-vieja { margin: 0 0 12px; padding: 9px 12px; border-radius: 10px; background: #FFE9B8; color: #5A3B00; font-size: 17px; font-weight: 600; }
-.cl-fuente { margin: 12px 0 0; font-size: 13.5px; color: #5F6670; }
+/* v0.76 · La tarjeta del clima, en el centro y con el cielo de fondo */
+.velo.velo-clima { align-items: center; padding: 16px 14px; background: rgba(8, 16, 34, .62); }
+html .velo-clima .hoja { max-width: 420px; max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); padding: 0; border-radius: 30px; background: none; box-shadow: 0 20px 50px rgba(0, 0, 0, .45); animation: cl-sale .28s ease-out; }
+.velo-clima .hoja .asa { display: none; }
+.clima { position: relative; padding: 22px 0 16px; text-align: center; color: #fff; background: linear-gradient(180deg, #0A1B4A, #173A6E 55%, #1F5479); }
+.clima[data-cielo="dia"] { background: linear-gradient(180deg, #14508F, #2A74B4); }
+.clima[data-cielo="gris"] { background: linear-gradient(180deg, #35506F, #4A6E92); }
+.clima[data-cielo="noche"]::before { content: ''; position: absolute; inset: 0 0 auto; height: 300px; pointer-events: none; animation: cl-brilla 4s ease-in-out infinite alternate;
+  background: radial-gradient(circle at 11% 44%, #fff 1.5px, transparent 2px), radial-gradient(circle at 24% 72%, #fff 1.2px, transparent 1.8px), radial-gradient(circle at 81% 47%, #fff 1.5px, transparent 2px), radial-gradient(circle at 89% 75%, #fff 1.3px, transparent 1.9px), radial-gradient(circle at 17% 92%, #fff 1.2px, transparent 1.8px), radial-gradient(circle at 74% 62%, #fff 1px, transparent 1.6px); }
+.clima > * { position: relative; }
+.clima > .cl-x { position: absolute; right: 12px; top: 12px; z-index: 1; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(255, 255, 255, .16); cursor: pointer; }
+.cl-x:active { background: rgba(255, 255, 255, .32); }
+.hoja .clima h3 { margin: 0; padding: 0 66px; font-size: 27px; font-weight: 650; line-height: 1.15; letter-spacing: -.02em; color: #fff; overflow-wrap: anywhere; }
+.clima p { margin: 0; }
+.clima .cl-tu { margin-top: 5px; font-size: 21px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.clima .cl-fr { margin-top: 12px; font-size: 18px; opacity: .9; }
+.cl-fig { display: inline-flex; }
+.cl-fig svg { overflow: visible; }
+.cl-caja > .cl-fig { margin: 10px 0 0; }
+.cl-res { padding: 0 20px; }
+.cl-res b { display: block; font-size: 33px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em; }
+.cl-res p { margin-top: 5px; font-size: 21px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.cl-res p.moja { color: #FFE08A; }
+.cl-horas { list-style: none; margin: 18px 14px 0; padding: 14px 0 12px; border-radius: 22px; background: rgba(4, 14, 38, .3); display: flex; justify-content: safe center; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.cl-horas::-webkit-scrollbar { display: none; }
+.cl-horas li { flex: 0 0 78px; display: flex; flex-direction: column; align-items: center; }
+.cl-horas .cl-h { font-size: 18px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.cl-horas .cl-fig { margin: 7px 0 4px; }
+.cl-horas .cl-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cl-horas li { position: relative; }
+.cl-horas b { font-size: 25px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.cl-horas .cl-p { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; margin-top: 6px; font-size: 18px; font-weight: 500; white-space: nowrap; }
+.cl-horas .cl-p.si { color: #FFE08A; font-weight: 650; }
+.cl-gota { display: inline-flex; }
+.clima .cl-ley { display: flex; justify-content: center; align-items: center; gap: 7px; margin-top: 12px; font-size: 16px; }
+.clima .cl-aviso { padding: 34px 26px 30px; font-size: 21px; line-height: 1.4; text-wrap: balance; }
+.clima .btn { width: auto; margin: 0 26px 14px; padding: 0 26px; background: #fff; color: #14305C; }
+.clima .cl-vieja { margin: 14px 14px 0; padding: 9px 12px; border-radius: 12px; background: #FFE9B8; color: #5A3B00; font-size: 17px; font-weight: 600; }
+.clima .cl-fuente { margin-top: 9px; padding: 0 20px; font-size: 13.5px; opacity: .8; }
+.f-nube { animation: cl-flota 5s ease-in-out infinite alternate; }
+.f-luna { transform-box: fill-box; transform-origin: center; animation: cl-mece 5s ease-in-out infinite alternate; }
+.f-gira { transform-origin: 32px 32px; animation: cl-gira 24s linear infinite; }
+.f-gota { animation: cl-cae 1.5s linear infinite; }
+.f-gota.g2 { animation-delay: -.5s; }
+.f-gota.g3 { animation-delay: -1s; }
+.f-rayo { animation: cl-rayo 3s linear infinite; }
+@keyframes cl-sale { from { opacity: 0; transform: scale(.94); } }
+@keyframes cl-brilla { from { opacity: .35; } to { opacity: .9; } }
+@keyframes cl-flota { from { transform: translateX(-3px); } to { transform: translateX(3px); } }
+@keyframes cl-mece { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
+@keyframes cl-gira { to { transform: rotate(360deg); } }
+@keyframes cl-cae { 0% { opacity: 0; transform: translate(1px, -3px); } 20%, 65% { opacity: 1; } 100% { opacity: 0; transform: translate(-2px, 8px); } }
+@keyframes cl-rayo { 0%, 60%, 74%, 100% { opacity: 1; } 67% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .velo-clima .hoja, .clima::before, .clima * { animation: none !important; } }
 
 /* v0.71 · Conserje con lo mínimo: hoy, mañana y «Ver más días» (Carlos, 27 dic). CONSERJE_SIMPLE en js/conserje.js. */
 .app:has(> .vista.conserje.simple:not(.con-cab):not([hidden])) > #cab { display: none; }
