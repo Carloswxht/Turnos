@@ -27,7 +27,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_cmes && createdb turnos_cmes');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql', 'datos/cambios/2026-12-25-turnos-vistos.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql', 'datos/cambios/2026-12-25-turnos-vistos.sql', 'datos/cambios/2026-12-28-turnos-recuperar.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -330,18 +330,46 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   if (!/Deshacer/.test(res.deshacerAviso) || /Eloy Cinco/.test(res.antesDeshacer) || !/Eloy Cinco/.test(res.trasDeshacer.turno) || !/Deshecho/.test(res.trasDeshacer.aviso) || res.trasDeshacer.caja)
     errores.push('deshacerTurno: ' + JSON.stringify([res.deshacerAviso, res.antesDeshacer, res.trasDeshacer]));
   await d.click('#dia-2026-12-16 .cm-p >> nth=0'); await d.waitForTimeout(200);
-  // v0.26.4: la pregunta sale en una hoja de la app; «Cancelar» deja la hoja del turno abierta.
-  await d.evaluate(() => { window.__pregManual = true; });
-  await d.click('#hoja button:has-text("Quitar este turno")'); await d.waitForSelector('#preg-si');
-  res.pregunta = { titulo: await d.locator('#preg h3').innerText(), texto: await d.locator('#preg p >> nth=0').innerText(), si: await d.locator('#preg-si').innerText(),
-    rojo: await d.$eval('#preg-si', (b) => getComputedStyle(b).backgroundColor), dice: await d.evaluate(() => /autonomialab\.es dice/.test(document.body.innerText)) };
-  await d.screenshot({ path: CAP + '/m67-pregunta.png' });
-  await d.click('#preg-no'); await d.waitForTimeout(300);
-  res.pregunta.trasCancelar = { preg: await d.locator('#preg').count(), hoja: await d.locator('#hoja button:has-text("Quitar este turno")').count() };
-  await d.click('#hoja button:has-text("Quitar este turno")'); await d.waitForSelector('#preg-si'); await d.click('#preg-si'); await d.waitForTimeout(800);
-  await d.evaluate(() => { window.__pregManual = false; });
-  if (!/^¿Quitar este turno\?$/.test(res.pregunta.titulo) || !/Ese día no se hará/.test(res.pregunta.texto) || res.pregunta.si !== 'Quitar el turno' || res.pregunta.rojo !== 'rgb(180, 54, 28)' || res.pregunta.dice || res.pregunta.trasCancelar.preg || !res.pregunta.trasCancelar.hoja)
-    errores.push('pregunta: ' + JSON.stringify(res.pregunta));
+  // v0.79: «Quitar este turno» pregunta por qué; «Cancelar» deja la página del turno abierta.
+  {
+    const q = res.quitar = {}, mal = (n, x) => errores.push('quitar ' + n + ': ' + JSON.stringify(x));
+    const idQ = (await db.query(`select t.id from turnos.turnos_dia_turnos t where t.fecha = '2026-12-16' and not t.anulado and t.comunidad_id = (select id from turnos.comunidades_turnos where nombre = 'Edificio Sur') order by t.desde limit 1`)).rows[0].id;
+    const base = async () => (await db.query(`select t.anulado, w.nombre from turnos.turnos_dia_turnos t left join turnos.trabajadores_turnos w on w.id = t.trabajador_id where t.id = $1`, [idQ])).rows[0];
+    const antes = await base(), pila = (antes.nombre || '').split(' ')[0], foto = async (f) => { await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/' + f + '.png' }); };
+    const pulsar = async () => { await d.click('#quitar-turno'); await d.waitForSelector('#preg'); }, abrir = async () => { await d.click('#dia-2026-12-16 .cm-p >> nth=0'); await d.waitForSelector('#quitar-turno'); };
+    await d.evaluate(() => { window.__pregManual = true; });
+    await pulsar(); q.texto = (await d.locator('#preg').innerText()).replace(/\n+/g, ' | '); await foto('m111-quitar');
+    q.dice = await d.evaluate(() => /autonomialab\.es dice/.test(document.body.innerText));
+    if (!pila || !/¿Por qué quita este turno\?/.test(q.texto) || !q.texto.includes(pila + ' no puede venir') || !/Ese día no hace falta nadie/.test(q.texto) || q.dice) mal('texto', [antes, q]);
+    await d.click('#preg-no'); await d.waitForTimeout(300);
+    q.cancelar = [await d.locator('#preg').count(), await d.locator('#quitar-turno').count(), JSON.stringify(await base()) === JSON.stringify(antes)];
+    if (JSON.stringify(q.cancelar) !== '[0,1,true]') mal('cancelar', q.cancelar);
+    // No puede venir: sin cubrir, y ya se puede elegir a otra; «Al final viene» se lo devuelve.
+    await pulsar(); await d.click('#preg-persona'); await d.waitForSelector('#esp-suelto'); await d.waitForTimeout(400);
+    q.persona = [await base(), await d.locator('#hoja .opciones .op[data-id]').count(), (await d.locator('#esp-suelto').innerText()).replace(/\n+/g, ' | ')]; await foto('m112-no-puede-venir');
+    if (q.persona[0].anulado || q.persona[0].nombre !== null || !q.persona[1] || !q.persona[2].includes('Al final viene ' + pila)) mal('persona', q.persona);
+    // Ya sin persona: solo se pregunta si se quita.
+    await pulsar(); q.sinPersona = (await d.locator('#preg').innerText()).replace(/\n+/g, ' | ');
+    if (!/^¿Quitar este turno\?/.test(q.sinPersona) || !/Ese día no se hará/.test(q.sinPersona) || await d.locator('#preg-persona').count() || !(await d.locator('#preg-si').count())) mal('sinPersona', q.sinPersona);
+    await d.click('#preg-no'); await d.click('#esp-viene'); await d.waitForTimeout(1200);
+    if (JSON.stringify(await base()) !== JSON.stringify(antes)) mal('devuelto', await base());
+    // Ese día no hace falta nadie: se quita, «Deshacer» lo deja igual, y se vuelve a quitar para lo que sigue.
+    q.filas = [await d.locator('#dia-2026-12-16 .cm-p').count()];
+    await abrir(); await pulsar(); await d.click('#preg-dia'); await d.waitForSelector('#deshacer-turno'); await d.waitForTimeout(500);
+    q.aviso = (await d.locator('#siguiente').innerText()).replace(/\n+/g, ' | '); q.filas.push(await d.locator('#dia-2026-12-16 .cm-p').count()); q.quitado = (await base()).anulado; await foto('m113-quitado-deshacer');
+    const enDia = [], dia = () => d.evaluate(() => { const l = document.querySelector('#vista .mesl').getBoundingClientRect(), x = document.getElementById('dia-2026-12-16').getBoundingClientRect(); return Math.abs(x.top - l.top) < 20; }); enDia.push(await dia());
+    await d.click('#deshacer-turno'); await d.waitForTimeout(1200); q.filas.push(await d.locator('#dia-2026-12-16 .cm-p').count()); enDia.push(await dia());
+    if (enDia.join() !== 'true,true') mal('enSuDia', enDia);
+    if (!/Turno quitado/.test(q.aviso) || !q.quitado || q.filas[1] !== q.filas[0] - 1 || q.filas[2] !== q.filas[0] || JSON.stringify(await base()) !== JSON.stringify(antes)) mal('deshacer', [q, await base()]);
+    await abrir(); await d.waitForTimeout(700); if (await d.locator('#turno-historial-ver').count()) await d.click('#turno-historial-ver');
+    q.enSuDia = enDia;
+    q.historial = (await d.locator('#turno-historial').innerText()).replace(/\n+/g, ' | ');
+    if (!/Volvió a poner el turno/.test(q.historial)) mal('historial', q.historial);
+    q.ancho = await d.evaluate(() => document.documentElement.scrollWidth); if (q.ancho > 390) mal('ancho', q.ancho);
+    await pulsar(); await d.click('#preg-dia'); await d.waitForTimeout(1200); if (!(await base()).anulado) mal('otraVez', await base());
+    await d.evaluate(() => { window.__pregManual = false; const x = document.getElementById('siguiente'); if (x) x.remove(); });
+    if (process.env.SOLO_QUITAR) { console.log(JSON.stringify({ quitar: q, errores }, null, 1)); process.exit(errores.length ? 1 : 0); }
+  }
   res.dia15y16 = (await d.locator('#dia-2026-12-15').innerText()).replace(/\n+/g, ' | ') + ' // ' + (await d.locator('#dia-2026-12-16').innerText()).replace(/\n+/g, ' | ');
   res.kpis2 = await d.locator('.kpis').count(); res.barraMes = await d.$$eval('.mesl-bloque .hoyl-barra button', (bs) => bs.map((x) => x.innerText + (x.classList.contains('on') ? '*' : '')).join(','));
   await d.screenshot({ path: CAP + '/m7-mes-cambiado.png', fullPage: true });

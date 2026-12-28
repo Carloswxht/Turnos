@@ -2087,3 +2087,11 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 .clima .cl-fr.arriba ~ .cl-caja .cl-res { margin-top: 16px; }
 .clima .cl-temp { margin-top: 16px; padding: 0 20px; font-size: 27px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em; }
 .clima .cl-temp + .cl-ley { margin-top: 8px; }
+
+/* v0.79 · «¿Por qué quita este turno?»: un botón grande por respuesta. */
+.preg-ops { display: grid; gap: 12px; margin-bottom: 14px; }
+.preg-op { width: 100%; padding: 15px 18px; border: 1.5px solid #C9CDD3; border-radius: 16px; background: #fff; color: #14171C; font: inherit; text-align: left; cursor: pointer; }
+.preg-op b { display: block; font-size: 20px; line-height: 1.25; font-weight: 650; }
+.preg-op small { display: block; margin-top: 4px; font-size: 16.5px; line-height: 1.3; color: #4B5260; }
+.preg-op.rojo b { color: var(--mal); }
+.preg-op:active { background: #F0F1F3; }

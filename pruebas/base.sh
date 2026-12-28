@@ -100,7 +100,8 @@ dropdb --if-exists turnos_historial && createdb turnos_historial
 for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql datos/cambios/2026-12-13-turnos-plataforma.sql datos/cambios/2026-12-13-turnos-enlaces.sql datos/cambios/2026-12-13-turnos-roles.sql datos/cambios/2026-12-13-turnos-cuatro-roles.sql datos/cambios/2026-12-14-turnos-cuadrante-mes.sql datos/cambios/2026-12-18-turnos-borrador.sql datos/cambios/2026-12-18-turnos-novedades.sql datos/cambios/2026-12-19-turnos-manifiesto.sql datos/cambios/2026-12-19-turnos-icono.sql datos/cambios/2026-12-19-turnos-telefonos.sql datos/cambios/2026-12-20-turnos-envio-comunidad.sql datos/cambios/2026-12-20-turnos-esperas.sql datos/cambios/2026-12-20-turnos-historial.sql datos/cambios/2026-12-20-turnos-historial.sql; do
   psql -q -X -v ON_ERROR_STOP=1 -d turnos_historial -f $f
 done
-psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_historial -f pruebas/historial.test.sql | tail -1
+for i in 1 2; do psql -q -X -v ON_ERROR_STOP=1 -d turnos_historial -f datos/cambios/2026-12-28-turnos-recuperar.sql; done   # v0.79 (dos veces)
+psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_historial -f pruebas/historial.test.sql -f pruebas/recuperar.test.sql | grep _OK
 
 # v0.43: tareas del dueño a su equipo (dos veces: no rompe; una empresa de antes recibe el rol Contabilidad).
 dropdb --if-exists turnos_tareas && createdb turnos_tareas
