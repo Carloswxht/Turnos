@@ -2538,6 +2538,7 @@
     var d = e.detalle || {}, per = e.persona || 'alguien', horas = d.desde ? d.desde + ' a ' + d.hasta : '';
     switch (e.que) {
       case 'turno_persona':
+        if (d.recuperado) return 'Volvió a poner el turno del ' + fechaTurno(e.fecha) + ', ' + horas + (e.persona ? ' · ' + e.persona : ' · Sin cubrir');
         return (d.deshace ? 'Deshizo un cambio: ' + (e.persona ? 'volvió a poner a ' + e.persona + ' en' : 'volvió a dejar sin cubrir') : e.persona ? 'Puso a ' + e.persona + ' en' : 'Dejó sin cubrir')
           + ' el turno del ' + fechaTurno(e.fecha) + ', ' + horas + ' · Antes: ' + (d.antes_nombre || 'sin cubrir');
       case 'turno_quitado': return 'Quitó el turno del ' + fechaTurno(e.fecha) + ', ' + horas + ' (ese día no se hace)';
@@ -2640,6 +2641,36 @@
     }
     mas.addEventListener('click', function () { mas.textContent = 'Ver cambios más antiguos'; cargar(); });
     cargar();
+  }
+  // v0.79 · «Quitar este turno» pregunta qué pasa (Carlos, 28 dic: «empieza por Quitar este turno»): si la persona no puede
+  // venir, el turno sigue ahí, sin cubrir, y se elige a otra (con «Al final viene Pedro»); si ese día no hace falta nadie,
+  // se quita y se puede «Deshacer». Un turno sin persona solo pregunta lo segundo. En false, como la v0.78.
+  var QUITAR_PREGUNTA = true;
+  async function quitarTurno(t, com) {
+    var id = t.trabajador ? t.trabajador.slice(1) : null, pila = id ? pilaDe(id) : '';
+    var cual = U.mayus(U.fechaLarga(t.fecha)) + ', de\u00a0' + CU.hora(t.desde) + '\u00a0a\u00a0' + CU.hora(t.hasta) + '.';
+    var enSuDia = function () { if (pestana === 'cuadrante' && mesSel === t.fecha.slice(0, 8) + '01') irADia = t.fecha; };   // la lista se queda en ese día
+    var r = await preguntar(id ? { titulo: '¿Por qué quita este turno?', texto: cual, opciones: [
+      { v: 'persona', t: pila + ' no puede venir', s: 'Queda sin cubrir. Después elija a otra persona.' },
+      { v: 'dia', t: 'Ese día no hace falta nadie', s: 'El turno se quita de ese día.', peligro: true }] }
+      : { titulo: '¿Quitar este turno?', texto: cual + ' Ese día no se hará.', si: 'Quitar el turno', peligro: true },
+      '¿Quitar el turno? ' + cual + ' Ese día no se hará.');
+    if (!r) return;
+    try {
+      if (r === 'persona') {
+        await B.llamar('cambiar_turnos_dia_turnos', { p_ids: [t.id], p_trabajador: null });
+        await recargar();
+        elegirPersonaTurno(turnoAhora(t), com, id);
+        return;
+      }
+      await B.llamar('quitar_turnos_dia_turnos', { p_ids: [t.id] });
+      var txt = 'Turno quitado. Ese día no se hace.';
+      enSuDia(); await hecho(txt);
+      ofrecerSiguiente(txt, t, async function () {
+        await B.llamar('recuperar_turnos_dia_turnos', { p_ids: [t.id] });
+        enSuDia(); await hecho('Deshecho. El turno queda como estaba.');
+      });
+    } catch (e) { alert(B.mensaje(e)); }
   }
   function elegirPersonaTurno(t, com, suelto) {
     quitarSiguiente();
@@ -2750,7 +2781,8 @@
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
       guardar.disabled = false; rotular();
     } });
-    var quitar = h('button', { type: 'button', clase: 'btn peligro' + (BOTON_FIJO && TURNO_CABECERA ? ' tc-quitar' : ''), id: 'quitar-turno', texto: 'Quitar este turno (ese día no se hace)', onclick: async function () {
+    var quitar = h('button', { type: 'button', clase: 'btn peligro' + (BOTON_FIJO && TURNO_CABECERA ? ' tc-quitar' : ''), id: 'quitar-turno', texto: QUITAR_PREGUNTA ? 'Quitar este turno' : 'Quitar este turno (ese día no se hace)', onclick: async function () {
+      if (QUITAR_PREGUNTA) { await quitarTurno(t, com); return; }
       if (!(await preguntar({ titulo: '¿Quitar este turno?', texto: U.mayus(U.fechaLarga(t.fecha)) + ', de ' + t.desde + ' a ' + t.hasta + '. Ese día no se hará.', si: 'Quitar el turno', peligro: true }, '¿Quitar el turno de ' + t.desde + ' a ' + t.hasta + ' del ' + U.fechaLarga(t.fecha) + '? Ese día no saldrá.'))) return;
       try { await B.llamar('quitar_turnos_dia_turnos', { p_ids: [t.id] }); await hecho('Turno quitado.'); } catch (e) { alert(B.mensaje(e)); }
     } });

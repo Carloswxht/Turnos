@@ -165,6 +165,7 @@
   // v0.26.4 · Pregunta de la app (Carlos, 20 dic: «pasa las demás preguntas a la hoja de la app»): en lugar de la
   // ventana del navegador («turnos.autonomialab.es dice…»), una hoja propia encima de todo, que no pisa la hoja abierta.
   // o = { titulo, texto, aviso, si, no, peligro }. Devuelve una promesa con true (sí) o false (cancelar o tocar fuera).
+  // v0.79: con o.opciones = [{ v, t, s, peligro }], un botón grande por opción en lugar de «Sí»; devuelve la «v» elegida.
   function preguntar(o) {
     return new Promise(function (listo) {
       var viejo = document.getElementById('preg'); if (viejo) viejo.remove();
@@ -177,7 +178,9 @@
           h('h3', { texto: o.titulo }),
           o.texto ? h('p', { texto: o.texto }) : null,
           o.aviso ? h('p', { clase: 'preg-aviso', texto: o.aviso }) : null,
-          h('button', { type: 'button', clase: 'btn' + (o.peligro ? ' preg-rojo' : ''), id: 'preg-si', onclick: function () { fin(true); } }, o.si || 'Sí'),
+          o.opciones ? h('div', { clase: 'preg-ops' }, o.opciones.map(function (x) {
+            return h('button', { type: 'button', clase: 'preg-op' + (x.peligro ? ' rojo' : ''), id: 'preg-' + x.v, onclick: function () { fin(x.v); } }, h('b', { texto: x.t }), x.s ? h('small', { texto: x.s }) : null);
+          })) : h('button', { type: 'button', clase: 'btn' + (o.peligro ? ' preg-rojo' : ''), id: 'preg-si', onclick: function () { fin(true); } }, o.si || 'Sí'),
           h('button', { type: 'button', clase: 'btn sec', id: 'preg-no', onclick: function () { fin(false); } }, o.no || 'Cancelar')));
       capa.addEventListener('click', function (e) { if (e.target === capa) fin(false); });
       document.addEventListener('keydown', tecla);
