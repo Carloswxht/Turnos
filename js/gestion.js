@@ -2287,7 +2287,7 @@
   async function apuntarEspera(t, id) {
     var nom = nombreTra(id).split(' ')[0];
     await B.llamar('esperar_respuesta_turnos', { p_turno: Number(t.id), p_trabajador: Number(id) });
-    await hecho('Apuntado: espera la respuesta de ' + nom + '.');
+    quedarEnSuDia(t); await hecho('Apuntado: espera la respuesta de ' + nom + '.');
   }
   // La caja de arriba de «¿Quién hace este turno?» cuando se espera la respuesta de alguien.
   function cajaEsperas(t, com) {
@@ -2307,8 +2307,8 @@
           await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: Number(id) });
           await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'si' }).catch(function () {});
           var txt = CONFIRMAR_CADA_DIA ? textoHecho(lst, id) : 'Turno guardado.';
-          await hecho(txt);
-          if (SIGUIENTE_HUECO || DESHACER) ofrecerSiguiente(txt, t, deshacerCon(previos));
+          quedarEnSuDia(t); await hecho(txt);
+          if (SIGUIENTE_HUECO || DESHACER) ofrecerSiguiente(txt, t, deshacerCon(previos, t));
         } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; si.disabled = false; }
       } });
       var no = h('button', { type: 'button', clase: 'esp-no', 'data-id': id, texto: 'Dijo que no', onclick: async function () {
@@ -2319,7 +2319,7 @@
           if (suelta) await B.llamar('cambiar_turnos_dia_turnos', { p_ids: [t.id], p_trabajador: null });
           await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'no' });
           U.avisar(pila + ' no puede. ' + (dueno && !suelta ? 'Sigue esperando a los demás.' : 'Elija a otra persona.'));
-          await recargar();
+          quedarEnSuDia(t); await recargar();
           elegirPersonaTurno(turnoAhora(t), com, suelta ? dueno : null);
         } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; no.disabled = false; }
       } });
@@ -2350,7 +2350,7 @@
     var pila = pilaDe(id);
     var b = h('button', { type: 'button', clase: 'esp-viene', id: 'esp-viene', texto: 'Al final viene ' + pila, onclick: async function () {
       err.hidden = true; b.disabled = true;
-      try { await hacer(); await hecho('El turno es de ' + pila + '.'); } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; b.disabled = false; }
+      try { await hacer(); quedarEnSuDia(t); await hecho('El turno es de ' + pila + '.'); } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; b.disabled = false; }
     } });
     return b;
   }
@@ -2375,7 +2375,7 @@
     function sePuedeEsperar() { return ESPERAR_RESPUESTA && admiteEspera(t) && t.fecha >= U.hoy() && caja.isConnected; }
     async function refrescarEsperas() {
       datos.esperas = await B.llamar('esperas_turnos').catch(function () { return datos.esperas || []; }) || [];
-      if (pestana !== 'preguntar') { var y = window.scrollY; pintar(); window.scrollTo(0, y); }
+      if (pestana !== 'preguntar') { var y = window.scrollY; quedarEnSuDia(t); pintar(); window.scrollTo(0, y); }
     }
     function cajaEsperando(estado) {
       var v = document.getElementById('av-esperando'); if (v) v.remove();
@@ -2513,13 +2513,13 @@
     });
     return ok && lst.length ? r : null;
   }
-  function deshacerCon(previos) {
+  function deshacerCon(previos, t) {
     if (!DESHACER || !previos) return null;
     return async function () {
       var grupos = {};
       Object.keys(previos).forEach(function (id) { var k = previos[id] == null ? '' : String(previos[id]); (grupos[k] = grupos[k] || []).push(Number(id)); });
       for (var k in grupos) await B.llamar('cambiar_turnos_dia_turnos', { p_ids: grupos[k], p_trabajador: k ? Number(k) : null });
-      await hecho(Object.keys(previos).length === 1 ? 'Deshecho. El turno queda como estaba.' : 'Deshecho. Los turnos quedan como estaban.');
+      quedarEnSuDia(t); await hecho(Object.keys(previos).length === 1 ? 'Deshecho. El turno queda como estaba.' : 'Deshecho. Los turnos quedan como estaban.');
     };
   }
   // ---- Historial
@@ -2646,10 +2646,14 @@
   // venir, el turno sigue ahí, sin cubrir, y se elige a otra (con «Al final viene Pedro»); si ese día no hace falta nadie,
   // se quita y se puede «Deshacer». Un turno sin persona solo pregunta lo segundo. En false, como la v0.78.
   var QUITAR_PREGUNTA = true;
+  // v0.80 · Después de cambiar un turno, la lista del mes se queda en el día de ese turno (Carlos, 28 dic: «Si»; antes
+  // saltaba a hoy). En false, solo al quitar un turno, como la v0.79.
+  var LISTA_EN_SU_DIA = true;
+  function irASuDia(t) { if (pestana === 'cuadrante' && mesSel === t.fecha.slice(0, 8) + '01') irADia = t.fecha; }
+  function quedarEnSuDia(t) { if (LISTA_EN_SU_DIA && t) irASuDia(t); }
   async function quitarTurno(t, com) {
     var id = t.trabajador ? t.trabajador.slice(1) : null, pila = id ? pilaDe(id) : '';
     var cual = U.mayus(U.fechaLarga(t.fecha)) + ', de\u00a0' + CU.hora(t.desde) + '\u00a0a\u00a0' + CU.hora(t.hasta) + '.';
-    var enSuDia = function () { if (pestana === 'cuadrante' && mesSel === t.fecha.slice(0, 8) + '01') irADia = t.fecha; };   // la lista se queda en ese día
     var r = await preguntar(id ? { titulo: '¿Por qué quita este turno?', texto: cual, opciones: [
       { v: 'persona', t: pila + ' no puede venir', s: 'Queda sin cubrir. Después elija a otra persona.' },
       { v: 'dia', t: 'Ese día no hace falta nadie', s: 'El turno se quita de ese día.', peligro: true }] }
@@ -2659,16 +2663,16 @@
     try {
       if (r === 'persona') {
         await B.llamar('cambiar_turnos_dia_turnos', { p_ids: [t.id], p_trabajador: null });
-        await recargar();
+        quedarEnSuDia(t); await recargar();
         elegirPersonaTurno(turnoAhora(t), com, id);
         return;
       }
       await B.llamar('quitar_turnos_dia_turnos', { p_ids: [t.id] });
       var txt = 'Turno quitado. Ese día no se hace.';
-      enSuDia(); await hecho(txt);
+      irASuDia(t); await hecho(txt);
       ofrecerSiguiente(txt, t, async function () {
         await B.llamar('recuperar_turnos_dia_turnos', { p_ids: [t.id] });
-        enSuDia(); await hecho('Deshecho. El turno queda como estaba.');
+        irASuDia(t); await hecho('Deshecho. El turno queda como estaba.');
       });
     } catch (e) { alert(B.mensaje(e)); }
   }
@@ -2776,15 +2780,15 @@
           await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: esElegido ? Number(elegido) : null, p_estado: esElegido ? 'si' : 'cubierto' }).catch(function () {});
         }
         var txtH = CONFIRMAR_CADA_DIA ? textoHecho(lst, elegido) : lst.length === 1 ? 'Turno guardado.' : lst.length + ' turnos guardados.';
-        await hecho(txtH);
-        if ((SIGUIENTE_HUECO || DESHACER) && puede('editar_cuadrante')) ofrecerSiguiente(txtH, t, deshacerCon(previos));
+        quedarEnSuDia(t); await hecho(txtH);
+        if ((SIGUIENTE_HUECO || DESHACER) && puede('editar_cuadrante')) ofrecerSiguiente(txtH, t, deshacerCon(previos, t));
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
       guardar.disabled = false; rotular();
     } });
     var quitar = h('button', { type: 'button', clase: 'btn peligro' + (BOTON_FIJO && TURNO_CABECERA ? ' tc-quitar' : ''), id: 'quitar-turno', texto: QUITAR_PREGUNTA ? 'Quitar este turno' : 'Quitar este turno (ese día no se hace)', onclick: async function () {
       if (QUITAR_PREGUNTA) { await quitarTurno(t, com); return; }
       if (!(await preguntar({ titulo: '¿Quitar este turno?', texto: U.mayus(U.fechaLarga(t.fecha)) + ', de ' + t.desde + ' a ' + t.hasta + '. Ese día no se hará.', si: 'Quitar el turno', peligro: true }, '¿Quitar el turno de ' + t.desde + ' a ' + t.hasta + ' del ' + U.fechaLarga(t.fecha) + '? Ese día no saldrá.'))) return;
-      try { await B.llamar('quitar_turnos_dia_turnos', { p_ids: [t.id] }); await hecho('Turno quitado.'); } catch (e) { alert(B.mensaje(e)); }
+      try { await B.llamar('quitar_turnos_dia_turnos', { p_ids: [t.id] }); quedarEnSuDia(t); await hecho('Turno quitado.'); } catch (e) { alert(B.mensaje(e)); }
     } });
     // v0.20.10 (Carlos: «primero el título de la comunidad, luego turno a cambiar, el horario del turno, luego abajo el
     // nombre del conserje y está de baja, está de permiso, y abajo cambiar por»). En false, la cabecera de antes.
