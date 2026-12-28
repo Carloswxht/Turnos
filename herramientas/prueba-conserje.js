@@ -18,7 +18,7 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
     const ctx = await b.newContext({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid', serviceWorkers: 'block' });
     const p = await ctx.newPage(); p.setDefaultTimeout(6000);
     await p.clock.install({ time: new Date('2026-12-' + hora + '+01:00') });
-    await ctx.route(/api\.met\.no|nominatim/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '[]' }));
+    await ctx.route(/api\.met\.no|nominatim|clima-turnos/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '[]' }));
     p.on('pageerror', (e) => errores.push(e.message)); p.on('console', (m) => m.type() === 'error' && errores.push(m.text()));
     await p.goto('http://localhost:8774/?ejemplo=conserje'); await p.waitForSelector('.conserje');
     if (o.letra) await p.addStyleTag({ content: '.conserje, .hoja { zoom: 1.3 }' });
@@ -56,7 +56,7 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   const acc = await p.$$eval('.cs-acc', (x) => x.map((y) => { const [a, b] = [...y.children].map((e) => e.getBoundingClientRect()); return Math.abs(a.y - b.y) < 2 && a.right <= b.left && Math.abs((a.left + b.right) / 2 - 195) < 3 && a.height >= 48 && b.height >= 48; }));
   ok(acc.join() === 'true,true' && await p.locator('.cs-turno').count() === 2 && await p.locator('button.cs-turno, .cs-fl').count() === 0, 'una línea centrada en cada día, con 48 px para el dedo: ' + acc);
   ok(/google\.com\/maps/.test(await p.locator('.como-llegar').nth(1).getAttribute('href')), 'lleva al mapa');
-  await p.locator('.clima-btn').nth(1).click(); ok(/Clima en su turno/.test(await p.locator('.hoja').first().innerText()), '«Clima» abre su hoja');
+  await p.locator('.clima-btn').nth(1).click(); ok(/El clima en su turno/.test(await p.locator('.hoja').first().innerText()), '«Clima» abre su hoja');
   await p.goBack().catch(() => 0); await p.waitForTimeout(200); ok(await p.locator('#clima-caja').count() === 0, '«Atrás» la cierra');
   await p.context().close();
 
