@@ -139,7 +139,7 @@
   if (ATRAS) raiz.addEventListener('popstate', function (ev) {
     if (ignorar > 0) { ignorar--; return; }
     var e = pilaAtras.pop();
-    if (e) { try { e.fn(); } catch (err) { if (raiz.console) console.error(err); } return; }
+    if (e) { try { e.fn(); } catch (err) { if (raiz.console) console.error(err); if (raiz.TurnosBase && raiz.TurnosBase.notar) raiz.TurnosBase.notar(err); } return; }
     // Entradas que quedaron de antes de recargarse la app (se actualizó sola o el móvil la cerró): se saltan solas.
     if (ev && ev.state && ev.state.turnosAtras) history.back();
   });
