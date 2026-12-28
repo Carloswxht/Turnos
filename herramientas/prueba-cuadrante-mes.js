@@ -357,7 +357,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     q.filas = [await d.locator('#dia-2026-12-16 .cm-p').count()];
     await abrir(); await pulsar(); await d.click('#preg-dia'); await d.waitForSelector('#deshacer-turno'); await d.waitForTimeout(500);
     q.aviso = (await d.locator('#siguiente').innerText()).replace(/\n+/g, ' | '); q.filas.push(await d.locator('#dia-2026-12-16 .cm-p').count()); q.quitado = (await base()).anulado; await foto('m113-quitado-deshacer');
-    const enDia = [], dia = () => d.evaluate(() => { const l = document.querySelector('#vista .mesl').getBoundingClientRect(), x = document.getElementById('dia-2026-12-16').getBoundingClientRect(); return Math.abs(x.top - l.top) < 20; }); enDia.push(await dia());
+    const dia = () => d.evaluate(() => { const l = document.querySelector('#vista .mesl').getBoundingClientRect(), x = document.getElementById('dia-2026-12-16').getBoundingClientRect(); return Math.abs(x.top - l.top) < 20; }); const enDia = [await dia()];
     await d.click('#deshacer-turno'); await d.waitForTimeout(1200); q.filas.push(await d.locator('#dia-2026-12-16 .cm-p').count()); enDia.push(await dia());
     if (enDia.join() !== 'true,true') mal('enSuDia', enDia);
     if (!/Turno quitado/.test(q.aviso) || !q.quitado || q.filas[1] !== q.filas[0] - 1 || q.filas[2] !== q.filas[0] || JSON.stringify(await base()) !== JSON.stringify(antes)) mal('deshacer', [q, await base()]);
@@ -366,9 +366,23 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     q.historial = (await d.locator('#turno-historial').innerText()).replace(/\n+/g, ' | ');
     if (!/Volvió a poner el turno/.test(q.historial)) mal('historial', q.historial);
     q.ancho = await d.evaluate(() => document.documentElement.scrollWidth); if (q.ancho > 390) mal('ancho', q.ancho);
+    // v0.80: los demás cambios también dejan la lista en el día del turno (y no en hoy).
+    const v80 = res.v080 = {}, lejos = () => d.evaluate(() => { document.querySelector('#vista .mesl').scrollTop = 0; }), volver = async () => { await d.click('#turno-cerrar'); await d.waitForTimeout(300); };
+    v80.cerrada = await (async () => { await volver(); return (await d.locator('#velo').isVisible()) ? 'sigue abierta' : 'ok'; })();
+    await lejos(); await abrir(); await d.waitForTimeout(400); await d.locator('#hoja .opciones .op[data-id]').first().click(); await d.click('#guardar-turno'); await d.waitForSelector('#conf-si'); await d.click('#conf-si'); await d.waitForTimeout(1200);
+    v80.otraPersona = [(await base()).nombre !== antes.nombre, await dia()];
+    await lejos(); await d.click('#deshacer-turno'); await d.waitForTimeout(1200); v80.deshacer = [(await base()).nombre === antes.nombre, await dia()];
+    await lejos(); await abrir(); await pulsar(); await d.click('#preg-persona'); await d.waitForSelector('#esp-suelto'); await d.waitForTimeout(400);
+    await d.click('#esp-viene'); await d.waitForTimeout(1200); v80.alFinalViene = [(await base()).nombre === antes.nombre, await dia()];
+    await lejos(); await abrir(); await pulsar(); await d.click('#preg-persona'); await d.waitForSelector('#esp-suelto'); await d.waitForTimeout(400); await volver();
+    v80.sinCubrir = [(await base()).nombre === null, await dia()]; await foto('m114-lista-en-su-dia');
+    if (JSON.stringify(v80) !== '{"cerrada":"ok","otraPersona":[true,true],"deshacer":[true,true],"alFinalViene":[true,true],"sinCubrir":[true,true]}') mal('v080', v80);
+    await abrir(); await d.waitForTimeout(300); await d.locator('#hoja .opciones .op[data-id]', { hasText: antes.nombre }).first().click(); await d.click('#guardar-turno'); await d.waitForSelector('#conf-si'); await d.click('#conf-si'); await d.waitForTimeout(1200);
+    if ((await base()).nombre !== antes.nombre) mal('v080 vuelta', await base());
+    await abrir(); await d.waitForTimeout(300);
     await pulsar(); await d.click('#preg-dia'); await d.waitForTimeout(1200); if (!(await base()).anulado) mal('otraVez', await base());
     await d.evaluate(() => { window.__pregManual = false; const x = document.getElementById('siguiente'); if (x) x.remove(); });
-    if (process.env.SOLO_QUITAR) { console.log(JSON.stringify({ quitar: q, errores }, null, 1)); process.exit(errores.length ? 1 : 0); }
+    if (process.env.SOLO_QUITAR) { console.log(JSON.stringify({ quitar: q, v080: v80, errores }, null, 1)); process.exit(errores.length ? 1 : 0); }
   }
   res.dia15y16 = (await d.locator('#dia-2026-12-15').innerText()).replace(/\n+/g, ' | ') + ' // ' + (await d.locator('#dia-2026-12-16').innerText()).replace(/\n+/g, ' | ');
   res.kpis2 = await d.locator('.kpis').count(); res.barraMes = await d.$$eval('.mesl-bloque .hoyl-barra button', (bs) => bs.map((x) => x.innerText + (x.classList.contains('on') ? '*' : '')).join(','));
