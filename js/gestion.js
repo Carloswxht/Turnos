@@ -958,7 +958,7 @@
             fest ? h('span', { clase: 'pill av', texto: fest }) : w >= 6 ? h('span', { clase: 'pill g', texto: w === 6 ? 'Sábado' : 'Domingo' }) : null));
         ts.forEach(function (t) {
           var p = t.trabajador ? porId(cu.trabajadores, t.trabajador) : null, antes = t.sustituye_a ? porId(cu.trabajadores, t.sustituye_a) : null;
-          var esp = p ? '' : textoEsperando(t);
+          var esp = textoEsperando(t);
           dia.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'hoyl-t mesl-t cm-p' + (p ? '' : ' x') + (esp ? ' espera' : ''),
             onclick: editar ? function () { elegirPersonaTurno(t, com); } : null },
             limpia ? h('span', { clase: 'linea' }, h('span', { clase: 'hh', texto: esPremium() ? horasT(t) : horasT(t).replace(' – ', ' a ') }), h('i', { clase: 'sep', 'aria-hidden': 'true' }),
@@ -966,6 +966,7 @@
             limpia && t.nombre ? h('small', { texto: t.nombre }) : null,
             limpia ? null : h('span', { clase: 'hh', texto: horasT(t).replace(' – ', ' a ') + (t.nombre ? ' · ' + t.nombre : '') }),
             limpia ? null : h('strong', { texto: p ? p.nombre : esp || 'Sin cubrir' }),
+            p && esp ? h('small', { clase: 'esp-l', texto: esp }) : null,
             antes ? h('small', { texto: 'Le tocaba a ' + antes.nombre + motivoFalta(t) }) : null,
             editar ? h('i', { clase: 'ed', 'aria-hidden': 'true' }, ic(esPremium() ? 'der' : 'pincel', 15)) : null));
         });
@@ -1395,7 +1396,7 @@
       esp.slice(0, esp.length > 5 ? 4 : 5).forEach(function (x, i) {
         var masViejo = x.esperas.reduce(function (m, e) { return !m || e.creado_en < m ? e.creado_en : m; }, null);
         filas.push({ id: i ? 'pend-espera-' + i : 'pend-esperas', tono: 'av', ico: 'chat', t: 'Esperando respuesta de ' + nombresEspera(x.esperas),
-          s: textoHueco(x.turno) + ' · Le preguntó ' + haceCuanto(masViejo), ir: function () { abrirHueco(x.turno); } });
+          s: textoHueco(x.turno) + loTiene(x.turno) + ' · Le preguntó ' + haceCuanto(masViejo), ir: function () { abrirHueco(x.turno); } });
       });
       if (esp.length > 5) filas.push({ id: 'pend-esperas-todas', tono: 'av', ico: 'chat', t: 'Ver los ' + esp.length + ' turnos esperando respuesta', s: 'Del más cercano al más lejano', ir: function () { hojaEsperando(esp); } });
     } else if (esp.length) filas.push({ id: 'pend-esperas', tono: 'av', ico: 'chat',
@@ -2232,6 +2233,16 @@
   // v0.24.2 (Carlos: «muy escandalosa… algo más profesional que vaya con toda la aplicación»): la caja «Esperando respuesta»
   // sin fondo amarillo, como las demás tarjetas blancas. En false, la caja ámbar de la v0.24.
   var ESPERA_SOBRIA = true;
+  // v0.77 (Carlos, 28 dic: «que todo sea automático… que le quede fácil al cliente»): lo mismo cuando el turno todavía lo
+  // tiene alguien. Al escribir a Ana desde el turno de Pedro, se apunta sola la espera; el turno sigue siendo de Pedro
+  // (él lo sigue viendo) y sale en ámbar con «Esperando a Ana» y en «Pendiente». «Ana dijo que sí»: pasa a Ana. «Dijo que
+  // no» y no se espera a nadie más: queda «Sin cubrir», con los libres a la vista y «Al final viene Pedro» para
+  // devolvérselo de un toque. No toca la base. En false, solo los turnos sin cubrir (v0.76).
+  var ESPERAR_PUESTO = true;
+  function admiteEspera(t) { return !!(t && t.id && (!t.trabajador || ESPERAR_PUESTO)); }
+  function pilaDe(id) { return nombreTra(id).split(' ')[0]; }
+  // Las esperas de un turno, sin contar a quien ya lo tiene.
+  function esperasTurno(t) { return !admiteEspera(t) ? [] : esperasDe(t.id).filter(function (e) { return 't' + e.trabajador_id !== t.trabajador; }); }
   function esperasDe(id) { return ((datos && datos.esperas) || []).filter(function (e) { return String(e.turno_id) === String(id); }); }
   function nombresEspera(es) {
     var n = es.map(function (e) { return nombreTra(e.trabajador_id).split(' ')[0]; });
@@ -2239,7 +2250,7 @@
   }
   function textoEsperando(t) {
     if (!ESPERAR_RESPUESTA || !t || !t.id) return '';
-    var es = esperasDe(t.id); return es.length ? 'Esperando a ' + nombresEspera(es) : '';
+    var es = esperasTurno(t); return es.length ? 'Esperando a ' + nombresEspera(es) : '';
   }
   function haceCuanto(ts) {
     var m = Math.max(0, Math.round((Date.now() - new Date(ts).getTime()) / 60000));
@@ -2248,7 +2259,7 @@
     var hh = Math.round(m / 60); if (hh < 24) return 'hace ' + hh + ' h';
     var d = Math.round(hh / 24); return d === 1 ? 'hace 1 día' : 'hace ' + d + ' días';
   }
-  // Los turnos sin cubrir que esperan respuesta, del más cercano al más lejano.
+  // Los turnos que esperan respuesta, del más cercano al más lejano.
   function turnosEsperando() {
     var es = (datos && datos.esperas) || []; if (!es.length || !datos.desde) return [];
     var hoy = U.hoy(), ultimo = es.reduce(function (m, e) { return e.fecha > m ? e.fecha : m; }, hoy);
@@ -2256,21 +2267,22 @@
     if (hasta < desde) return [];
     var cu; try { cu = CU.construir(datos, desde, hasta); } catch (e) { return []; }
     var act = {}; activas().forEach(function (c) { act['c' + c.id] = true; });
-    var r = cu.turnos.filter(function (t) { return t.id && !t.trabajador && act[t.comunidad] && esperasDe(t.id).length; });
+    var r = cu.turnos.filter(function (t) { return act[t.comunidad] && esperasTurno(t).length; });
     var pos = {}; r.forEach(function (t, i) { pos[t.id] = i; });
     r.sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : pos[a.id] - pos[b.id]; });
-    return r.map(function (t) { return { turno: t, esperas: esperasDe(t.id) }; });
+    return r.map(function (t) { return { turno: t, esperas: esperasTurno(t) }; });
   }
+  function loTiene(t) { return t.trabajador ? ' · Lo tiene ' + pilaDe(t.trabajador.slice(1)) : ''; }
   function hojaEsperando(lst) {
     var caja = h('div', { clase: 'card lst', style: 'box-shadow:0 0 0 1px var(--linea)' });
     lst.forEach(function (x) {
       var masViejo = x.esperas.reduce(function (m, e) { return !m || e.creado_en < m ? e.creado_en : m; }, null);
       caja.appendChild(h('button', { type: 'button', clase: 'f esp-f', onclick: function () { U.cerrarHoja(); abrirHueco(x.turno); } },
         h('div', { clase: 't' }, h('b', { texto: 'Esperando a ' + nombresEspera(x.esperas) }),
-          h('span', { texto: textoHueco(x.turno) + ' · Le preguntó ' + haceCuanto(masViejo) })), ic('der', 18)));
+          h('span', { texto: textoHueco(x.turno) + loTiene(x.turno) + ' · Le preguntó ' + haceCuanto(masViejo) })), ic('der', 18)));
     });
     U.abrirHoja('Esperando respuesta', h('div', {},
-      h('p', { clase: 'nota', style: 'padding:2px 0 10px', texto: 'Turnos que siguen sin cubrir mientras le contestan. Toque uno para apuntar la respuesta.' }), caja));
+      h('p', { clase: 'nota', style: 'padding:2px 0 10px', texto: 'Turnos que no cambian hasta que le contesten. Toque uno para apuntar la respuesta.' }), caja));
   }
   async function apuntarEspera(t, id) {
     var nom = nombreTra(id).split(' ')[0];
@@ -2279,8 +2291,9 @@
   }
   // La caja de arriba de «¿Quién hace este turno?» cuando se espera la respuesta de alguien.
   function cajaEsperas(t, com) {
-    if (!ESPERAR_RESPUESTA || t.trabajador || !t.id || !puede('editar_cuadrante')) return null;
-    var es = esperasDe(t.id); if (!es.length) return null;
+    if (!ESPERAR_RESPUESTA || !admiteEspera(t) || !puede('editar_cuadrante')) return null;
+    var es = esperasTurno(t); if (!es.length) return null;
+    var dueno = t.trabajador ? t.trabajador.slice(1) : null;
     var err = h('p', { clase: 'error', hidden: true, role: 'alert' });
     var caja = h('div', { clase: 'esp-caja' + (ESPERA_SOBRIA ? ' sobria' : ''), id: 'esperas' }, h('p', { clase: 'esp-tit' }, ic('chat', 17), 'Esperando respuesta'), err);
     es.forEach(function (e) {
@@ -2301,10 +2314,13 @@
       var no = h('button', { type: 'button', clase: 'esp-no', 'data-id': id, texto: 'Dijo que no', onclick: async function () {
         err.hidden = true; no.disabled = true;
         try {
+          // Era de Pedro y ya no se espera a nadie más: sin cubrir (antes que nada, para que nunca parezca cubierto).
+          var suelta = dueno && es.length === 1;
+          if (suelta) await B.llamar('cambiar_turnos_dia_turnos', { p_ids: [t.id], p_trabajador: null });
           await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'no' });
-          U.avisar(pila + ' no puede. Elija a otra persona.');
+          U.avisar(pila + ' no puede. ' + (dueno && !suelta ? 'Sigue esperando a los demás.' : 'Elija a otra persona.'));
           await recargar();
-          elegirPersonaTurno(t, com);
+          elegirPersonaTurno(turnoAhora(t), com, suelta ? dueno : null);
         } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; no.disabled = false; }
       } });
       var otra = h('button', { type: 'button', clase: 'esp-otra', texto: 'Escribirle otra vez', hidden: true, onclick: function () {
@@ -2317,7 +2333,35 @@
         h('p', { clase: 'esp-n' }, h('b', { texto: nom }), h('small', { texto: 'Le preguntó ' + haceCuanto(e.creado_en) })),
         h('div', { clase: 'esp-b' }, si, no), otra));
     });
+    if (dueno) {
+      caja.insertBefore(h('p', { clase: 'esp-sigue', texto: 'Mientras tanto, el turno sigue siendo de ' + pilaDe(dueno) + '.' }), caja.children[1]);
+      caja.appendChild(botonSiViene(t, dueno, err, async function () {
+        await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: null, p_estado: 'anulada' });
+      }));
+    }
     return caja;
+  }
+  // El turno como está ahora en lo recién leído (o el mismo, si no se encuentra).
+  function turnoAhora(t) {
+    try { return CU.construir(datos, t.fecha, t.fecha).turnos.filter(function (x) { return String(x.id) === String(t.id); })[0] || t; } catch (e) { return t; }
+  }
+  // «Al final viene Pedro»: el turno se queda (o vuelve a ser) suyo.
+  function botonSiViene(t, id, err, hacer) {
+    var pila = pilaDe(id);
+    var b = h('button', { type: 'button', clase: 'esp-viene', id: 'esp-viene', texto: 'Al final viene ' + pila, onclick: async function () {
+      err.hidden = true; b.disabled = true;
+      try { await hacer(); await hecho('El turno es de ' + pila + '.'); } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; b.disabled = false; }
+    } });
+    return b;
+  }
+  // Tras «Dijo que no» en un turno que tenía Pedro: qué ha pasado y cómo devolvérselo.
+  function cajaSuelto(t, id) {
+    if (!id || t.trabajador) return null;
+    var err = h('p', { clase: 'error', hidden: true, role: 'alert' });
+    return h('div', { clase: 'esp-caja sobria suelto', id: 'esp-suelto' },
+      h('p', { clase: 'esp-tit', texto: 'Este turno está sin cubrir' }),
+      h('p', { clase: 'esp-sigue', texto: 'Ya no lo tiene ' + pilaDe(id) + '. Elija abajo a otra persona.' }), err,
+      botonSiViene(t, id, err, async function () { await B.llamar('cambiar_turnos_dia_turnos', { p_ids: [t.id], p_trabajador: Number(id) }); }));
   }
   function mostrarAvisar(b, id, t, com) {
     var viejo = document.getElementById('avisar'); if (viejo) viejo.remove();
@@ -2328,7 +2372,7 @@
     // tocar «Llamar» o «WhatsApp» se apunta sola la espera, antes de salir, y queda «Esperando respuesta de Ana» con
     // «Deshacer». En false (APUNTAR_SOLO), la pregunta «¿Apunto…?» de la v0.24.
     function yaEspera() { return esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === String(id); }); }
-    function sePuedeEsperar() { return ESPERAR_RESPUESTA && t.id && !t.trabajador && t.fecha >= U.hoy() && caja.isConnected; }
+    function sePuedeEsperar() { return ESPERAR_RESPUESTA && admiteEspera(t) && t.fecha >= U.hoy() && caja.isConnected; }
     async function refrescarEsperas() {
       datos.esperas = await B.llamar('esperas_turnos').catch(function () { return datos.esperas || []; }) || [];
       if (pestana !== 'preguntar') { var y = window.scrollY; pintar(); window.scrollTo(0, y); }
@@ -2349,7 +2393,7 @@
       var otra = h('button', { type: 'button', clase: 'av-deshacer', id: 'av-reintentar', texto: 'Volver a intentarlo', onclick: function () { apuntarAlSalir(); } });
       var box = h('div', { clase: 'av-esperar av-esperando' + (ESPERA_SOBRIA ? ' sobria' : ''), id: 'av-esperando', role: 'status' },
         h('p', {}, ic('chat', 17), estado === 'error' ? 'No se pudo apuntar la espera' : 'Esperando respuesta de ' + pila),
-        h('small', { texto: estado === 'error' ? 'Revise la conexión.' : 'El turno sigue sin cubrir hasta que conteste.' }),
+        h('small', { texto: estado === 'error' ? 'Revise la conexión.' : t.trabajador ? 'Mientras tanto, el turno sigue siendo de ' + pilaDe(t.trabajador.slice(1)) + '.' : 'El turno sigue sin cubrir hasta que conteste.' }),
         estado === 'error' ? otra : estado === 'ok' ? des : null, er);
       caja.appendChild(box);
       return box;
@@ -2597,7 +2641,7 @@
     mas.addEventListener('click', function () { mas.textContent = 'Ver cambios más antiguos'; cargar(); });
     cargar();
   }
-  function elegirPersonaTurno(t, com) {
+  function elegirPersonaTurno(t, com, suelto) {
     quitarSiguiente();
     var horasMes = HORAS_MES ? horasDelMes(t.fecha) : null;
     if (AVISAR_CONSERJE) cargarTelefonos();
@@ -2746,7 +2790,7 @@
           hoja = h('div', { clase: 'cm-hoja to-hoja tp-hoja' }, mini, tpFija ? tpFija : cabCopia(), tpFija ? null : tpTit,
             h('div', { clase: 'to-clara tp-clara' },
               tpFija ? null : tarjeta,
-              cajaEsperas(t, com),
+              cajaEsperas(t, com), cajaSuelto(t, suelto),
               h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
               SIN_QUIEN_LO_HACE ? null : h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
               err, lista, verMas, mas, nadie),
@@ -2790,7 +2834,7 @@
           historialDelTurno(t));
         hoja = h('div', { clase: 'cm-hoja to-hoja' }, arriba,
           h('div', { clase: 'to-clara' },
-            cajaEsperas(t, com),
+            cajaEsperas(t, com), cajaSuelto(t, suelto),
             h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
             SIN_QUIEN_LO_HACE ? null : h('p', { clase: 'to-h2', texto: '¿Quién lo hace?' }),
             err, lista, verMas, mas, nadie),
@@ -2806,7 +2850,7 @@
         h('p', { clase: 'tc-quien' + (rojo ? ' rojo' : '') }, h('b', { texto: quien }), estado ? h('span', { clase: 'tc-estado', texto: estado }) : null),
         CONTACTO_PUESTO && t.trabajador && !t.sustituye_a ? contactoPuesto(t, com) : null);
       hoja = h('div', { clase: 'cm-hoja' },
-        h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab, historialDelTurno(t), cajaEsperas(t, com),
+        h('p', { clase: 'etq', style: 'margin-top:4px', texto: 'Turno a cambiar' }), cab, historialDelTurno(t), cajaEsperas(t, com), cajaSuelto(t, suelto),
         h('p', { clase: 'etq tc-por', texto: 'Cambiar por' }),
         err, lista, verMas, mas, nadie,
         soloUnDia() ? null : h('p', { clase: 'etq', texto: '¿Qué días?' }), seg, hasta,

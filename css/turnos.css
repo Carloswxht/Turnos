@@ -2072,3 +2072,12 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 .simple .ctab-prox.estrecha .lista .fila { grid-template-columns: minmax(0, 1fr); }
 .simple .ctab-prox.estrecha .lista .fila .d { grid-row: auto; flex-direction: row; align-items: baseline; gap: 7px; }
 .simple .ctab-prox.estrecha .lista .fila .h, .simple .ctab-prox.estrecha .lista .fila .c { grid-column: 1; }
+
+/* v0.77 · «Esperando a Ana» también en un turno que todavía tiene alguien. */
+.mesl-t.espera small.esp-l, .premium .mesl.limpia .banda-dia .mesl-t.espera small.esp-l { color: var(--av); font-weight: 600; }
+.esp-caja .esp-sigue { margin: 0 0 10px; font-size: 16px; line-height: 1.4; color: var(--tinta, #15171A); }
+.esp-caja .esp-viene { display: block; width: 100%; min-height: 48px; margin-top: 10px; border: 1.5px solid var(--linea); border-radius: 13px; background: #fff; color: var(--tinta, #15171A); font: inherit; font-size: 16px; font-weight: 600; }
+.esp-caja .esp-viene:active { transform: scale(.98); }
+.esp-caja .esp-viene:disabled { opacity: .6; }
+.esp-caja.suelto .esp-tit { color: var(--mal); }
+.esp-caja.suelto .esp-tit::before { background: var(--mal); }
