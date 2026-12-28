@@ -511,6 +511,64 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       res.trasSiPend = await d.locator('#pend-esperas').count();
       if (!res.trasSi.some((x) => /Ana Uno/.test(x)) || res.trasSiPend) errores.push('trasSi: ' + JSON.stringify([res.trasSi, res.trasSiPend]));
       await pestana(d, 'cuadrante');
+      // v0.77: lo mismo con un turno que todavía tiene alguien (Ana): escribir a otras personas no se lo quita.
+      const deAna = async () => { await d.evaluate((id) => { document.querySelectorAll('[data-prueba]').forEach((x) => x.removeAttribute('data-prueba'));
+        const x = Array.from(document.querySelectorAll('#' + id + ' .mesl-t')).find((y) => /Ana Uno/.test(y.querySelector('strong').textContent)); if (x) x.setAttribute('data-prueba', 'hueco'); }, diaHueco); };
+      const enBase = async () => (await db.query(`select w.nombre from turnos.turnos_dia_turnos t left join turnos.trabajadores_turnos w on w.id = t.trabajador_id where t.id = $1`, [idTurno])).rows[0].nombre;
+      const abiertas = async () => Number((await db.query(`select count(*) n from turnos.esperas_turnos where turno_id = $1 and estado = 'esperando'`, [idTurno])).rows[0].n);
+      const sinAviso = () => d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; });
+      const escribir = async (i) => {   // elige a la persona i de la lista (con teléfono si no lo tenía) y toca WhatsApp
+        const op = d.locator('#hoja .opciones .op[data-id]').nth(i);
+        const nom = (await op.innerText()).split('\n')[0].split(' | ')[0].trim();
+        await op.click(); await d.waitForSelector('#avisar #av-wa, #avisar #av-anadir');
+        if (await d.locator('#av-anadir').count()) { await d.click('#av-anadir'); await d.fill('#av-tel', '61122334' + i); await d.click('#av-guardar-tel'); await d.waitForSelector('#av-wa'); }
+        await d.evaluate(() => document.getElementById('av-wa').addEventListener('click', (e) => e.preventDefault()));
+        await d.click('#av-wa'); await d.waitForSelector('#av-esperando #av-deshacer'); return nom;
+      };
+      const abrirAna = async () => { await deAna(); await d.click('[data-prueba="hueco"]'); await d.waitForSelector('#hoja .tc-caja'); await d.waitForTimeout(300); };
+      const p77 = res.v077 = {}, mal = (q, x) => errores.push('v077 ' + q + ': ' + JSON.stringify(x));
+      const idTurno = (await db.query(`select t.id from turnos.turnos_dia_turnos t join turnos.trabajadores_turnos w on w.id = t.trabajador_id where t.fecha = $1 and w.nombre = 'Ana Uno' and not t.anulado order by t.updated_at desc limit 1`, [diaHueco.slice(4)])).rows[0].id;
+      await abrirAna(); p77.otro = await escribir(0); const pila = p77.otro.split(' ')[0];
+      p77.aviso = (await d.locator('#av-esperando').innerText()).replace(/\n+/g, ' | ');
+      if (!/Esperando respuesta de /.test(p77.aviso) || !/sigue siendo de Ana/.test(p77.aviso)) mal('aviso', p77.aviso);
+      await d.locator('#av-esperando').scrollIntoViewIfNeeded(); await sinAviso(); await d.screenshot({ path: CAP + '/m106-esperar-puesto.png' });
+      await fuera(); await d.waitForTimeout(600); await deAna();
+      p77.mes = await d.evaluate(() => { const x = document.querySelector('[data-prueba="hueco"]'); return { t: x.innerText.replace(/\n+/g, ' '), amb: x.classList.contains('espera'), rojo: x.classList.contains('x') }; });
+      if (!/Ana Uno/.test(p77.mes.t) || !p77.mes.t.includes('Esperando a ' + pila) || !p77.mes.amb || p77.mes.rojo) mal('mes', p77.mes);
+      if (await enBase() !== 'Ana Uno' || await abiertas() !== 1) mal('base', [await enBase(), await abiertas()]);
+      await d.evaluate((id) => document.getElementById(id).scrollIntoView(), diaHueco); await sinAviso(); await d.screenshot({ path: CAP + '/m107-esperando-puesto-mes.png' });
+      await d.click('#tabs [data-p="menu"]'); await d.waitForTimeout(400);
+      if (await d.locator('[data-m="pendiente"]').count()) { await d.click('[data-m="pendiente"]'); await d.waitForTimeout(300); }
+      p77.pend = (await d.locator('#pend-esperas').count()) ? (await d.locator('#pend-esperas').innerText()).replace(/\n+/g, ' | ') : '';
+      if (!p77.pend.includes('Esperando respuesta de ' + pila) || !/Lo tiene Ana/.test(p77.pend)) mal('pendiente', p77.pend);
+      else { await sinAviso(); await d.screenshot({ path: CAP + '/m108-pendiente-puesto.png' }); await d.click('#pend-esperas'); }
+      await d.waitForSelector('#esperas'); await sinAviso(); await d.waitForTimeout(300); await d.screenshot({ path: CAP + '/m109-caja-puesto.png' });
+      p77.caja = (await d.locator('#esperas').innerText()).replace(/\n+/g, ' | ');
+      if (!/sigue siendo de Ana/.test(p77.caja) || !/dijo que sí/.test(p77.caja) || !/Al final viene Ana/.test(p77.caja)) mal('caja', p77.caja);
+      // «Al final viene Ana»: se deja de esperar y no cambia nada.
+      await d.click('#esp-viene'); await d.waitForTimeout(1200);
+      if (await enBase() !== 'Ana Uno' || await abiertas() !== 0) mal('alFinalViene', [await enBase(), await abiertas()]);
+      // Dos personas: la primera dice que no y se sigue esperando a la otra; el turno sigue siendo de Ana.
+      await abrirAna(); await escribir(0); await d.waitForTimeout(500); await escribir(1); await fuera(); await d.waitForTimeout(600);
+      await abrirAna(); await d.waitForSelector('#esperas');
+      await d.locator('#esperas .esp-no').first().click(); await d.waitForTimeout(1200);
+      p77.unNo = [await enBase(), await abiertas(), await d.locator('#esperas').count(), await d.locator('#esp-suelto').count()];
+      if (JSON.stringify(p77.unNo) !== '["Ana Uno",1,1,0]') mal('unNo', p77.unNo);
+      // La última también dice que no: queda sin cubrir, con los libres a la vista y Ana recuperable de un toque.
+      await d.locator('#esperas .esp-no').first().click(); await d.waitForSelector('#esp-suelto'); await d.waitForTimeout(500);
+      p77.suelto = [await enBase(), await abiertas(), (await d.locator('#esp-suelto').innerText()).replace(/\n+/g, ' | '), await d.locator('#hoja .opciones .op[data-id]').count()];
+      if (p77.suelto[0] !== null || p77.suelto[1] !== 0 || !/sin cubrir/i.test(p77.suelto[2]) || !p77.suelto[3]) mal('suelto', p77.suelto);
+      await sinAviso(); await d.screenshot({ path: CAP + '/m110-suelto.png' });
+      p77.ancho = await d.evaluate(() => document.documentElement.scrollWidth); if (p77.ancho > 390) mal('ancho', p77.ancho);
+      await d.click('#esp-viene'); await d.waitForTimeout(1200);
+      if (await enBase() !== 'Ana Uno') mal('devuelto', await enBase());
+      // «Dijo que sí»: pasa a la otra persona; «Deshacer» se lo devuelve a Ana.
+      await abrirAna(); await escribir(0); await fuera(); await d.waitForTimeout(600); await abrirAna(); await d.waitForSelector('#esperas');
+      await d.click('#esperas .esp-si'); await d.waitForSelector('#conf-si'); await d.click('#conf-si'); await d.waitForTimeout(1200);
+      p77.si = [await enBase(), await abiertas()]; if (p77.si[0] !== p77.otro || p77.si[1] !== 0) mal('si', p77.si);
+      await d.locator('#siguiente button', { hasText: 'Deshacer' }).click(); await d.waitForTimeout(1200);
+      if (await enBase() !== 'Ana Uno') mal('deshacer', await enBase());
+      if (process.env.SOLO_ESPERAS) { console.log(JSON.stringify({ v077: p77, errores }, null, 1)); process.exit(errores.length ? 1 : 0); }
     }
   }
   // v0.10.5: el cuadrante tradicional (tabla por semanas).
