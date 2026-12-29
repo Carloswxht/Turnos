@@ -2095,3 +2095,13 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 .preg-op small { display: block; margin-top: 4px; font-size: 16.5px; line-height: 1.3; color: #4B5260; }
 .preg-op.rojo b { color: var(--mal); }
 .preg-op:active { background: #F0F1F3; }
+
+/* v0.84 · WhatsApp y Llamar en Comunidades: dos círculos pequeños frente a cada nombre (44 px para el dedo) y en su página */
+.cl-tel { flex: none; display: flex; gap: 8px; }
+.cl-tel:empty { display: none; }
+.cl-tel a { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; text-decoration: none; background: var(--marca-s); color: var(--marca-o, var(--marca)); }
+.cl-tel a.wa { background: #E4F4EA; color: #0F7A43; }
+.cl-tel a:active { filter: brightness(.92); }
+.ficha-com .fc-datos .mapa.wa, .premium .ficha-com .fc-datos.fc-suave .mapa.wa { color: #0F7A43; }
+.ficha-com #ficha-tel .mapa { width: 74px; }
+.ficha-com #ficha-tel { gap: 8px; }
