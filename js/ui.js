@@ -114,10 +114,11 @@
   // En false (o con window.TURNOS_SIN_ATRAS), como antes: «Atrás» sale de la app.
   var ATRAS = !raiz.TURNOS_SIN_ATRAS && !!(raiz.history && raiz.history.pushState);
   var pilaAtras = [], atrasN = 0, sobran = 0, ignorar = 0, vaciar = null;
-  function atrasAbrir(alVolver) {
+  // «frena» (v0.82): función que dice si detrás de esta entrada hay un formulario a medias; entonces se pregunta antes.
+  function atrasAbrir(alVolver, frena) {
     if (!ATRAS) return null;
     var id = ++atrasN;
-    pilaAtras.push({ id: id, fn: alVolver });
+    pilaAtras.push({ id: id, fn: alVolver, frena: frena });
     try {
       if (sobran > 0) { sobran--; history.replaceState({ turnosAtras: id }, ''); }
       else history.pushState({ turnosAtras: id }, '');
@@ -138,12 +139,57 @@
   function atrasHay(id) { for (var i = 0; i < pilaAtras.length; i++) if (pilaAtras[i].id === id) return true; return false; }
   if (ATRAS) raiz.addEventListener('popstate', function (ev) {
     if (ignorar > 0) { ignorar--; return; }
+    // v0.82: con un formulario a medias no se cierra nada: se vuelve a la entrada en la que estaba (sin apuntar otra nueva:
+    // Chrome se salta las que se apuntan sin un toque) y se pregunta. «Atrás» con la pregunta abierta = «Seguir aquí».
+    var ult = pilaAtras[pilaAtras.length - 1];
+    if (ult && saliendo) { ignorar++; history.go(1); saliendo(); return; }
+    if (ult && ult.frena && ult.frena()) {
+      ignorar++; history.go(1);
+      preguntarSalir().then(function (si) { if (si) { atrasQuitar(ult.id); ult.fn(); } });
+      return;
+    }
     var e = pilaAtras.pop();
     if (e) { try { e.fn(); } catch (err) { if (raiz.console) console.error(err); if (raiz.TurnosBase && raiz.TurnosBase.notar) raiz.TurnosBase.notar(err); } return; }
     // Entradas que quedaron de antes de recargarse la app (se actualizó sola o el móvil la cerró): se saltan solas.
     if (ev && ev.state && ev.state.turnosAtras) history.back();
   });
   function atrasCuenta() { return pilaAtras.length; }
+
+  // ---------- v0.82 · «¿Salir sin guardar?» (bases v27, punto 3; Carlos, 29 dic: «Si») ----------
+  // Si en un formulario se ha escrito o cambiado algo y se da a «Atrás», se toca fuera o se va a otra pantalla, la app
+  // pregunta antes de perderlo. Se compara con cómo estaba al abrirse: si se deja igual, no pregunta. Mientras se está
+  // guardando, tampoco. En false (o con window.TURNOS_SIN_PREGUNTAR_SALIR), se cierra sin preguntar, como antes.
+  var SIN_GUARDAR = !raiz.TURNOS_SIN_PREGUNTAR_SALIR, vigilados = [], saliendo = null;
+  function firmaForm(f) {
+    return JSON.stringify(Array.prototype.map.call(f.querySelectorAll('input, select, textarea, [aria-pressed], [data-firma]'), function (e) {
+      if (e.type === 'checkbox' || e.type === 'radio') return e.checked;
+      return e.getAttribute('data-firma') || e.getAttribute('aria-pressed') || (e.type === 'file' ? '' : String(e.value || '').trim());
+    }));
+  }
+  function vigilar(f) {
+    vigilados = vigilados.filter(function (x) { return x.f !== f && document.contains(x.f); });
+    vigilados.push({ f: f, firma: firmaForm(f) });
+    return f;
+  }
+  function visto(e) { return e && !e.hidden && !e.disabled; }
+  // ¿Hay algo escrito y sin guardar dentro de «donde»? También un logo o un icono elegido y sin guardar.
+  function aMedias(donde) {
+    if (!SIN_GUARDAR || !donde) return false;
+    return vigilados.some(function (x) { return donde.contains(x.f) && !x.f.hasAttribute('data-guardando') && firmaForm(x.f) !== x.firma; }) ||
+      Array.prototype.some.call(donde.querySelectorAll('#logo-guardar, #icono-guardar'), visto);
+  }
+  // Pregunta y, si dice que sí, deja de vigilar lo que había.
+  function preguntarSalir() {
+    if (saliendo) return Promise.resolve(false);
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();   // que el teclado no tape la pregunta
+    var p = preguntar({ titulo: '¿Salir sin guardar?', texto: 'Lo que ha escrito se perderá.', si: 'Salir sin guardar', no: 'Seguir aquí', quedarse: true });
+    saliendo = function () { var b = document.getElementById('preg-no'); if (b) b.click(); };
+    return p.then(function (si) {
+      saliendo = null;
+      if (si) { vigilados = []; Array.prototype.forEach.call(document.querySelectorAll('#logo-guardar, #icono-guardar'), function (b) { b.hidden = true; }); }
+      return si;
+    });
+  }
 
   // ---------- hoja que sube desde abajo ----------
   var velo = document.getElementById('velo');
@@ -155,17 +201,20 @@
     velo.className = 'velo' + (clase ? ' ' + clase : '');
     if (titulo) hojaCuerpo.appendChild(typeof titulo === 'string' ? h('h3', { texto: titulo }) : titulo);
     hojaCuerpo.appendChild(cuerpo);
-    if (velo.hidden || !atrasHay(hojaAtras)) hojaAtras = atrasAbrir(function () { hojaAtras = null; cerrarHoja(); });
+    if (velo.hidden || !atrasHay(hojaAtras)) hojaAtras = atrasAbrir(function () { hojaAtras = null; cerrarHoja(); }, function () { return aMedias(hojaCuerpo); });
     velo.hidden = false;
     velo.querySelector('.hoja').scrollTop = 0;
   }
   function cerrarHoja() { velo.hidden = true; velo.className = 'velo'; hojaCuerpo.innerHTML = ''; if (hojaAtras != null) { atrasQuitar(hojaAtras); hojaAtras = null; } }
-  if (velo) velo.addEventListener('click', function (e) { if (e.target === velo) cerrarHoja(); });
+  if (velo) velo.addEventListener('click', function (e) { if (e.target !== velo) return;
+    if (aMedias(hojaCuerpo)) preguntarSalir().then(function (si) { if (si) cerrarHoja(); }); else cerrarHoja();
+  });
 
   // v0.26.4 · Pregunta de la app (Carlos, 20 dic: «pasa las demás preguntas a la hoja de la app»): en lugar de la
   // ventana del navegador («turnos.autonomialab.es dice…»), una hoja propia encima de todo, que no pisa la hoja abierta.
   // o = { titulo, texto, aviso, si, no, peligro }. Devuelve una promesa con true (sí) o false (cancelar o tocar fuera).
   // v0.79: con o.opciones = [{ v, t, s, peligro }], un botón grande por opción en lugar de «Sí»; devuelve la «v» elegida.
+  // v0.82: con o.quedarse, «no» va primero y en grande (lo seguro) y no apunta su propia entrada de «Atrás».
   function preguntar(o) {
     return new Promise(function (listo) {
       var viejo = document.getElementById('preg'); if (viejo) viejo.remove();
@@ -180,12 +229,13 @@
           o.aviso ? h('p', { clase: 'preg-aviso', texto: o.aviso }) : null,
           o.opciones ? h('div', { clase: 'preg-ops' }, o.opciones.map(function (x) {
             return h('button', { type: 'button', clase: 'preg-op' + (x.peligro ? ' rojo' : ''), id: 'preg-' + x.v, onclick: function () { fin(x.v); } }, h('b', { texto: x.t }), x.s ? h('small', { texto: x.s }) : null);
-          })) : h('button', { type: 'button', clase: 'btn' + (o.peligro ? ' preg-rojo' : ''), id: 'preg-si', onclick: function () { fin(true); } }, o.si || 'Sí'),
-          h('button', { type: 'button', clase: 'btn sec', id: 'preg-no', onclick: function () { fin(false); } }, o.no || 'Cancelar')));
+          })) : o.quedarse ? null : h('button', { type: 'button', clase: 'btn' + (o.peligro ? ' preg-rojo' : ''), id: 'preg-si', onclick: function () { fin(true); } }, o.si || 'Sí'),
+          h('button', { type: 'button', clase: 'btn' + (o.quedarse ? '' : ' sec'), id: 'preg-no', onclick: function () { fin(false); } }, o.no || 'Cancelar'),
+          o.quedarse ? h('button', { type: 'button', clase: 'btn sec', id: 'preg-si', onclick: function () { fin(true); } }, o.si) : null));
       capa.addEventListener('click', function (e) { if (e.target === capa) fin(false); });
       document.addEventListener('keydown', tecla);
       document.body.appendChild(capa);
-      idA = atrasAbrir(function () { idA = null; fin(false); });
+      if (!o.quedarse) idA = atrasAbrir(function () { idA = null; fin(false); });
     });
   }
 
@@ -209,7 +259,7 @@
 
   raiz.TurnosUI = { h: h, ic: ic, hoy: hoy, deClave: deClave, mayus: mayus, diaNombre: diaNombre, diaCorto: diaCorto,
     fechaLarga: fechaLarga, fechaCorta: fechaCorta, fechaBanda: fechaBanda, diaMesC: diaMesC, rangoLargo: rangoLargo, rangoDias: rangoDias,
-    iniciales: iniciales, mapa: mapa, abrirHoja: abrirHoja, cerrarHoja: cerrarHoja, preguntar: preguntar, avisar: avisar,
+    iniciales: iniciales, mapa: mapa, abrirHoja: abrirHoja, cerrarHoja: cerrarHoja, preguntar: preguntar, avisar: avisar, vigilar: vigilar, aMedias: aMedias, preguntarSalir: preguntarSalir,
     atrasAbrir: atrasAbrir, atrasQuitar: atrasQuitar, atrasHay: atrasHay, atrasVaciar: atrasVaciar, atrasCuenta: atrasCuenta,
     campo: campo, entrada: entrada, selector: selector, DIAS: DIAS, MESES: MESES };
 })(this);

@@ -66,11 +66,11 @@
     var boton = h('button', { type: 'submit', clase: 'btn', texto: textoBoton });
     var f = h('form', { novalidate: true }, err, campos, boton, extras || null);
     f.addEventListener('submit', async function (ev) {
-      ev.preventDefault(); err.hidden = true; boton.disabled = true;
+      ev.preventDefault(); err.hidden = true; boton.disabled = true; f.setAttribute('data-guardando', '');
       try { await alGuardar(f); } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; f.parentNode && f.parentNode.parentNode && (f.parentNode.parentNode.scrollTop = 0); }
-      boton.disabled = false;
+      boton.disabled = false; f.removeAttribute('data-guardando');
     });
-    return f;
+    return U.vigilar(f);   // v0.82: si se sale con algo escrito, pregunta
   }
   function valor(f, n) { var e = f.elements[n]; return e ? e.value.trim() : ''; }
   async function hecho(texto) { U.cerrarHoja(); U.avisar(texto); await recargar(); }
@@ -375,7 +375,7 @@
       for (var j = 0; j < pilaPant.length; j++) if (PANT_BARRA.indexOf(pilaPant[j].foto.p) >= 0) { cortar(j); if (pilaPant.length) return; break; }
     }
     var e = { foto: fotoPantalla() };
-    e.id = U.atrasAbrir(function () { var k = pilaPant.indexOf(e); if (k >= 0) pilaPant.length = k; volverAFoto(e.foto); });
+    e.id = U.atrasAbrir(function () { var k = pilaPant.indexOf(e); if (k >= 0) pilaPant.length = k; volverAFoto(e.foto); }, vistaAMedias);
     pilaPant.push(e);
   }
   // Al abrir la app en otra pantalla (vuelve donde estaba), «Atrás» lleva primero a Inicio.
@@ -383,11 +383,21 @@
     pilaPant = [];
     if (!ATRAS_PANTALLAS || !U.atrasAbrir || pestana === pantallaRaiz() || !veCuadrante()) return;
     var f = { p: pantallaRaiz(), s: null, c: comSel, m: mesSel, f: null, fv: 'clientes', it: infTipo, ic: infCom, hm: horasMesSel, y: 0 }, e = { foto: f };
-    e.id = U.atrasAbrir(function () { pilaPant = []; volverAFoto(f); });
+    e.id = U.atrasAbrir(function () { pilaPant = []; volverAFoto(f); }, vistaAMedias);
     pilaPant.push(e);
   }
 
+  // v0.82: con algo escrito y sin guardar en la pantalla (novedad, comunidad nueva, aspecto, icono), pregunta antes de irse.
+  // Quien llama ya ha puesto adónde va (sección, comunidad, mes…): mientras se pregunta se deja como estaba lo que se ve.
+  var fotoVista = null;
+  function vistaAMedias() { return U.aMedias(vista); }
+  function ponerFoto(f) { seccion = f.s; comSel = f.c; mesSel = f.m; fichaCom = f.f; fichaVuelve = f.fv; infTipo = f.it; infCom = f.ic; horasMesSel = f.hm; eqPersona = f.ep; horasPer = f.hp; }
   function ir(p) {
+    if (!volviendo && fotoVista && vistaAMedias()) {
+      var quiere = fotoPantalla(); ponerFoto(fotoVista); cerrarPerfil(); cerrarDesplegable();
+      U.preguntarSalir().then(function (si) { if (si) { ponerFoto(quiere); ir(p); } });
+      return;
+    }
     if (paginaAbierta()) U.cerrarHoja();
     anotarPantalla(p);
     pestana = p; cerrarPerfil(); cerrarDesplegable();
@@ -452,6 +462,7 @@
 
   function pintar() {
     if (!datos) return;
+    fotoVista = fotoPantalla();
     vista.innerHTML = ''; vista.className = 'vista'; $('fab').hidden = true;
     ({ semana: pintarSemana, cuadrante: pintarCuadrante, horario: pintarHorario, cambios: pintarCambios, novedades: pintarNovedades, 'nueva-novedad': pintarNovedadNueva, clientes: pintarClientes,
       personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente, 'eq-persona': pintarEqPersona, 'horas-persona': pintarHorasPersona, horas: pintarHoras, comunidad: pintarFichaCom })[pestana]();
@@ -3498,7 +3509,7 @@
     var dir = entrada('direccion', x ? x.direccion : '', 'text', { maxlength: 160, placeholder: 'Calle, número, código postal y ciudad' });
     var estadoUb = h('div');
     function pintarUb() {
-      estadoUb.innerHTML = '';
+      estadoUb.innerHTML = ''; estadoUb.setAttribute('data-firma', lat + ',' + lng);
       if (lat != null && lng != null) estadoUb.appendChild(h('p', { clase: 'ub-ok' }, ic('check', 16), 'Ubicación exacta guardada',
         h('button', { type: 'button', texto: 'Quitar', onclick: function () { lat = null; lng = null; pintarUb(); } })));
     }
@@ -3873,12 +3884,12 @@
       campo('Nombre en la app', nombre, 'Sale arriba en la app. Si lo deja vacío: ' + empresa + '.'),
       h('div', { clase: 'campo' }, h('span', { texto: 'Color' }), colores), aviso, h('div', { style: 'height:16px' }), boton);
     f.addEventListener('submit', async function (ev) {
-      ev.preventDefault(); err.hidden = true; boton.disabled = true;
+      ev.preventDefault(); err.hidden = true; boton.disabled = true; f.setAttribute('data-guardando', '');
       try {
         yo.marca = await B.llamar('guardar_marca_turnos', { p: { nombre: nombre.value.trim(), color: color } });
-        ctx.ponerMarca(yo.marca); U.avisar('Aspecto guardado. Su equipo lo verá al abrir la app.');
+        ctx.ponerMarca(yo.marca); U.avisar('Aspecto guardado. Su equipo lo verá al abrir la app.'); U.vigilar(f);
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
-      boton.disabled = false;
+      boton.disabled = false; f.removeAttribute('data-guardando');
     });
     c.appendChild(h('div', { clase: 'card vista-previa' }, avatar, h('div', { clase: 'q' }, titulo, h('span', { texto: 'Así la verá su equipo' }))));
     // v0.69 (bases v24; Carlos, 27 dic: «Sí, hazlo del logo»): el dueño elige su logo entre las fotos del móvil.
@@ -3893,7 +3904,7 @@
         preguntar: function () { return preguntar({ titulo: '¿Quitar el logo?', texto: 'Volverá a salir la inicial de su empresa.', si: 'Quitar', peligro: true }, '¿Quitar el logo? Volverá a salir la inicial.'); },
         avisar: function (t) { U.avisar(t + ' Su equipo lo verá al abrir la app.'); } })));
     c.appendChild(h('div', { clase: 'card', style: 'padding:4px 16px 18px' }, f));
-    vistaPrevia();
+    vistaPrevia(); U.vigilar(f);
   }
 
   // =====================================================================
