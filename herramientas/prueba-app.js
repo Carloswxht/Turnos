@@ -190,6 +190,16 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await v.screenshot({ path: CAP + '/g8b-telefono.png' });
     await v.reload(); await v.waitForTimeout(1500); await lista(); await v.click('#vista .cl:has-text("Los Remedios") button.t'); await v.waitForTimeout(600);
     T.recarga = await fila();
+    // v0.84: un fijo solo lleva «Llamar»; un móvil, también «WhatsApp», en su página y en la lista, sin abrir la ficha.
+    T.fijoWa = await v.locator('#ficha-wa').count();
+    await tel('605 000 000'); T.wa = await v.getAttribute('#ficha-wa', 'href'); T.anchoWa = await v.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    await v.waitForTimeout(3200); await v.screenshot({ path: CAP + '/g8d-whatsapp.png' });
+    await v.click('#ficha-volver'); await v.waitForTimeout(600);
+    T.lista = await v.evaluate(() => { const f = [...document.querySelectorAll('#vista .cl')], x = f.find((e) => /Los Remedios/.test(e.innerText)), as = [...x.querySelectorAll('.cl-tel a')].map((e) => [e.getAttribute('href'), Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().right) <= innerWidth - 16]);
+      return { as, otras: f.filter((e) => e !== x).reduce((n, e) => n + e.querySelectorAll('.cl-tel a').length, 0), ancho: document.documentElement.scrollWidth <= innerWidth }; });
+    await v.screenshot({ path: CAP + '/g8e-lista.png' });
+    if (T.fijoWa !== 0 || T.wa !== 'https://wa.me/34605000000' || !T.anchoWa || JSON.stringify(T.lista) !== JSON.stringify({ as: [['https://wa.me/34605000000', 44, true], ['tel:605000000', 44, true]], otras: 0, ancho: true })) errores.push('waComunidad: ' + JSON.stringify(T));
+    await v.click('#vista .cl:has-text("Los Remedios") button.t'); await v.waitForTimeout(500); await tel('954000000');
     await v.click('#ficha-editar'); await v.waitForTimeout(400); T.campo = await v.inputValue('#hoja input[name=telefono]'); await v.screenshot({ path: CAP + '/g8c-editar.png' }); await v.mouse.click(5, 5); await v.waitForTimeout(300);
     await tel(''); T.quitado = await enBase(); T.filaQuitado = await fila();
     // Una comunidad nueva con el teléfono mal: al corregirlo se crea una sola vez.

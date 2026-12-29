@@ -1967,7 +1967,7 @@
       // resumen ni «Mes a mes»: el nombre del mes y en una línea «94 % | 344 h | 51 turnos | 3 sin cubrir».
       if (INF_COM_CORTO) zona.appendChild(h('label', { clase: 'opcion inf-op inf-op1' }, h('div', {}, h('b', { texto: 'Poner el nombre de cada conserje' })), ck));
       zona.appendChild(h('div', { clase: 'inf-acc' },
-        puedeCompartir ? h('button', { type: 'button', clase: 'btn', id: 'inf-compartir', onclick: function () { hacerInforme(d, m, com, r, true, estado); } }, ic('chat', 18), ' Enviar por WhatsApp') : null,
+        puedeCompartir ? h('button', { type: 'button', clase: 'btn', id: 'inf-compartir', onclick: function () { hacerInforme(d, m, com, r, true, estado); } }, ic('wa', 19), ' Enviar por WhatsApp') : null,
         h('button', { type: 'button', clase: 'btn' + (puedeCompartir ? ' sec' : ''), id: 'inf-descargar', onclick: function () { hacerInforme(d, m, com, r, false, estado); } }, ic('abajo', 18), ' Descargar PDF'),
         estado));
       if (INF_COM_CORTO) {
@@ -2242,6 +2242,17 @@
     var t = String(v || '').replace(/[\s().\-]+/g, '').replace(/^00/, '+');
     if (t && !/^\+?[0-9]{6,15}$/.test(t)) throw new Error('TELEFONO_NO_VALIDO');
   }
+  // v0.84 (Carlos, 29 dic: «pon también enviar mensaje a WhatsApp… y al frente de cada comunidad WhatsApp y llamar, los dos
+  // iconos, pequeños y bien profesionales»): en su página y en la lista de Comunidades. Un fijo español no tiene WhatsApp:
+  // solo «Llamar». En false, como la v0.83.
+  var WA_COMUNIDAD = true;
+  function tieneWhatsApp(tel) { return !/^(34)?[89][0-9]{8}$/.test(String(tel || '').replace(/[^0-9]/g, '')); }
+  function iconosCom(com, caja) {
+    var t = telCom && telCom[String(com.id)]; caja.innerHTML = '';
+    if (!t) return;
+    if (tieneWhatsApp(t)) caja.appendChild(h('a', { clase: 'wa', href: 'https://wa.me/' + numeroWhatsApp(t), target: '_blank', rel: 'noopener', 'aria-label': 'Escribir por WhatsApp a ' + com.nombre }, ic('wa', 22)));
+    caja.appendChild(h('a', { clase: 'll', href: 'tel:' + t, 'aria-label': 'Llamar a ' + com.nombre }, ic('tel', 20)));
+  }
   function numeroWhatsApp(tel) {
     var d = String(tel || '').replace(/[^0-9+]/g, '');
     if (d.charAt(0) === '+') return d.slice(1);
@@ -2456,7 +2467,7 @@
         caja.appendChild(h('p', { clase: 'av-t', texto: 'Avísele antes de guardar' }));
         caja.appendChild(h('div', { clase: 'av-b' },
           h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel, onclick: alContactar }, ic('tel', 19), 'Llamar'),
-          h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', onclick: alContactar }, ic('chat', 19), 'WhatsApp')));
+          h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', onclick: alContactar }, ic('wa', 20), 'WhatsApp')));
         if (yaEspera() && sePuedeEsperar()) { if (APUNTAR_SOLO) cajaEsperando('ok'); else caja.appendChild(h('p', { clase: 'av-ya', id: 'av-ya' }, ic('chat', 15), 'Ya espera su respuesta')); }
         return;
       }
@@ -2492,7 +2503,7 @@
       var pila = nombreTra(idT).split(' ')[0];
       var msg = 'Hola ' + pila + ', le escribo por su turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '.';
       caja.appendChild(h('a', { clase: 'tc-llamar', id: 'tc-llamar', href: 'tel:' + tel }, ic('tel', 18), 'Llamar'));
-      caja.appendChild(h('a', { clase: 'tc-wa', id: 'tc-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, ic('chat', 18), 'WhatsApp'));
+      caja.appendChild(h('a', { clase: 'tc-wa', id: 'tc-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, ic('wa', 19), 'WhatsApp'));
     }
     if (!puede('editar_cuadrante')) return caja;
     if (telefonos) pintar(); else cargarTelefonos().then(pintar);
@@ -3502,19 +3513,22 @@
     var c = cuerpo(), editar = puede('editar_cuadrante');
     pestanasDatos(c, 'clientes');
     if (editar) c.appendChild(h('button', { type: 'button', clase: 'btn', id: 'anadir-comunidad', onclick: function () { if (fichaOn()) abrirFicha(null); else formCliente(null); } }, ic('mas', 20), TRES_PESTANAS ? 'Añadir una comunidad' : 'Añadir un cliente'));
-    var act = datos.comunidades.filter(function (x) { return x.activo; }), arch = datos.comunidades.filter(function (x) { return !x.activo; });
+    var act = datos.comunidades.filter(function (x) { return x.activo; }), arch = datos.comunidades.filter(function (x) { return !x.activo; }), cajasTel = [];
     function fila(com) {
+      var conTel = WA_COMUNIDAD && telComOn() && com.activo ? h('div', { clase: 'cl-tel' }) : null;
+      if (conTel) { iconosCom(com, conTel); cajasTel.push([com, conTel]); }
       var url = U.mapa(com);
       return h('div', { clase: 'f cl' + (com.activo ? '' : ' apagada') },
         h('button', { type: 'button', clase: 't', style: 'text-align:left', onclick: function () { if (fichaOn()) abrirFicha(com); else if (editar) formCliente(com); else if (url) window.open(url, '_blank', 'noopener'); } },
           h('b', { texto: com.nombre }),
           CLIENTES_SIN_DIRECCION ? null : h('span', {}, ic('pin', 15), com.direccion || 'Sin dirección'),
           com.activo ? h('i', { texto: resumenCliente(com) }) : h('i', { texto: 'Archivado' })),
-        url && !CLIENTES_SIN_DIRECCION ? h('a', { clase: 'mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Ver ' + com.nombre + ' en el mapa' }, ic('nav', 20), h('small', { texto: 'Mapa' })) : null);
+        url && !CLIENTES_SIN_DIRECCION ? h('a', { clase: 'mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Ver ' + com.nombre + ' en el mapa' }, ic('nav', 20), h('small', { texto: 'Mapa' })) : null, conTel);
     }
     c.appendChild(h('div', { clase: 'card lst' }, act.length ? act.map(fila) : h('div', { clase: 'f' }, h('span', { clase: 'nota', texto: 'Aún no hay clientes.' }))));
     if (arch.length) { c.appendChild(h('div', { clase: 'sec' }, h('h2', { texto: 'Archivados' }))); c.appendChild(h('div', { clase: 'card lst' }, arch.map(fila))); }
     if (!datos.comunidades.length) sinDatos(c);
+    if (cajasTel.length) cargarTelCom().then(function () { cajasTel.forEach(function (x) { iconosCom(x[0], x[1]); }); });
   }
 
   // Campos de la ficha de una comunidad (nombre, dirección con su ubicación y otros nombres), para la hoja y la página.
@@ -3656,6 +3670,7 @@
         var t = telCom && telCom[String(com.id)];
         filaTel.innerHTML = '';
         filaTel.appendChild(h('div', { clase: 't' }, h('small', { texto: 'Teléfono' }), h('b', { clase: t ? '' : 'gris', texto: t ? telBonito(t) : telCom ? 'Sin teléfono' : '…' })));
+        if (t && WA_COMUNIDAD && tieneWhatsApp(t)) filaTel.appendChild(h('a', { clase: 'mapa wa', id: 'ficha-wa', href: 'https://wa.me/' + numeroWhatsApp(t), target: '_blank', rel: 'noopener', 'aria-label': 'Escribir por WhatsApp a ' + com.nombre }, ic('wa', 21), h('small', { texto: 'WhatsApp' })));
         if (t) filaTel.appendChild(h('a', { clase: 'mapa', id: 'ficha-llamar', href: 'tel:' + t, 'aria-label': 'Llamar a ' + com.nombre }, ic('tel', 20), h('small', { texto: 'Llamar' })));
       };
       pintarTel(); datosCaja.appendChild(filaTel); cargarTelCom().then(pintarTel);
