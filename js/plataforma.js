@@ -8,7 +8,8 @@
   var contenido = $('contenido');
   var COLORES = [['#1F4E99', 'Azul'], ['#0E3A5F', 'Azul marino'], ['#1E7B4F', 'Verde'], ['#0F6B6B', 'Verde azulado'],
     ['#8A1C2B', 'Granate'], ['#7A4A1E', 'Marrón'], ['#4B3B8F', 'Morado'], ['#3D4A5C', 'Pizarra'], ['#15171A', 'Negro']];
-  var empresas = [];
+  var empresas = [], fallos = null;
+  B.pantalla = function () { return 'plataforma'; };   // v0.81: para el aviso de fallos
 
   // ---------- utilidades ----------
   function h(etiqueta, attrs) {
@@ -182,12 +183,48 @@
   }
 
   async function recargar() {
-    try { empresas = await B.llamar('plataforma_empresas_turnos') || []; pintar(); }
+    try {
+      var dos = await Promise.all([B.llamar('plataforma_empresas_turnos'), B.llamar('plataforma_errores_turnos').catch(function () { return null; })]);
+      empresas = dos[0] || []; fallos = dos[1]; pintar();
+    }
     catch (e) {
       if (/SIN_PERMISO/.test(e.codigo || '')) { await B.cliente.auth.signOut(); return pantallaEntrar('Su sesión ha caducado. Vuelva a entrar.'); }
       contenido.innerHTML = ''; contenido.appendChild(h('p', { clase: 'error', texto: B.mensaje(e) }));
       contenido.appendChild(h('button', { clase: 'boton sec', texto: 'Reintentar', onclick: recargar }));
     }
+  }
+
+  // ---------- fallos de la app (v0.81; Carlos, 28 dic: «Sí, haz el aviso de fallos») ----------
+  // Lo que la app apunta sola cuando algo se rompe en el móvil de alguien, para saberlo antes de que llame el cliente.
+  function filaFallos() {
+    var n = fallos ? fallos.nuevos : 0;
+    return h('button', { type: 'button', id: 'fallos', clase: 'fallos ' + (!fallos ? '' : n ? 'hay' : 'bien'), disabled: !fallos, onclick: verFallos },
+      h('span', { clase: 'principal' }, h('b', { texto: 'Fallos de la app' }),
+        h('small', { texto: !fallos ? 'No se han podido leer.' : n ? 'Hay fallos sin mirar. Toque para verlos.' : fallos.lista.length ? 'Ninguno nuevo. Toque para ver los de antes.' : 'Ninguno en los últimos 30 días.' })),
+      h('span', { clase: 'cuantos', texto: !fallos ? '—' : n ? (n === 1 ? '1 nuevo' : n + ' nuevos') : 'Sin fallos nuevos' }));
+  }
+  var PANTALLAS = { entrar: 'Entrar', conserje: 'Pantalla del conserje', voz: 'Pantalla del encargado', tareas: 'Sus tareas', plataforma: 'Plataforma', '—': 'Al abrir',
+    menu: 'Inicio', cuadrante: 'Turnos', novedades: 'Novedades', 'nueva-novedad': 'Nueva novedad', personas: 'Personas', clientes: 'Comunidades', comunidad: 'Página de una comunidad', horas: 'Informes', 'horas-persona': 'Horas de una persona',
+    historial: 'Historial', pendiente: 'Pendiente', 'eq-persona': 'Su equipo', ajustes: 'Ajustes', equipo: 'Equipo', aspecto: 'Aspecto', icono: 'Icono de la app' };
+  function nombrePantalla(p) { var c = String(p).replace(/^ver como /, '').split('/').pop(); return (/^ver como /.test(p) ? 'Ver como… · ' : '') + (PANTALLAS[c] || c); }
+  function cuando(iso) { return new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Madrid' }); }
+  function verFallos() {
+    var lista = fallos.lista, texto = lista.map(function (x) { return '- ' + x.mensaje + ' | pantalla: ' + x.pantalla + ' | v' + x.version + ' | ' + x.veces + (x.veces === 1 ? ' vez' : ' veces') + ' | ' + cuando(x.ultimo); }).join('\n');
+    abrirHoja('Fallos de la app', h('div', null,
+      h('p', { clase: 'nota', texto: lista.length ? 'Los de los últimos 30 días, sin datos de nadie. Cópielos y péguelos en el chat de Turnos para que se arreglen.' : 'Ninguno en los últimos 30 días.' }),
+      lista.map(function (x) {
+        return h('div', { clase: 'fallo' + (x.nuevo ? ' nuevo' : '') },
+          h('b', { texto: nombrePantalla(x.pantalla) + (x.nuevo ? ' · nuevo' : '') }),
+          h('small', { texto: x.empresa + ' · ' + (x.veces === 1 ? '1 vez' : x.veces + ' veces') + ' · ' + cuando(x.ultimo) + ' · v' + x.version }),
+          h('code', { texto: x.mensaje }));
+      }),
+      h('div', { clase: 'acciones', style: 'margin-top:14px' },
+        lista.length ? h('button', { type: 'button', clase: 'boton', texto: 'Copiar los fallos', onclick: function () { copiar('Fallos de Turnos:\n' + texto, 'Copiado. Péguelo en el chat de Turnos.'); } }) : null,
+        fallos.nuevos ? h('button', { type: 'button', clase: 'boton sec', texto: 'Marcar como vistos', onclick: async function (ev) {
+          ev.target.disabled = true;
+          try { await B.llamar('plataforma_ver_errores_turnos', { p_hasta: fallos.hasta }); cerrarHoja(); await recargar(); } catch (x) { alert(B.mensaje(x)); ev.target.disabled = false; }
+        } }) : null,
+        h('button', { type: 'button', clase: 'boton sec', texto: 'Cerrar', onclick: cerrarHoja }))));
   }
 
   // ---------- lista ----------
@@ -200,6 +237,7 @@
       h('div', { clase: 'dato' }, h('b', { texto: String(activas.length) }), h('span', { texto: activas.length === 1 ? 'empresa activa' : 'empresas activas' })),
       h('div', { clase: 'dato' }, h('b', { texto: String(activas.reduce(function (s, e) { return s + (e.cuentas || 0); }, 0)) }), h('span', { texto: 'cuentas' })),
       h('div', { clase: 'dato' }, h('b', { texto: String(activas.reduce(function (s, e) { return s + (e.comunidades || 0); }, 0)) }), h('span', { texto: 'comunidades' }))));
+    contenido.appendChild(filaFallos());
     contenido.appendChild(h('div', { clase: 'acciones', style: 'margin:0 0 16px' }, h('button', { clase: 'boton', texto: 'Dar de alta una empresa', onclick: formAlta })));
     if (!empresas.length) { contenido.appendChild(h('p', { clase: 'vacio', texto: 'Aún no hay empresas. Dé de alta la primera.' })); return; }
     empresas.forEach(function (e) {

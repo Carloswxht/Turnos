@@ -266,7 +266,7 @@
     if (!coms.length) { U.avisar('No hay comunidades activas.'); return; }
     if (!comSel || !porId(coms, comSel)) comSel = coms[0].id;
     var m = mesSel || U.hoy().slice(0, 8) + '01', cu = null;
-    try { cu = CU.construir(datos, m, finMes(m)); } catch (e) { cu = null; }
+    try { cu = CU.construir(datos, m, finMes(m)); } catch (e) { B.notar(e); cu = null; }
     var filas = coms.map(function (com) {
       var on = String(com.id) === String(comSel), sub = '', rojo = false;
       if (cu) {
@@ -298,7 +298,7 @@
       var pill = enviado ? ['Enviado', 'ok'] : hay ? ['Borrador', 'av'] : [m < mesHoy ? 'Sin turnos' : 'Sin preparar', 'g'];
       var sub = '', rojo = false;
       if (hay && m >= datos.desde && fin <= datos.hasta) {
-        try { var sin = CU.construir(datos, m, fin).turnos.filter(function (t) { return t.id && !t.trabajador && (!porCom || t.comunidad === 'c' + comSel); }).length; sub = sin ? faltanTexto(sin) : 'Todo cubierto'; rojo = !!sin; } catch (e) { sub = ''; }
+        try { var sin = CU.construir(datos, m, fin).turnos.filter(function (t) { return t.id && !t.trabajador && (!porCom || t.comunidad === 'c' + comSel); }).length; sub = sin ? faltanTexto(sin) : 'Todo cubierto'; rojo = !!sin; } catch (e) { B.notar(e); sub = ''; }
       } else if (!hay) sub = m < mesHoy ? '' : 'Aún vacío';
       if (m === mesHoy && !sub) sub = 'Este mes';
       return filaDp(on, 'cal', nombreMes(m), sub, rojo, pill, function () { mesSel = m; cerrarDesplegable(); ir('cuadrante'); }, { 'data-mes': m });
@@ -1351,7 +1351,7 @@
     if (desde < datos.desde) desde = datos.desde;
     if (hasta > datos.hasta) hasta = datos.hasta;
     if (hasta < desde) return [];
-    var cu; try { cu = CU.construir(datos, desde, hasta); } catch (e) { return []; }
+    var cu; try { cu = CU.construir(datos, desde, hasta); } catch (e) { B.notar(e); return []; }
     var act = {}; activas().forEach(function (c) { act['c' + c.id] = true; });
     var r = cu.turnos.filter(function (t) { return t.id && !t.trabajador && act[t.comunidad]; });
     var pos = {}; r.forEach(function (t, i) { pos[t.id] = i; });
@@ -1470,7 +1470,7 @@
   // Horas de un mes con unos datos que lo cubren: { com: {id: {min, n}}, per: {id: {min, n}}, sinMin, sinN, total }.
   function resumenHoras(d, m) {
     var fin = finMes(m), r = { com: {}, per: {}, sinMin: 0, sinN: 0, total: 0, n: 0 };
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { return r; }
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); return r; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin) return;
       var mi = minTurno(x); if (!mi) return;
@@ -1489,7 +1489,7 @@
     var fin = finMes(m), r = { n: 0, min: 0, per: {}, com: {} };
     var porP = {}; (d.puestos || []).forEach(function (p) { porP[p.id] = p; });
     var fest = {}; (d.festivos || []).forEach(function (f) { fest[f.fecha] = true; });
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { return r; }
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); return r; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin || !x.trabajador) return;
       if (comId != null && String(x.comunidad).replace(/^c/, '') !== String(comId)) return;
@@ -1635,7 +1635,7 @@
   function datosInforme(d, m, com, r) {
     var fin = finMes(m), q = r.com[com.id] || { min: 0, n: 0, sinMin: 0, sinN: 0 };
     var nom = {}; (d.trabajadores || []).forEach(function (t) { nom[t.id] = t.nombre; });
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { cu = { turnos: [] }; }
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); cu = { turnos: [] }; }
     var orden = function (x) { var mi = x.desde ? minutosHora(x.desde) : 0; return mi < 300 ? mi + 1440 : mi; };
     var ts = cu.turnos.filter(function (x) { return x.fecha >= m && x.fecha <= fin && String(x.comunidad).replace(/^c/, '') === String(com.id) && minTurno(x); })
       .sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : orden(a) - orden(b); });
@@ -1699,7 +1699,7 @@
         var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nombre;
         document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
         estado.textContent = 'Informe descargado: ' + nombre;
-      } catch (e) { estado.className = 'error'; estado.textContent = 'No se pudo hacer el informe. Inténtelo otra vez.'; }
+      } catch (e) { B.notar(e); estado.className = 'error'; estado.textContent = 'No se pudo hacer el informe. Inténtelo otra vez.'; }
   }
   // v0.32 · «Informes del mes» con la barra de abajo (Carlos, 21 dic: «la primera pestaña, informes… y ahí se escoge el
   // informe… la segunda, el mes… y después comunidad»): «Informes · Mes · Comunidad». Al abrir, el resumen del servicio
@@ -1810,7 +1810,7 @@
   function detalleHorasPersona(d, m, pid) {
     var fin = finMes(m), filas = [], porCom = {}, total = 0;
     var nomCom = {}; (d.comunidades || []).forEach(function (c) { nomCom[c.id] = c.nombre; });
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { return { filas: [], porCom: {}, total: 0, nomCom: nomCom }; }
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); return { filas: [], porCom: {}, total: 0, nomCom: nomCom }; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin || !x.trabajador || String(x.trabajador).replace(/^t/, '') !== String(pid)) return;
       var mi = minTurno(x); if (!mi) return;
@@ -2012,7 +2012,7 @@
     var fin = finMes(m), r = { per: {}, inc: [], fest: [] };
     var fest = {}; (d.festivos || []).forEach(function (f) { if (f.activo !== false) { fest[f.fecha] = true; if (f.fecha >= m && f.fecha <= fin) r.fest.push(f.fecha); } });
     r.fest.sort();
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { cu = { turnos: [] }; }
+    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); cu = { turnos: [] }; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin || !x.trabajador) return;
       var dur = minTurno(x); if (!dur) return;
@@ -2124,7 +2124,7 @@
       var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = lb.nombre;
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
       estado.textContent = 'Excel descargado: ' + lb.nombre;
-    } catch (e) { estado.className = 'error'; estado.textContent = 'No se pudo hacer el Excel. Inténtelo otra vez.'; }
+    } catch (e) { B.notar(e); estado.className = 'error'; estado.textContent = 'No se pudo hacer el Excel. Inténtelo otra vez.'; }
   }
   function tarjetaPendiente() {
     var filas = pendientes();
@@ -2265,7 +2265,7 @@
     var hoy = U.hoy(), ultimo = es.reduce(function (m, e) { return e.fecha > m ? e.fecha : m; }, hoy);
     var desde = hoy < datos.desde ? datos.desde : hoy, hasta = ultimo > datos.hasta ? datos.hasta : ultimo;
     if (hasta < desde) return [];
-    var cu; try { cu = CU.construir(datos, desde, hasta); } catch (e) { return []; }
+    var cu; try { cu = CU.construir(datos, desde, hasta); } catch (e) { B.notar(e); return []; }
     var act = {}; activas().forEach(function (c) { act['c' + c.id] = true; });
     var r = cu.turnos.filter(function (t) { return act[t.comunidad] && esperasTurno(t).length; });
     var pos = {}; r.forEach(function (t, i) { pos[t.id] = i; });
@@ -2343,7 +2343,7 @@
   }
   // El turno como está ahora en lo recién leído (o el mismo, si no se encuentra).
   function turnoAhora(t) {
-    try { return CU.construir(datos, t.fecha, t.fecha).turnos.filter(function (x) { return String(x.id) === String(t.id); })[0] || t; } catch (e) { return t; }
+    try { return CU.construir(datos, t.fecha, t.fecha).turnos.filter(function (x) { return String(x.id) === String(t.id); })[0] || t; } catch (e) { B.notar(e); return t; }
   }
   // «Al final viene Pedro»: el turno se queda (o vuelve a ser) suyo.
   function botonSiViene(t, id, err, hacer) {
@@ -2487,7 +2487,7 @@
     var m = fecha.slice(0, 8) + '01', ini = m < datos.desde ? datos.desde : m, fin = finMes(m), r = {};
     if (fin > datos.hasta) fin = datos.hasta;
     if (fin < ini) return r;
-    var cu; try { cu = CU.construir(datos, ini, fin); } catch (e) { return r; }
+    var cu; try { cu = CU.construir(datos, ini, fin); } catch (e) { B.notar(e); return r; }
     cu.turnos.forEach(function (x) {
       if (!x.trabajador || !x.desde || !x.hasta) return;
       var d = (minutosHora(x.hasta) - minutosHora(x.desde) + 1440) % 1440 || 1440;
@@ -4393,5 +4393,5 @@
     U.abrirHoja('¿Qué conserje?', cuerpoH);
   }
 
-  raiz.TurnosGestion = { iniciar: iniciar, menu: menu, alDia: alDia };
+  raiz.TurnosGestion = { iniciar: iniciar, menu: menu, alDia: alDia, donde: function () { return pestana; } };
 })(this);

@@ -26,6 +26,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 (async () => {
   execSync('dropdb --if-exists turnos_plat && createdb turnos_plat');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f ${f}`, { cwd: RAIZ });
+  // v0.81: el resto de cambios, como en Supabase (si faltan funciones, el aviso de fallos lo apunta, con razón).
+  for (const f of ['2026-12-13-turnos-cuatro-roles', '2026-12-14-turnos-cuadrante-mes', '2026-12-18-turnos-borrador', '2026-12-18-turnos-novedades', '2026-12-19-turnos-telefonos', '2026-12-20-turnos-envio-comunidad', '2026-12-20-turnos-esperas', '2026-12-20-turnos-historial', '2026-12-24-turnos-tareas', '2026-12-24-turnos-limpiadora', '2026-12-25-turnos-novedades-gestoria', '2026-12-25-turnos-vistos', '2026-12-26-turnos-nombre-miembro', '2026-12-28-turnos-recuperar', '2026-12-28-turnos-errores']) execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/' + f + '.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_plat' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería de prueba', 'conserjeria-prueba', 'dueno@prueba.es', 'Carlos')`);
   await db.query(`insert into comun.negocios (slug, nombre, tipo) values ('autonomialab', 'autonomIA Lab', 'plataforma')`);
@@ -194,6 +196,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   const r = await db.query(`select public.marca_correo_turnos(id) m from comun.negocios where slug = 'timon'`);
   res.correoTimon = r.rows[0].m;
 
+  // v0.81: en toda la prueba la app no ha apuntado ningún fallo suyo.
+  (await db.query('select pantalla, mensaje from turnos.errores_turnos')).rows.forEach((x) => errores.push('fallo apuntado: ' + x.pantalla + ' · ' + x.mensaje));
   console.log(JSON.stringify(Object.assign(res, { llamadas: [...new Set(llamadas)], errores }), null, 1));
   await b.close(); await db.end(); srv.close();
 })();

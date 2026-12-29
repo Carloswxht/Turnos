@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.80';
+  var VERSION = '0.81';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -17,6 +17,8 @@
   var yo = null;          // la cuenta que ha entrado
   var modo = null;        // 'cuenta' o 'ejemplo'
   var rol = null;         // 'conserje', 'voz' o 'gestion'
+  // v0.81: en qué pantalla estaba, para el aviso de fallos (solo el nombre de la pantalla, sin datos).
+  B.pantalla = function () { return (vistaComo ? 'ver como ' : '') + (rol || 'entrar') + (rol === 'gestion' && window.TurnosGestion ? '/' + window.TurnosGestion.donde() : ''); };
 
   // ---------- aspecto de la empresa ----------
   // v0.10.16 (Carlos, 15 dic: «no pongas el nombre de la empresa, pon el nombre de la aplicación, Turnos, y abajo de

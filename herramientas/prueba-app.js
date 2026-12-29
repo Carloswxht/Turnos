@@ -27,6 +27,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   execSync('dropdb --if-exists turnos_app && createdb turnos_app');
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
     'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql', 'datos/cambios/2026-12-25-turnos-vistos.sql', 'datos/cambios/2026-12-26-turnos-nombre-miembro.sql', 'datos/cambios/2026-12-27-turnos-logo.sql', 'datos/cambios/2026-12-28-turnos-recuperar.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-28-turnos-errores.sql', { cwd: RAIZ });   // v0.81
   const db = new Client({ database: 'turnos_app' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -421,6 +422,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   res.sinAcceso = await a.locator('.entrar .error').innerText().catch(() => '');
 
   res.seCorta = { dueno: await corta(d), encargado: await corta(a), conserje: await corta(c), administracion: await corta(ad) };
+  // v0.81: en toda la prueba la app no ha apuntado ningún fallo suyo.
+  (await db.query('select pantalla, mensaje from turnos.errores_turnos')).rows.forEach((x) => errores.push('fallo apuntado: ' + x.pantalla + ' · ' + x.mensaje));
   console.log(JSON.stringify(Object.assign(res, { llamadas: [...new Set(llamadas)], errores }), null, 1));
   await b.close(); await db.end(); srv.close();
 })();

@@ -101,3 +101,18 @@ h2 { font-size: 21px; margin: 0 0 14px; font-weight: 600; }
 .logo-bloque .ico-botones { display: flex; flex-wrap: wrap; gap: 10px; }
 .logo-bloque .ico-botones .boton { flex: 1 1 140px; }
 .logo-bloque [hidden] { display: none !important; }
+
+/* v0.81 · fallos de la app */
+.fallos { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; background: var(--capa); border: 1px solid var(--linea); border-radius: 14px; padding: 14px; margin: 0 0 16px; cursor: pointer; }
+.fallos .principal { flex: 1; min-width: 0; }
+.fallos b { display: block; font-size: 18px; font-weight: 600; }
+.fallos small { display: block; color: var(--suave); font-size: 14px; }
+.fallos .cuantos { flex: 0 0 auto; font-size: 14px; font-weight: 600; color: var(--suave); }
+.fallos.bien .cuantos { color: var(--verde); }
+.fallos.hay { border-color: var(--rojo); }
+.fallos.hay .cuantos { color: var(--rojo); }
+.fallo { padding: 12px 0; border-top: 1px solid var(--linea); }
+.fallo b { display: block; font-size: 16px; font-weight: 600; }
+.fallo.nuevo b { color: var(--rojo); }
+.fallo small { display: block; color: var(--suave); font-size: 14px; }
+.fallo code { display: block; margin-top: 6px; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }

@@ -190,3 +190,9 @@ for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql dato
   psql -q -X -v ON_ERROR_STOP=1 -d turnos_logo -f $f
 done
 psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_logo -f pruebas/logo.test.sql | tail -1
+# v0.81: aviso de fallos (dos veces: no rompe).
+dropdb --if-exists turnos_errores && createdb turnos_errores
+for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql datos/cambios/2026-12-13-turnos-plataforma.sql datos/cambios/2026-12-28-turnos-errores.sql datos/cambios/2026-12-28-turnos-errores.sql; do
+  psql -q -X -v ON_ERROR_STOP=1 -d turnos_errores -f $f
+done
+psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_errores -f pruebas/errores.test.sql | tail -1

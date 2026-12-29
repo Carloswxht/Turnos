@@ -42,9 +42,64 @@
     for (var k in MENSAJES) if (m.indexOf(k) >= 0) return MENSAJES[k];
     if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
     if (/security purposes|rate limit|after \d+ seconds/i.test(m)) return 'Espere un minuto antes de pedir otro correo.';
-    if (/fetch|network|Failed/i.test(m)) return 'No hay conexión. Compruebe internet y vuelva a intentarlo.';
+    if (/fetch|network|Failed/i.test(m) && !/Failed to execute/.test(m)) return 'No hay conexión. Compruebe internet y vuelva a intentarlo.';
+    notar(error);   // v0.81: lo que la app no sabe explicar se apunta
     return 'Algo ha fallado. Vuelva a intentarlo.';
   }
+  // ---------- v0.81 · aviso de fallos (bases v22, punto 5; Carlos, 28 dic: «Sí, haz el aviso de fallos») ----------
+  // La app apunta sola sus errores en la base: versión, pantalla y mensaje; nunca quién fue ni datos de nadie (la base
+  // limpia además correos, teléfonos y claves). Cuentan los que rompen algo, los que acaban en «Algo ha fallado» y los que
+  // la app se guardaba para sí. No cuentan los de siempre: sin conexión, sesión caducada, un dato mal escrito… Sin red
+  // esperan en el móvil. Se ven en /plataforma/. Un fallo al apuntar nunca molesta a la persona. En false, no apunta nada.
+  var AVISO_FALLOS = true;
+  var FALLOS = 'turnos-fallos', TOPE = 10, dichos = {}, cuantos = 0, enviando = false;
+  var VERSION = (/[?&]v=([0-9.]+)/.exec((typeof document !== 'undefined' && document.currentScript && document.currentScript.src) || '') || [])[1] || '—';
+  function cola() { try { var c = JSON.parse(localStorage.getItem(FALLOS) || '[]'); return Array.isArray(c) ? c : []; } catch (e) { return []; } }
+  function guardarCola(c) { try { if (c.length) localStorage.setItem(FALLOS, JSON.stringify(c)); else localStorage.removeItem(FALLOS); } catch (e) { /* nada */ } }
+  function notar(error, funcion) {
+    try {
+      if (!AVISO_FALLOS || !error || error.sinRed || error.apuntado) return;
+      var m = String(error.message || error.error_description || error), pila = String(error.stack || '');
+      if (/^(AbortError|NotAllowedError)$/.test(error.name || '') || /ResizeObserver loop|^Script error|-extension:/.test(m + pila)) return;
+      if (/fetch|NetworkError|Load failed|Failed: plazo/i.test(m)) return;
+      for (var k in MENSAJES) if (m.indexOf(k) >= 0) return;
+      if (typeof error === 'object') error.apuntado = true;
+      var sitio = !funcion && /([\w-]+\.js)[^\s:]*:(\d+)/.exec(pila);
+      if (sitio) m = m.slice(0, 240) + ' (' + sitio[1] + ':' + sitio[2] + ')';
+      if (funcion) m = funcion + ': ' + m;
+      if (dichos[m] || cuantos >= TOPE) return;   // cada uno, una vez; y no más de 10 mientras la app siga abierta
+      dichos[m] = 1; cuantos++;
+      var s = sesion(), pantalla = '—';
+      try { pantalla = raiz.TurnosBase.pantalla() || '—'; } catch (e) { /* nada */ }
+      var c = cola(); if (c.length < TOPE) { c.push({ u: s ? s.user.id : null, v: VERSION, p: pantalla, m: m.slice(0, 300) }); guardarCola(c); }
+      setTimeout(enviarFallos, 0);
+    } catch (e) { /* apuntar nunca rompe la app */ }
+  }
+  async function enviarFallos() {
+    var s = sesion(); if (enviando || !s || navigator.onLine === false) return;
+    enviando = true;
+    try {
+      for (var c = cola(); c.length; c = cola()) {
+        var x = c[0], suyo = !x.u || x.u === s.user.id;
+        if (suyo) {
+          var r = await cliente.rpc('apuntar_error_turnos', { p_version: x.v, p_pantalla: x.p, p_mensaje: x.m });
+          if (r.error && (!r.status || r.status >= 500 || r.status === 401)) break;   // sin red: se queda para luego
+        }
+        c = cola(); c.shift(); guardarCola(c);   // enviado, o de otra cuenta que ya no está en este móvil
+      }
+    } catch (e) { /* se intentará otra vez */ }
+    enviando = false;
+  }
+  if (AVISO_FALLOS && typeof document !== 'undefined') {
+    raiz.addEventListener('error', function (e) {
+      if (!e.message || (e.filename && e.filename.indexOf(location.origin) !== 0)) return;   // de una extensión del navegador
+      notar(e.error || { message: e.message, stack: (e.filename || '') + ':' + e.lineno });
+    });
+    raiz.addEventListener('unhandledrejection', function (e) { notar(e.reason); });
+    raiz.addEventListener('turnos-red', function (e) { if (e.detail && e.detail.volvio) enviarFallos(); });
+    setTimeout(enviarFallos, 5000);
+  }
+
   // ---------- v0.66 · la app funciona sin internet (bases v28; Carlos, 26 dic: «Sí») ----------
   // Cada lectura buena se guarda en el móvil, de la cuenta que ha entrado. Si la base no responde (sin red, bloqueo, muy
   // lenta), se contesta con esa copia y se avisa arriba «Sin conexión · datos de hoy a las 8:15». Nunca se inventa: si la
@@ -141,7 +196,7 @@
       if (!s) { e = new Error('SESION_CADUCADA'); e.codigo = 'SESION_CADUCADA'; }
       else if ((s.expires_at || 0) * 1000 < Date.now() + 5000) e.sinRed = true;
     }
-    if (!e.sinRed) marcar(false);
+    if (!e.sinRed) { marcar(false); notar(e, funcion); }   // v0.81: un fallo de la base que no es de los conocidos
     throw e;
   }
   function llamar(funcion, args, op) {
@@ -173,5 +228,6 @@
   }
 
   raiz.TurnosBase = { url: URL_BASE, clave: CLAVE_PUBLICABLE, cliente: cliente, llamar: llamar, mensaje: mensaje, limpiarCorreo: limpiarCorreo, hayGoogle: hayGoogle,
-    red: function () { return red; }, sesion: sesion, olvidarSesion: olvidarSesion, olvidarCopias: olvidarCopias };
+    red: function () { return red; }, sesion: sesion, olvidarSesion: olvidarSesion, olvidarCopias: olvidarCopias,
+    notar: notar, pantalla: null };
 })(this);
