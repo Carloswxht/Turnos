@@ -318,7 +318,7 @@ Regla: cada cosa es una **opción de cada empresa, apagada por defecto**, que se
 **A · Logística y servicio (para todas las empresas; prioridad ahora):**
 1. Más informes del mes, sin cambios en la base: % de turnos cubiertos mes a mes, sustituciones (quién cubrió a quién), rapidez para cubrir huecos (de `esperas_turnos` y del historial) y reparto de carga entre personas. **Hecho en la v0.30; la rapidez, descartada por Carlos (21 dic): importa si se cubrió o no.**
 2. Mejoras del análisis de la v0.21: saltar por semanas en el mes (falta), «Llamar/WhatsApp» también en un turno ya puesto (**hecho en la v0.35**), días pasados en gris (**hecho en la v0.31**).
-3. Avisos al móvil: al conserje «Mañana trabaja en… a las 7:00»; al dueño y a Administración «Turno sin cubrir mañana» (necesita avisos push y una Edge Function).
+3. Avisos al móvil: al conserje «Mañana trabaja en… a las 7:00»; al dueño y a Administración «Turno sin cubrir mañana» (necesita avisos push y una Edge Function). **El aviso al conserje, descartado por Carlos (29 dic): «eso es fastidioso para el conserje»; no volver a proponerlo.** El del dueño y Administración, sin decidir.
 4. Contratos de las comunidades: fecha de renovación, presidente y su teléfono, aviso a 30 días (sin precio).
 5. Vacaciones pedidas desde la app (aprobar con un toque; se apunta sola la novedad).
 6. Partes e incidencias con foto (ojo: se parece a la «bitácora» de las bases).
