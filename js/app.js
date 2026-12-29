@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.86';
+  var VERSION = '0.87';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -66,9 +66,30 @@
     raizH.classList.add('encoge');
     var titDe = function () { return vistaEl ? vistaEl.querySelector(':scope > .tit') : null; };
     var sinEncoger = function () { return !titDe() || vistaEl.classList.contains('conserje') || !!vistaEl.querySelector(':scope > .tit.enc-tit'); };
-    var altoTit = function () { var t = titDe(); raizH.style.setProperty('--tit-alto', (t ? t.offsetHeight : 0) + 'px'); };
+    // v0.87 · La cabecera temblaba (Carlos, 29 dic, con vídeo): al encogerse el título la página se acortaba, Chrome la
+    // recolocaba, la app creía que se había vuelto arriba y el título crecía otra vez, sin parar. Ahora lo que pierde el
+    // título se deja debajo como hueco (margen), así lo demás no se mueve; y no se encoge hasta que ese hueco ya no se ve.
+    var lleno = 0, conHueco = false, finAnim = null;
+    var altoTit = function () {
+      var t = titDe(), a = t ? t.offsetHeight : 0;
+      raizH.style.setProperty('--tit-alto', a + 'px');
+      if (t) t.style.marginBottom = conHueco && lleno > a ? (lleno - a) + 'px' : '';
+    };
+    // Cuánto mide el título grande y cuánto pierde al encogerse (sin que se vea ni se mueva la página).
+    var medirTit = function () {
+      var t = titDe(); if (!t) return 0;
+      var mb = t.style.marginBottom, on = raizH.classList.contains('tit-encogido');
+      raizH.classList.add('tit-midiendo'); t.style.marginBottom = '400px';
+      raizH.classList.remove('tit-encogido'); lleno = t.offsetHeight;
+      raizH.classList.add('tit-encogido'); var menos = lleno - t.offsetHeight;
+      raizH.classList.toggle('tit-encogido', on); t.style.marginBottom = mb; void t.offsetHeight;
+      raizH.classList.remove('tit-midiendo'); return menos;
+    };
     var roTit = window.ResizeObserver ? new ResizeObserver(altoTit) : null;
-    var poner = function (on) { if (on === encogido) return; encogido = on; raizH.classList.toggle('tit-encogido', on); };
+    var poner = function (on) { if (on === encogido) return; encogido = on; 
+      // Mientras dura la animación (0,2 s) la página no se acorta: cerca del final, el navegador la subiría unos píxeles.
+      if (conHueco) { var v = vistaEl.offsetHeight; vistaEl.style.minHeight = v + 'px'; clearTimeout(finAnim); finAnim = setTimeout(function () { vistaEl.style.minHeight = ''; }, 320); }
+      raizH.classList.toggle('tit-encogido', on); altoTit(); };
     // v0.65.1 · Lo que desliza la propia app (ir a hoy al abrir el mes, volver donde estaba) no encoge el título: el mes
     // abría ya en hoy y la cabecera de Turnos salía siempre pequeña (Carlos, 26 dic). Se encoge al deslizar desde ahí.
     var autoHasta = 0, base = window.WeakMap ? new WeakMap() : null;
@@ -86,13 +107,14 @@
       var b = base && base.has(clave) ? base.get(clave) : 0;
       if (s <= 4 && base) base.delete(clave);
       // Margen a los dos lados para que no tiemble: se encoge pasados 48 px (si hay sitio de sobra) y crece al llegar arriba.
-      if (!encogido && Math.abs(s - b) > 48 && s > 48 && max > 150) poner(true);
+      if (!encogido && Math.abs(s - b) > 48 && s > 48 && max > 150) { if (el) conHueco = false; else { if (s < medirTit()) return; conHueco = true; } poner(true); }
       else if (encogido && s <= 4) poner(false);
     };
     document.addEventListener('scroll', mirar, { capture: true, passive: true });
     var otraPantalla = function () {
       var lista = vistaEl.querySelector('.mesl, .hoyl-turnos');
       if (sinEncoger() || ((window.scrollY || 0) <= 4 && (!lista || lista.scrollTop <= 4))) poner(false);
+      if (encogido) { conHueco = !lista; if (conHueco) medirTit(); }
       altoTit(); if (roTit) { roTit.disconnect(); var t = titDe(); if (t) roTit.observe(t); }
     };
     if (vistaEl && window.MutationObserver) new MutationObserver(otraPantalla).observe(vistaEl, { childList: true });

@@ -32,6 +32,12 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   }
   const son = (d, e, txt) => ok(d.join(' // ').toUpperCase() === e.toUpperCase(), txt + ': ' + d.join(' // '));
 
+  // v0.87 · Un turno que empieza a las 0:00 dice qué noche es; los demás, no.
+  { const N = ['2026-12-11', '2026-12-12', '2026-12-14'].map((fecha) => ({ fecha, franja: 'noche', desde: '0:00', hasta: '8:00', comunidad: 'Edificio Sur', direccion: 'Calle Prueba 1, Sevilla' }));
+    const q = await pantalla('10T18:00:00', N, { cap: 'p0-noche', letra: false }); const txt = (await q.locator('.conserje').innerText()).replace(/\s+/g, ' ');
+    ok(/0:00 a 8:00 Edificio Sur Noche del jueves al viernes/i.test(txt), 'el turno de las 0:00 dice qué noche es: ' + txt.slice(0, 120));
+    await q.click('#cons-ver'); await q.waitForTimeout(400); ok(/Noche del domingo al lunes/.test(await q.locator('#cons-proximos').innerText()) && await q.ancho(), 'también en los demás días'); await q.screenshot({ path: CAP + '/p0-noche-lista.png' }); await q.context().close();
+    const g = await pantalla('10T18:00:00', N, { letra: true }); ok(await g.ancho(), 'con la letra al 130 % nada se sale'); await g.context().close(); }
   // 1 · Lo que ve un conserje de verdad: dos días y «Ver más días»; nada más.
   let p = await pantalla('27T18:00:00', SEMANA, { cap: 'p1-real' });
   son(await p.dias(), 'Hoy | 20:00 a 8:00 | Edificio Sur // Mañana | 22:30 a 8:30 | Edificio Sur', 'hoy y mañana');

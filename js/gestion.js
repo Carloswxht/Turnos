@@ -974,6 +974,7 @@
             onclick: editar ? function () { elegirPersonaTurno(t, com); } : null },
             limpia ? h('span', { clase: 'linea' }, h('span', { clase: 'hh', texto: esPremium() ? horasT(t) : horasT(t).replace(' – ', ' a ') }), h('i', { clase: 'sep', 'aria-hidden': 'true' }),
                 h('strong', { texto: p ? p.nombre : esp || 'Sin cubrir' })) : null,
+            U.noche(t.fecha, t.desde) ? h('small', { clase: 'noche-t', texto: U.noche(t.fecha, t.desde) }) : null,
             limpia && t.nombre ? h('small', { texto: t.nombre }) : null,
             limpia ? null : h('span', { clase: 'hh', texto: horasT(t).replace(' – ', ' a ') + (t.nombre ? ' · ' + t.nombre : '') }),
             limpia ? null : h('strong', { texto: p ? p.nombre : esp || 'Sin cubrir' }),
@@ -2364,7 +2365,7 @@
       } });
       var otra = h('button', { type: 'button', clase: 'esp-otra', texto: 'Escribirle otra vez', hidden: true, onclick: function () {
         var tel = telefonos && telefonos[id]; if (!tel) return;
-        var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '?';
+        var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + U.nocheTxt(t.fecha, t.desde) + ', en ' + com.nombre + '?';
         window.open('https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), '_blank', 'noopener');
       } });
       (telefonos ? Promise.resolve(telefonos) : cargarTelefonos()).then(function (r) { if (r && r[id]) otra.hidden = false; });
@@ -2467,7 +2468,7 @@
       caja.innerHTML = '';
       var tel = telefonos && telefonos[String(id)], nom = nombreTra(id), pila = nom.split(' ')[0];
       if (tel) {
-        var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '?';
+        var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + U.nocheTxt(t.fecha, t.desde) + ', en ' + com.nombre + '?';
         caja.appendChild(h('p', { clase: 'av-t', texto: 'Avísele antes de guardar' }));
         caja.appendChild(h('div', { clase: 'av-b' },
           h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel, onclick: alContactar }, ic('tel', 19), 'Llamar'),
@@ -2505,7 +2506,7 @@
       var tel = telefonos && telefonos[String(idT)];
       if (!tel) return;
       var pila = nombreTra(idT).split(' ')[0];
-      var msg = 'Hola ' + pila + ', le escribo por su turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + ', en ' + com.nombre + '.';
+      var msg = 'Hola ' + pila + ', le escribo por su turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + U.nocheTxt(t.fecha, t.desde) + ', en ' + com.nombre + '.';
       caja.appendChild(h('a', { clase: 'tc-llamar', id: 'tc-llamar', href: 'tel:' + tel }, ic('tel', 18), 'Llamar'));
       caja.appendChild(h('a', { clase: 'tc-wa', id: 'tc-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener' }, ic('wa', 19), 'WhatsApp'));
     }
@@ -2848,6 +2849,7 @@
             h('p', { clase: 'tp-k', texto: 'Turno a cambiar' }),
             h('p', { clase: 'tp-hora', texto: CU.hora(t.desde) + RANGO + CU.hora(t.hasta) }),
             h('p', { clase: 'tp-dia', texto: U.mayus(U.fechaLarga(t.fecha)) + (t.nombre ? ' · ' + t.nombre : '') }),
+            U.noche(t.fecha, t.desde) ? h('p', { clase: 'tp-dia noche-t', texto: U.noche(t.fecha, t.desde) }) : null,
             h('div', { clase: 'tp-sep' }),
             h('p', { clase: 'tp-k', texto: etqQuien }),
             h('div', { clase: 'tp-quien' },
@@ -2881,9 +2883,17 @@
             var mirarTp = function () {
               if (!document.contains(tpFija)) { v.removeEventListener('scroll', mirarTp, true); return; }
               var st = hj.scrollTop, mx = hj.scrollHeight - hj.clientHeight;
-              if (!enc && st > 48 && mx > 160) enc = true; else if (enc && st <= 4) enc = false; else return;
-              tpFija.classList.toggle('encogida', enc);
+              if (!enc && st > 48 && mx > 160) { if (st < medirTp()) return; enc = true; } else if (enc && st <= 4) enc = false; else return;
+              tpFija.classList.toggle('encogida', enc); huecoTp();
             };
+            // v0.87: como el título de las pantallas (js/app.js), lo que pierde queda debajo como hueco: la lista no se mueve ni tiembla.
+            var llenoTp = 0, huecoTp = function () { var a = tpFija.offsetHeight; tpFija.style.marginBottom = llenoTp > a ? (llenoTp - a) + 'px' : ''; };
+            var medirTp = function () {
+              var mb = tpFija.style.marginBottom; tpFija.classList.add('midiendo'); tpFija.style.marginBottom = '400px'; llenoTp = tpFija.offsetHeight;
+              tpFija.classList.add('encogida'); var menos = llenoTp - tpFija.offsetHeight; tpFija.classList.remove('encogida');
+              tpFija.style.marginBottom = mb; void tpFija.offsetHeight; tpFija.classList.remove('midiendo'); return menos;
+            };
+            if (window.ResizeObserver) new ResizeObserver(function () { if (llenoTp) huecoTp(); }).observe(tpFija);
             v.addEventListener('scroll', mirarTp, { capture: true, passive: true });
           }
           if (mini) {
@@ -3693,7 +3703,7 @@
     ps.forEach(function (p) {
       var txt = personasPuesto(p);
       lista.appendChild(h(editar ? 'button' : 'div', { type: editar ? 'button' : null, clase: 'f fc-turno', onclick: editar ? function () { formPuesto(p, com); } : null },
-        h('div', { clase: 't' }, h('b', { texto: p.desde + RANGO + p.hasta + (p.nombre ? ' · ' + p.nombre : '') }), diasCuadritos(p.dias),
+        h('div', { clase: 't' }, h('b', { texto: p.desde + RANGO + p.hasta + (p.nombre ? ' · ' + p.nombre : '') }), /^0?0:/.test(p.desde) && U.noche('2026-12-28', p.desde) ? h('small', { clase: 'noche-t', texto: 'L es la noche del domingo al lunes; M, la del lunes al martes…' }) : null, diasCuadritos(p.dias),
           h('span', { clase: txt ? '' : 'mal', texto: txt || 'Sin persona habitual' })),
         editar ? ic('der', 18) : null));
     });

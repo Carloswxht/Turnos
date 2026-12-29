@@ -130,6 +130,7 @@
   }
   function turnoSimple(t, hoy, deNoche) {
     var dentro = [h('span', { clase: 'cs-txt' }, h('span', { clase: 'cs-h', texto: t.desde + ' a ' + t.hasta }), h('span', { clase: 'cs-c', texto: t.comunidad }),
+      U.noche(t.fecha, t.desde) ? h('span', { clase: 'cs-n cs-noche', texto: U.noche(t.fecha, t.desde) }) : null,
       deNoche ? h('span', { clase: 'cs-n', texto: 'Desde anoche' }) : null)];
     if (ACCIONES_LINEA || !U.mapa(t)) return h('div', { clase: 'cs-turno' }, dentro[0]);
     return h('button', { type: 'button', clase: 'cs-turno', 'aria-haspopup': 'dialog', onclick: function () { hojaTurno(t); } }, dentro[0], h('i', { clase: 'cs-fl', 'aria-hidden': 'true' }, ic('der', 24)));
@@ -407,7 +408,7 @@
       var dia = h('div', { clase: 'd' }, CONSERJE_SIMPLE && DIA_COMPLETO ? h('span', { texto: U.mayus(U.diaNombre(k)) }) : U.diaCorto(k) + ' ', h('b', { texto: String(U.deClave(k).getDate()) }));
       if (ts.length) ts.forEach(function (t, i) {
         lista.appendChild(h('div', { clase: 'fila' + (cambiados[k] ? ' cambiado' : '') }, i ? h('div', { clase: 'd' }) : dia,
-          h('div', { clase: 'c', texto: t.comunidad }), h('div', { clase: 'h', texto: t.desde + (SIN_DIRECCION ? ' a ' : ' – ') + t.hasta })));
+          h('div', { clase: 'c' }, t.comunidad, U.noche(t.fecha, t.desde) ? h('small', { clase: 'noche-t', texto: U.noche(t.fecha, t.desde) }) : null), h('div', { clase: 'h', texto: t.desde + (SIN_DIRECCION ? ' a ' : ' – ') + t.hasta })));
       });
       else {
         var a = ausenciaDe(datos, k);
