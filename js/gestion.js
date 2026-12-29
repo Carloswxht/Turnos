@@ -214,6 +214,14 @@
   // mes, del mismo tamaño que en las demás pantallas y sin tocar; debajo, dos botones «Comunidad» y «Mes» que abren la lista de
   // siempre; sin la línea «51 turnos · 3 sin cubrir…»; «Cuadrante» pasa al final del panel «Mes». En false, como la v0.64.
   var TURNOS_ELEGIR_FILA = true;
+  // v0.88 (Carlos, 29 dic: «No veo dónde está el cuadrante… como en Excel»; «pon el botón Cuadrante»): tercer botón de la fila,
+  // que abre el cuadrante del mes y la comunidad elegidos. En false, al final del panel «Mes», como en la v0.65.
+  var CUADRANTE_EN_FILA = true;
+  function verCuadrante() {
+    var com = porId(activas(), comSel), m = mesSel; if (!com || !datos) return;
+    var cu = CU.construir(datos, m, finMes(m)), suyos = cu.turnos.filter(function (t) { return t.comunidad === 'c' + com.id && t.id; });
+    if (suyos.length) cuadranteTradicional(com, cu, suyos); else U.avisar(nombreMes(m) + ' aún no tiene turnos en ' + com.nombre + '.');
+  }
   function filaElegir() { return TURNOS_ELEGIR_FILA && !window.TURNOS_MES_VIEJO && filtrosArriba() && mesAbajo() && esPremium(); }
   function filtroBoton(id, texto, etiqueta, alTocar, clase, apagado) {
     if (apagado) return h('span', { id: id, clase: 'filtro ' + (clase || '') + ' fijo', texto: texto });
@@ -304,7 +312,7 @@
       return filaDp(on, 'cal', nombreMes(m), sub, rojo, pill, function () { mesSel = m; cerrarDesplegable(); ir('cuadrante'); }, { 'data-mes': m });
     });
     if (!DESPLEGABLE_ARRIBA) { U.abrirHoja('Elija el mes', h('div', { clase: 'lst menu elegir', id: 'elegir-lista', style: 'padding:0' }, filas)); return; }
-    if (filaElegir() && actual >= datos.desde && finMes(actual) <= datos.hasta) {
+    if (filaElegir() && !CUADRANTE_EN_FILA && actual >= datos.desde && finMes(actual) <= datos.hasta) {
       var comC = porId(activas(), comSel);
       if (comC) {
         var cuC = CU.construir(datos, actual, finMes(actual)), delC = cuC.turnos.filter(function (t) { return t.comunidad === 'c' + comC.id && t.id; });
@@ -798,9 +806,10 @@
       chips.appendChild(h('button', { type: 'button', clase: String(com.id) === String(comSel) ? 'on' : '', role: 'tab', texto: com.nombre,
         onclick: function () { comSel = com.id; pintar(); } }));
     });
-    if (fila) c.appendChild(h('div', { clase: 'mes-fila', id: 'mes-fila' },
+    if (fila) c.appendChild(h('div', { clase: 'mes-fila' + (CUADRANTE_EN_FILA ? ' tres' : ''), id: 'mes-fila' },
       h('button', { type: 'button', clase: 'mf-b', id: 'elegir-comunidad', 'aria-haspopup': 'dialog', onclick: function (ev) { ev.stopPropagation(); elegirComunidad(); } }, ic('edif', 20), h('span', { texto: 'Comunidad' }), h('i', { clase: 'mf-ch', 'aria-hidden': 'true' }, ic('abajo', 16))),
-      h('button', { type: 'button', clase: 'mf-b', id: 'elegir-mes', 'aria-haspopup': 'dialog', onclick: function (ev) { ev.stopPropagation(); elegirMes(); } }, ic('cal', 20), h('span', { texto: 'Mes' }), h('i', { clase: 'mf-ch', 'aria-hidden': 'true' }, ic('abajo', 16)))));
+      h('button', { type: 'button', clase: 'mf-b', id: 'elegir-mes', 'aria-haspopup': 'dialog', onclick: function (ev) { ev.stopPropagation(); elegirMes(); } }, ic('cal', 20), h('span', { texto: 'Mes' }), h('i', { clase: 'mf-ch', 'aria-hidden': 'true' }, ic('abajo', 16))),
+      CUADRANTE_EN_FILA ? h('button', { type: 'button', clase: 'mf-b', id: 'ver-cuadrante', onclick: verCuadrante }, ic('grid', 18), h('span', { texto: 'Cuadrante' })) : null));
     if (BORRADOR && TRES_PESTANAS) estadoMes(c);
     if (MES_LATERAL && TRES_PESTANAS) { mesLateral(c, coms, editar, hoy, fin); return; }
     c.appendChild(chips);

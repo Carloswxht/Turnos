@@ -120,7 +120,7 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
         ok('aspecto a medias: Ajustes pregunta', /Salir sin guardar/.test(await m.preg()) && await m.donde() === 'Aspecto'); await m.quedarse();
         await p.click('#vista form button[type=submit]'); await espera(400); await m.atras();
         ok('aspecto guardado: no pregunta', !(await m.preg()) && await m.donde() === 'Ajustes', [await m.preg(), await m.donde()]);
-        await p.click('#ajustes-lista [data-m=icono]'); await espera(400); await p.setInputFiles('#icono-archivo', path.join(RAIZ, 'icons/icono-512.png')); await espera(500); await m.atras();
+        await p.click('#ajustes-lista [data-m=icono]'); await espera(400); await p.setInputFiles('#icono-archivo', path.join(RAIZ, 'icons/icono-512.png')); await p.waitForSelector('#vista button:has-text("Guardar este icono")'); await espera(150); await m.atras();
         ok('icono elegido sin guardar: pregunta', /Salir sin guardar/.test(await m.preg())); await m.irse();
         ok('y vuelve a Ajustes', await m.donde() === 'Ajustes', await m.donde());
         await p.click('#ajustes-lista [data-m=equipo]'); await espera(400); await p.locator('#vista button', { hasText: 'Eva Prueba' }).first().click(); await espera(300);

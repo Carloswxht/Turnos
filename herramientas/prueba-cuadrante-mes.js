@@ -1352,13 +1352,16 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     v.h1Otra = h1Otra; v.huecoInicio = huecoInicio;
     await d.click('#elegir-comunidad'); await d.waitForTimeout(300); v.dpCom = await d.locator('#desplegable[data-de="elegir-com"]').count();
     await d.locator('#elegir-lista .f[data-id]:has-text("Edificio Sur")').click(); await d.waitForTimeout(500); v.comElegida = await d.locator('#mes-comunidad').innerText();
-    await d.click('#elegir-mes'); await d.waitForTimeout(300); v.dpMes = await d.locator('#desplegable[data-de="elegir-mes"]').count(); v.filaCuad = await d.locator('#dp-cuadrante').count();
+    await d.click('#elegir-mes'); await d.waitForTimeout(300); v.dpMes = await d.locator('#desplegable[data-de="elegir-mes"]').count(); v.enMes = await d.locator('#dp-cuadrante').count(); v.filaCuad = await d.locator('#mes-fila #ver-cuadrante').count();
     await d.screenshot({ path: CAP + '/m104-mes-cuadrante.png' });
-    if (v.filaCuad) { await d.click('#dp-cuadrante'); await d.waitForTimeout(400); v.ct = await d.locator('.ct .ct-tabla').count(); await d.evaluate(() => { const x = document.querySelector('.ct-cerrar, .ct button'); if (x) x.click(); }); await d.waitForTimeout(300); }
-    else await d.click('#desplegable', { position: { x: 30, y: 40 } });
+    await d.click('#desplegable', { position: { x: 30, y: 40 } }); await d.waitForTimeout(400);
+    // v0.88: los tres botones caben enteros, también en un móvil estrecho.
+    v.cortados = []; for (const w of [360, 320, 390]) { const vp = d.viewportSize(); await d.setViewportSize({ width: w, height: vp.height }); await d.waitForTimeout(150); v.cortados.push(...await d.$$eval('#mes-fila .mf-b', (x) => x.filter((b) => { const s = b.querySelector('span'), r = b.getBoundingClientRect(); return s.scrollWidth > s.clientWidth + 1 || r.right > innerWidth - 8 || r.height < 44; }).map((b) => innerWidth + b.innerText))); if (w === 320) await d.screenshot({ path: CAP + '/m115-fila-320.png' }); }
+    await d.screenshot({ path: CAP + '/m116-fila-390.png' });
+    if (v.filaCuad) { await d.click('#ver-cuadrante'); await d.waitForTimeout(400); v.ct = await d.locator('.ct .ct-tabla').count(); await d.evaluate(() => { const x = document.querySelector('.ct-cerrar, .ct button'); if (x) x.click(); }); await d.waitForTimeout(300); }
     await d.evaluate(() => { const a = document.getElementById('aviso'); if (a) a.hidden = true; }); await d.screenshot({ path: CAP + '/m105-turnos-fila.png' });
     res.v065 = v;
-    if (v.h1 !== v.h1Otra || /rgb\(1[0-9], |rgb\([0-9], /.test(v.com) || v.siempre || v.cuad || v.datos || v.botones || v.hueco === null || v.hueco < 8 || v.huecoInicio === null || v.huecoInicio < 8 || v.dpCom !== 1 || v.dpMes !== 1 || v.filaCuad !== 1 || v.ct < 1)
+    if (v.h1 !== v.h1Otra || /rgb\(1[0-9], |rgb\([0-9], /.test(v.com) || v.siempre || v.cuad || v.datos || v.botones || v.hueco === null || v.hueco < 8 || v.huecoInicio === null || v.huecoInicio < 8 || v.dpCom !== 1 || v.dpMes !== 1 || v.filaCuad !== 1 || v.enMes || v.cortados.length || v.ct < 1)
       errores.push('v0.65 Turnos: ' + JSON.stringify(v));
   }
   // v0.65.1: al abrir el mes, la app lo lleva a hoy; ese deslizamiento no encoge el título (salía siempre pequeño).
