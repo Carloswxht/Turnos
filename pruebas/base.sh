@@ -196,3 +196,9 @@ for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql dato
   psql -q -X -v ON_ERROR_STOP=1 -d turnos_errores -f $f
 done
 psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_errores -f pruebas/errores.test.sql | tail -1
+# v0.83: el teléfono de cada comunidad (dos veces: no rompe).
+dropdb --if-exists turnos_telcom && createdb turnos_telcom
+for f in pruebas/base-simulada.sql datos/cambios/2026-12-12-turnos-base.sql datos/cambios/2026-12-13-turnos-plataforma.sql datos/cambios/2026-12-13-turnos-enlaces.sql datos/cambios/2026-12-13-turnos-roles.sql datos/cambios/2026-12-13-turnos-cuatro-roles.sql datos/cambios/2026-12-14-turnos-cuadrante-mes.sql datos/cambios/2026-12-18-turnos-borrador.sql datos/cambios/2026-12-18-turnos-novedades.sql datos/cambios/2026-12-19-turnos-manifiesto.sql datos/cambios/2026-12-19-turnos-icono.sql datos/cambios/2026-12-19-turnos-telefonos.sql datos/cambios/2026-12-20-turnos-envio-comunidad.sql datos/cambios/2026-12-20-turnos-esperas.sql datos/cambios/2026-12-20-turnos-historial.sql datos/cambios/2026-12-24-turnos-tareas.sql datos/cambios/2026-12-24-turnos-limpiadora.sql datos/cambios/2026-12-25-turnos-novedades-gestoria.sql datos/cambios/2026-12-25-turnos-vistos.sql datos/cambios/2026-12-26-turnos-nombre-miembro.sql datos/cambios/2026-12-29-turnos-telefono-comunidad.sql datos/cambios/2026-12-29-turnos-telefono-comunidad.sql; do
+  psql -q -X -v ON_ERROR_STOP=1 -d turnos_telcom -f $f
+done
+psql -q -X -tA -v ON_ERROR_STOP=1 -d turnos_telcom -f pruebas/telefono-comunidad.test.sql | tail -1

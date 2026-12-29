@@ -66,11 +66,11 @@
     var boton = h('button', { type: 'submit', clase: 'btn', texto: textoBoton });
     var f = h('form', { novalidate: true }, err, campos, boton, extras || null);
     f.addEventListener('submit', async function (ev) {
-      ev.preventDefault(); err.hidden = true; boton.disabled = true;
+      ev.preventDefault(); err.hidden = true; boton.disabled = true; f.setAttribute('data-guardando', '');
       try { await alGuardar(f); } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; f.parentNode && f.parentNode.parentNode && (f.parentNode.parentNode.scrollTop = 0); }
-      boton.disabled = false;
+      boton.disabled = false; f.removeAttribute('data-guardando');
     });
-    return f;
+    return U.vigilar(f);   // v0.82: si se sale con algo escrito, pregunta
   }
   function valor(f, n) { var e = f.elements[n]; return e ? e.value.trim() : ''; }
   async function hecho(texto) { U.cerrarHoja(); U.avisar(texto); await recargar(); }
@@ -375,7 +375,7 @@
       for (var j = 0; j < pilaPant.length; j++) if (PANT_BARRA.indexOf(pilaPant[j].foto.p) >= 0) { cortar(j); if (pilaPant.length) return; break; }
     }
     var e = { foto: fotoPantalla() };
-    e.id = U.atrasAbrir(function () { var k = pilaPant.indexOf(e); if (k >= 0) pilaPant.length = k; volverAFoto(e.foto); });
+    e.id = U.atrasAbrir(function () { var k = pilaPant.indexOf(e); if (k >= 0) pilaPant.length = k; volverAFoto(e.foto); }, vistaAMedias);
     pilaPant.push(e);
   }
   // Al abrir la app en otra pantalla (vuelve donde estaba), «Atrás» lleva primero a Inicio.
@@ -383,11 +383,21 @@
     pilaPant = [];
     if (!ATRAS_PANTALLAS || !U.atrasAbrir || pestana === pantallaRaiz() || !veCuadrante()) return;
     var f = { p: pantallaRaiz(), s: null, c: comSel, m: mesSel, f: null, fv: 'clientes', it: infTipo, ic: infCom, hm: horasMesSel, y: 0 }, e = { foto: f };
-    e.id = U.atrasAbrir(function () { pilaPant = []; volverAFoto(f); });
+    e.id = U.atrasAbrir(function () { pilaPant = []; volverAFoto(f); }, vistaAMedias);
     pilaPant.push(e);
   }
 
+  // v0.82: con algo escrito y sin guardar en la pantalla (novedad, comunidad nueva, aspecto, icono), pregunta antes de irse.
+  // Quien llama ya ha puesto adónde va (sección, comunidad, mes…): mientras se pregunta se deja como estaba lo que se ve.
+  var fotoVista = null;
+  function vistaAMedias() { return U.aMedias(vista); }
+  function ponerFoto(f) { seccion = f.s; comSel = f.c; mesSel = f.m; fichaCom = f.f; fichaVuelve = f.fv; infTipo = f.it; infCom = f.ic; horasMesSel = f.hm; eqPersona = f.ep; horasPer = f.hp; }
   function ir(p) {
+    if (!volviendo && fotoVista && vistaAMedias()) {
+      var quiere = fotoPantalla(); ponerFoto(fotoVista); cerrarPerfil(); cerrarDesplegable();
+      U.preguntarSalir().then(function (si) { if (si) { ponerFoto(quiere); ir(p); } });
+      return;
+    }
     if (paginaAbierta()) U.cerrarHoja();
     anotarPantalla(p);
     pestana = p; cerrarPerfil(); cerrarDesplegable();
@@ -452,6 +462,7 @@
 
   function pintar() {
     if (!datos) return;
+    fotoVista = fotoPantalla();
     vista.innerHTML = ''; vista.className = 'vista'; $('fab').hidden = true;
     ({ semana: pintarSemana, cuadrante: pintarCuadrante, horario: pintarHorario, cambios: pintarCambios, novedades: pintarNovedades, 'nueva-novedad': pintarNovedadNueva, clientes: pintarClientes,
       personas: pintarPersonas, equipo: pintarEquipo, aspecto: pintarAspecto, icono: pintarIcono, menu: pintarMenu, ajustes: pintarAjustes, historial: pintarHistorial, pendiente: pintarPendiente, 'eq-persona': pintarEqPersona, 'horas-persona': pintarHorasPersona, horas: pintarHoras, comunidad: pintarFichaCom })[pestana]();
@@ -2218,6 +2229,19 @@
     if (!puede('editar_cuadrante')) return Promise.resolve({});
     return B.llamar('telefonos_turnos').then(function (r) { telefonos = r || {}; return telefonos; }).catch(function () { return telefonos || {}; });
   }
+  // v0.83 (Carlos, 29 dic: «Agrégale el teléfono a la información de las comunidades»): el teléfono de cada comunidad
+  // (portería, presidente…), en su página con «Llamar» y en «Editar datos». Solo el dueño y Administración. En false, sin él.
+  var TEL_COMUNIDAD = true, telCom = null;
+  function telComOn() { return TEL_COMUNIDAD && puede('editar_cuadrante'); }
+  function cargarTelCom() {
+    if (!telComOn()) return Promise.resolve({});
+    return B.llamar('telefonos_comunidades_turnos').then(function (r) { telCom = r || {}; return telCom; }).catch(function () { return telCom || {}; });
+  }
+  // Lo mismo que comprueba la base, antes de guardar nada: si no vale, no se queda a medias (y no se repite el alta).
+  function exigirTel(v) {
+    var t = String(v || '').replace(/[\s().\-]+/g, '').replace(/^00/, '+');
+    if (t && !/^\+?[0-9]{6,15}$/.test(t)) throw new Error('TELEFONO_NO_VALIDO');
+  }
   function numeroWhatsApp(tel) {
     var d = String(tel || '').replace(/[^0-9+]/g, '');
     if (d.charAt(0) === '+') return d.slice(1);
@@ -2577,6 +2601,7 @@
         if (d.activo === false && d.activo_antes) q.push('Archivó la comunidad ' + d.nombre);
         if (d.activo && d.activo_antes === false) q.push('Volvió a activar la comunidad ' + d.nombre);
         if (d.direccion) q.push('Cambió la dirección de ' + d.nombre);
+        if (d.telefono) q.push('Cambió el teléfono de ' + d.nombre);
         return q.join(' · ') || 'Cambió los datos de ' + d.nombre;
     }
     return 'Cambio';
@@ -3494,11 +3519,12 @@
 
   // Campos de la ficha de una comunidad (nombre, dirección con su ubicación y otros nombres), para la hoja y la página.
   function camposCliente(x) {
-    var lat = x ? x.lat : null, lng = x ? x.lng : null;
+    var lat = x ? x.lat : null, lng = x ? x.lng : null, idHecho = x ? x.id : null;
+    var telAntes = x && telCom ? (telCom[String(x.id)] || '') : '';
     var dir = entrada('direccion', x ? x.direccion : '', 'text', { maxlength: 160, placeholder: 'Calle, número, código postal y ciudad' });
     var estadoUb = h('div');
     function pintarUb() {
-      estadoUb.innerHTML = '';
+      estadoUb.innerHTML = ''; estadoUb.setAttribute('data-firma', lat + ',' + lng);
       if (lat != null && lng != null) estadoUb.appendChild(h('p', { clase: 'ub-ok' }, ic('check', 16), 'Ubicación exacta guardada',
         h('button', { type: 'button', texto: 'Quitar', onclick: function () { lat = null; lng = null; pintarUb(); } })));
     }
@@ -3521,9 +3547,21 @@
         campo('Nombre', entrada('nombre', x ? x.nombre : '', 'text', { maxlength: 80, placeholder: 'Comunidad Los Remedios' })),
         campo(x || !fichaOn() ? 'Dirección' : 'Dirección (opcional)', dir), ub, estadoUb,
         fichaOn() && !x ? null : h('p', { clase: 'nota', style: 'padding:8px 0 0', texto: 'Los conserjes verán esta dirección en su turno, con el botón «Cómo llegar». Si está en el sitio, «Usar mi ubicación» guarda el punto exacto.' }),
+        telComOn() ? campo('Teléfono (opcional)', entrada('telefono', telAntes, 'tel', { maxlength: 25, inputmode: 'tel' }), 'El de la portería, el presidente… Solo lo ven el dueño y Administración.') : null,
         campo('Otros nombres (opcional)', entrada('alias', x ? (x.alias || []).join(', ') : '', 'text', { maxlength: 300 }), 'Cómo lo llaman, separado por comas. Ej.: Asunción 40, la torre.')
       ],
-      datos: function (fm) { return { id: x ? x.id : null, nombre: valor(fm, 'nombre'), direccion: valor(fm, 'direccion') || null, alias: valor(fm, 'alias'), lat: lat, lng: lng }; }
+      // Guarda la ficha y, si cambió, el teléfono. Si el teléfono falla tras el alta, al repetir no se crea otra comunidad.
+      guardar: async function (fm) {
+        var tel = telComOn() ? valor(fm, 'telefono') : telAntes;
+        exigirTel(tel);
+        var r = await B.llamar('guardar_comunidad_turnos', { p: { id: idHecho, nombre: valor(fm, 'nombre'), direccion: valor(fm, 'direccion') || null, alias: valor(fm, 'alias'), lat: lat, lng: lng } });
+        if (r && r.id) idHecho = r.id;
+        if (tel !== telAntes && idHecho) {
+          var rt = await B.llamar('guardar_telefono_comunidad_turnos', { p_comunidad: idHecho, p_telefono: tel });
+          telCom = telCom || {}; if (rt && rt.telefono) telCom[String(idHecho)] = rt.telefono; else delete telCom[String(idHecho)];
+        }
+        return r;
+      }
     };
   }
   async function archivarComunidad(x) {
@@ -3533,6 +3571,7 @@
   }
 
   function formCliente(x) {
+    if (x && telComOn() && telCom == null) { cargarTelCom().then(function () { telCom = telCom || {}; formCliente(x); }); return; }
     var cc = camposCliente(x);
     // v0.41: con la página de cada comunidad, archivar y los turnos de siempre están en la página, no en la hoja.
     var archivar = x && !fichaOn() ? h('button', { type: 'button', clase: 'btn ' + (x.activo ? 'peligro' : 'sec'), texto: x.activo ? 'Archivar' : 'Recuperar', onclick: function () { archivarComunidad(x); } }) : null;
@@ -3544,7 +3583,7 @@
     } }, ic('grid', 19), 'Turnos de siempre') : null;
     U.abrirHoja(x ? (fichaOn() ? 'Datos de ' + x.nombre : x.nombre) : (TRES_PESTANAS ? 'Añadir una comunidad' : 'Añadir un cliente'), formulario(cc.nodos.concat([botonSiempre]), x ? 'Guardar' : 'Añadir', async function (fm) {
       var ir = irSiempre; irSiempre = false;
-      var r = await B.llamar('guardar_comunidad_turnos', { p: cc.datos(fm) });
+      var r = await cc.guardar(fm);
       if (ir) {
         // v0.40.2: guarda la comunidad y abre sus turnos de siempre.
         var id = (r && r.id) || (x && x.id);
@@ -3568,6 +3607,7 @@
   // la tarjeta de datos en el color suave de la empresa, como la de «Cambiar turno». En false, como la v0.41.
   var FICHA_EDITAR_ABAJO = true;
   function fichaOn() { return FICHA_COMUNIDAD && TRES_PESTANAS; }
+  function telBonito(t) { return /^[0-9]{9}$/.test(t) ? t.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3') : t; }
   function abrirFicha(com) { fichaCom = com ? com.id : 'nueva'; fichaVuelve = 'clientes'; ir('comunidad'); }
   function fichaDesdeTurnos() { return pestana === 'comunidad' && fichaVuelve !== 'clientes'; }
   function personasPuesto(p) {
@@ -3598,7 +3638,7 @@
         anadirFila(function (ev) { irTurno = true; var f = ev.currentTarget.form; if (f.requestSubmit) f.requestSubmit(); else f.dispatchEvent(new Event('submit', { cancelable: true })); }));
       c.appendChild(formulario(cc.nodos.concat([h('div', { clase: 'sec fc-sec' }, h('h2', { texto: 'Turnos de siempre' })), lista]), 'Guardar la comunidad', async function (fm) {
         var turno = irTurno; irTurno = false;
-        var r = await B.llamar('guardar_comunidad_turnos', { p: cc.datos(fm) });
+        var r = await cc.guardar(fm);
         if (r && r.id) fichaCom = r.id; else { anotarPantalla('clientes'); pestana = 'clientes'; }
         U.avisar('Comunidad añadida.');
         await recargar();
@@ -3610,6 +3650,16 @@
     var datosCaja = h('div', { clase: 'card lst fc-datos' },
       h('div', { clase: 'f' }, h('div', { clase: 't' }, h('small', { texto: 'Dirección' }), h('b', { clase: com.direccion ? '' : 'gris', texto: com.direccion || 'Sin dirección' })),
         url && com.direccion ? h('a', { clase: 'mapa', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Ver ' + com.nombre + ' en el mapa' }, ic('nav', 20), h('small', { texto: 'Mapa' })) : null));
+    if (telComOn()) {
+      var filaTel = h('div', { clase: 'f', id: 'ficha-tel' });
+      var pintarTel = function () {
+        var t = telCom && telCom[String(com.id)];
+        filaTel.innerHTML = '';
+        filaTel.appendChild(h('div', { clase: 't' }, h('small', { texto: 'Teléfono' }), h('b', { clase: t ? '' : 'gris', texto: t ? telBonito(t) : telCom ? 'Sin teléfono' : '…' })));
+        if (t) filaTel.appendChild(h('a', { clase: 'mapa', id: 'ficha-llamar', href: 'tel:' + t, 'aria-label': 'Llamar a ' + com.nombre }, ic('tel', 20), h('small', { texto: 'Llamar' })));
+      };
+      pintarTel(); datosCaja.appendChild(filaTel); cargarTelCom().then(pintarTel);
+    }
     if ((com.alias || []).length) datosCaja.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('small', { texto: 'Otros nombres' }), h('b', { texto: com.alias.join(', ') }))));
     if (!com.activo) datosCaja.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('small', { texto: 'Estado' }), h('b', { clase: 'gris', texto: 'Archivada: no sale en el cuadrante' }))));
     c.appendChild(datosCaja);
@@ -3669,6 +3719,7 @@
       campo('Apodos (opcional)', entrada('alias', x ? (x.alias || []).join(', ') : '', 'text', { maxlength: 300 }), 'Separados por comas. Ej.: Manolo, Lolita.'),
       AVISAR_CONSERJE && editarTel() ? campo('Teléfono (opcional)', entrada('telefono', telAntes, 'tel', { maxlength: 25, inputmode: 'tel' }), 'Para llamarle o escribirle por WhatsApp antes de cambiarle un turno. Solo lo ven el dueño y Administración.') : null
     ], x ? 'Guardar' : 'Añadir', async function (fm) {
+      if (AVISAR_CONSERJE && editarTel()) exigirTel(valor(fm, 'telefono'));   // v0.83: antes creaba a la persona y luego fallaba
       var r = await B.llamar('guardar_trabajador_turnos', { p: { id: x ? x.id : null, nombre: valor(fm, 'nombre'), alias: valor(fm, 'alias') } });
       if (AVISAR_CONSERJE && editarTel() && valor(fm, 'telefono') !== telAntes && r && r.id) {
         var rt = await B.llamar('guardar_telefono_turnos', { p_trabajador: r.id, p_telefono: valor(fm, 'telefono') });
@@ -3873,12 +3924,12 @@
       campo('Nombre en la app', nombre, 'Sale arriba en la app. Si lo deja vacío: ' + empresa + '.'),
       h('div', { clase: 'campo' }, h('span', { texto: 'Color' }), colores), aviso, h('div', { style: 'height:16px' }), boton);
     f.addEventListener('submit', async function (ev) {
-      ev.preventDefault(); err.hidden = true; boton.disabled = true;
+      ev.preventDefault(); err.hidden = true; boton.disabled = true; f.setAttribute('data-guardando', '');
       try {
         yo.marca = await B.llamar('guardar_marca_turnos', { p: { nombre: nombre.value.trim(), color: color } });
-        ctx.ponerMarca(yo.marca); U.avisar('Aspecto guardado. Su equipo lo verá al abrir la app.');
+        ctx.ponerMarca(yo.marca); U.avisar('Aspecto guardado. Su equipo lo verá al abrir la app.'); U.vigilar(f);
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
-      boton.disabled = false;
+      boton.disabled = false; f.removeAttribute('data-guardando');
     });
     c.appendChild(h('div', { clase: 'card vista-previa' }, avatar, h('div', { clase: 'q' }, titulo, h('span', { texto: 'Así la verá su equipo' }))));
     // v0.69 (bases v24; Carlos, 27 dic: «Sí, hazlo del logo»): el dueño elige su logo entre las fotos del móvil.
@@ -3893,7 +3944,7 @@
         preguntar: function () { return preguntar({ titulo: '¿Quitar el logo?', texto: 'Volverá a salir la inicial de su empresa.', si: 'Quitar', peligro: true }, '¿Quitar el logo? Volverá a salir la inicial.'); },
         avisar: function (t) { U.avisar(t + ' Su equipo lo verá al abrir la app.'); } })));
     c.appendChild(h('div', { clase: 'card', style: 'padding:4px 16px 18px' }, f));
-    vistaPrevia();
+    vistaPrevia(); U.vigilar(f);
   }
 
   // =====================================================================
