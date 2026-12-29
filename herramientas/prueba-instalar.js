@@ -36,11 +36,11 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
     });
     const p = m.p = await ctx.newPage(); p.on('pageerror', (x) => errores.push(rol + ' ' + nav + ': ' + x.message));
     await p.goto(URL_APP + 'no-existe'); if (!o.sinSesion) await p.evaluate((s) => localStorage.setItem('turnos-sesion', s), SESION);
-    if (o.antes) await p.evaluate((x) => localStorage.setItem('turnos-instalar', JSON.stringify(x)), o.antes);
+    if (o.antes) await p.evaluate((x) => localStorage.setItem('turnos-instalar-empresas', JSON.stringify(x.empresas ? x : { empresas: { prueba: x } })), o.antes);
     m.abrir = () => p.goto(URL_APP + (o.ruta || ''));
     m.sale = async (ms) => { try { await p.waitForSelector('#instalar', { state: 'visible', timeout: ms }); return true; } catch (e) { return false; } };
     m.txt = () => p.evaluate(() => document.getElementById('hoja').innerText);
-    m.dato = () => p.evaluate(() => JSON.parse(localStorage.getItem('turnos-instalar') || '{}'));
+    m.dato = (e) => p.evaluate((q) => (JSON.parse(localStorage.getItem('turnos-instalar-empresas') || '{}').empresas || {})[q] || {}, e || 'prueba');
     m.boton = (r) => p.evaluate((res) => { const e = new Event('beforeinstallprompt', { cancelable: true }); window.PEDIDO = 0;
       e.prompt = () => { window.PEDIDO++; return res === 'falla' ? Promise.reject(new Error('no')) : Promise.resolve(); }; e.userChoice = Promise.resolve({ outcome: res }); window.dispatchEvent(e); }, r);
     m.fin = () => ctx.close();
@@ -54,7 +54,7 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
       ok(c, 'nada se sale', await m.p.evaluate(() => document.documentElement.scrollWidth <= 390 && document.querySelector('.hoja').scrollWidth <= 390));
       await m.p.screenshot({ path: CAP + '/instalar-iphone-' + r + '.png' });
       await m.p.click('#ins-no'); await espera(400); const d = await m.dato(), dias = (d.cuando - Date.now()) / 86400000;
-      ok(c, '«Ahora no»: vuelve a los 3 días', !d.hecha && d.veces === 1 && dias > 2.9 && dias < 3.1, d);
+      ok(c, '«Ahora no»: vuelve a la semana', !d.hecha && d.veces === 1 && dias > 6.9 && dias < 7.1, d);
       await m.abrir(); ok(c, 'y no lo pide al volver a abrir', !(await m.sale(7000))); await m.fin(); });
     casos.push(async () => { const c = r + ' Android', m = await movil(r, 'android'); await espera(800); await m.boton('accepted');
       ok(c, 'lo pide con un botón', await m.sale(9000) && await m.p.isVisible('#ins-si') && !(await m.p.$('#ins-pasos')));
@@ -82,8 +82,19 @@ const srv = http.createServer((q, r) => { let p = path.join(RAIZ, decodeURICompo
   no('ver como', 'dueno', 'iphone', {}, async (m) => { await m.p.click('#yo'); await m.p.click('[data-m=ajustes]'); await m.p.click('[data-m=vercomo]'); await m.p.click('#hoja button:has-text("Encargado")'); await m.p.waitForSelector('#vercomo:not([hidden])'); });
   no('con algo abierto', 'dueno', 'iphone', {}, (m) => m.p.click('#yo'));
   no('tocando la pantalla', 'conserje', 'iphone', {}, (m) => { m.toca = setInterval(() => m.p.mouse.click(195, 700).catch(() => clearInterval(m.toca)), 1000); });
-  casos.push(async () => { const m = await movil('conserje', 'iphone', { antes: { veces: 1, cuando: Date.now() - 1000 } }); ok('pasados los 3 días', 'lo vuelve a pedir', await m.sale(9000)); const d = await m.dato(); ok('pasados los 3 días', 'y luego a los 7', d.veces === 2 && Math.round((d.cuando - Date.now()) / 86400000) === 7, d); await m.fin(); });
+  casos.push(async () => { const m = await movil('conserje', 'iphone', { antes: { veces: 1, cuando: Date.now() - 1000 } }); ok('pasada la semana', 'lo vuelve a pedir', await m.sale(9000)); const d = await m.dato(); ok('pasada la semana', 'y luego al mes', d.veces === 2 && Math.round((d.cuando - Date.now()) / 86400000) === 30, d); await m.fin(); });
   casos.push(async () => { const m = await movil('dueno', 'iphone', { antes: { hecha: true } }); await m.p.click('#yo'); await m.p.click('[data-m=instalar]'); ok('desde el perfil', 'siempre a mano', await m.sale(1000)); await m.p.goBack(); await espera(300); ok('desde el perfil', '«Atrás» la cierra', await m.p.evaluate(() => document.getElementById('velo').hidden)); await m.fin(); });
+
+  // v0.86: cada empresa lleva su cuenta, y nunca dos avisos el mismo día en el mismo móvil.
+  const AYER = Date.now() - 25 * 3600000;
+  casos.push(async () => { const c = 'otra empresa en el mismo móvil', m = await movil('dueno', 'iphone', { ruta: '?e=otra', antes: { ultima: AYER, empresas: { otra: { hecha: true, veces: 1 } } } });
+    ok(c, 'aquí sí lo pide', await m.sale(9000)); await m.p.click('#ins-ya'); ok(c, 'queda hecha la suya', (await m.dato()).hecha); ok(c, 'y la otra como estaba', (await m.dato('otra')).veces === 1); await m.fin(); });
+  casos.push(async () => { const c = 'botón de otra empresa', m = await movil('dueno', 'android'); await m.p.waitForSelector('#yo'); await espera(500);
+    await m.p.evaluate(() => window.TurnosMarca.deCuenta('otra')); await m.boton('accepted'); await m.p.evaluate(() => window.TurnosMarca.deCuenta('prueba'));
+    await m.p.click('#yo'); await m.p.click('[data-m=instalar]'); ok(c, 'no se usa: da los pasos', await m.p.isVisible('#ins-pasos') && !(await m.p.$('#ins-si'))); await m.fin(); });
+  no('ya se pidió hoy en otra empresa', 'conserje', 'iphone', { antes: { ultima: Date.now() - 3600000, empresas: { otra: { veces: 1 } } } });
+  no('a los 20 días de la segunda vez', 'conserje', 'iphone', { antes: { ultima: AYER, empresas: { prueba: { veces: 2, cuando: Date.now() + 10 * 86400000 } } } });
+  casos.push(async () => { const m = await movil('conserje', 'iphone', { instalada: true, ruta: '?e=prueba' }); await m.p.waitForSelector('text=Edificio Sur'); ok('abierta desde el icono', 'queda hecha', (await m.dato()).hecha); await m.fin(); });
 
   // v0.68: el icono de la empresa también en el iPhone (apple-touch-icon), y nunca el de otra.
   const SUYO = 'https://ejemplo.supabase.co/storage/iconos/25-a.png';

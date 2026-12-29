@@ -86,7 +86,7 @@ const ok = (si, txt) => { n++; if (!si) fallos.push(txt); if (!si || process.env
     o = o || {};
     const ctx = await nav.newContext(Object.assign({ viewport: { width: 390, height: 844 }, deviceScaleFactor: o.dsf || 1, locale: 'es-ES', timezoneId: 'Europe/Madrid', serviceWorkers: o.sw ? 'allow' : 'block' }, o.ua ? { userAgent: o.ua } : {}));
     await ctx.route(SB + '/**', falso);
-    await ctx.addInitScript((sw) => { window.TURNOS_AUTO_PRUEBA = true; window.TURNOS_SW_PRUEBA = sw; try { localStorage.setItem('turnos-instalar', JSON.stringify({ puesta: true })); } catch (e) { /* nada */ } }, !!o.sw);
+    await ctx.addInitScript((sw) => { window.TURNOS_AUTO_PRUEBA = true; window.TURNOS_SW_PRUEBA = sw; try { localStorage.setItem('turnos-instalar-empresas', JSON.stringify({ ultima: Date.now(), empresas: {} })); } catch (e) { /* nada */ } }, !!o.sw);
     const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => errores.push(url + ' ' + e.message)); p.on('dialog', (d) => d.accept());
     await p.goto('http://localhost:8771' + url); return p;
   }

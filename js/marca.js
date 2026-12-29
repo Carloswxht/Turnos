@@ -157,5 +157,5 @@
 
   raiz.TurnosMarca = { AZUL: AZUL, aplicar: aplicar, guardar: guardar, guardada: guardada, olvidar: olvidar,
     contrasteBlanco: contrasteBlanco, valido: valido, inicial: inicial, enlace: enlace, conEnlace: conEnlace, delEnlace: delEnlace,
-    instalable: instalable, ponerIconoIphone: ponerIconoIphone, releerIcono: releerIcono, deCuenta: deCuenta };
+    instalable: instalable, ponerIconoIphone: ponerIconoIphone, releerIcono: releerIcono, deCuenta: deCuenta, conocido: slugConocido };
 })(this);
