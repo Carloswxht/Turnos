@@ -241,7 +241,7 @@
   function ajustarHoras(cont) {
     var lista = cont.querySelector('#cons-proximos');
     if (lista) lista.classList.remove('estrecha');
-    ['.cs-h', '#cons-proximos .fila > .h'].forEach(function (sel) {
+    ['.cs-h', '.cp-h', '#cons-proximos .fila > .h'].forEach(function (sel) {
       var xs = [].slice.call(cont.querySelectorAll(sel)).filter(function (x) { return !x.querySelector('.pill'); }), f = 1;
       xs.forEach(function (x) { x.style.fontSize = ''; });
       if (!xs.length || !xs[0].getBoundingClientRect().width) return;   // la lista, plegada
@@ -259,8 +259,51 @@
     if (raiz.ResizeObserver) { vigia = new raiz.ResizeObserver(function () { ajustarHoras(cont); }); [].forEach.call(cont.querySelectorAll('.cs-h, #cons-proximos'), function (x) { vigia.observe(x); }); }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { ajustarHoras(cont); });
   }
+  // v0.89 · «Preguntar por la app» (Carlos, 29 dic): si le preguntan por un turno, lo ve arriba, en grande, con «Sí, puedo» y
+  // «No puedo». «Sí» pregunta una vez más y la base lo pone sola (si sigue haciendo falta y la persona sigue libre). Las
+  // preguntas que dejan de valer desaparecen solas. js/app.js las lee y las pasa con «preguntas»; el interruptor está allí.
+  var pregs = [], pregFin = null, pregCaja = null, pregEst = {};   // pregEst: enviando o el último error de cada una
+  function cuandoPreg(p) { return (p.fecha === U.hoy() ? 'Hoy, ' : '') + (p.fecha === U.hoy() ? U.fechaLarga(p.fecha) : U.mayus(U.fechaLarga(p.fecha))); }
+  function dondePreg(p) { return cuandoPreg(p) + ', de\u00a0' + p.desde + '\u00a0a\u00a0' + p.hasta + ', en ' + p.comunidad + '.'; }
+  function pintarPreguntas() {
+    if (!pregCaja) return;
+    pregCaja.innerHTML = '';
+    if (pregFin) {
+      pregCaja.appendChild(h('div', { clase: 'cp cp-fin' + (pregFin.bien ? ' bien' : ''), role: 'status', id: 'preg-fin' }, h('h2', { texto: pregFin.t }), pregFin.s ? h('p', { clase: 'cp-s', texto: pregFin.s }) : null,
+        h('button', { type: 'button', clase: 'cp-no', id: 'preg-entendido', texto: 'Entendido', onclick: function () { pregFin = null; pintarPreguntas(); } })));
+    }
+    pregs.forEach(function (p) {
+      var est = pregEst[p.id] || (pregEst[p.id] = {});
+      async function contestar(si) {
+        if (est.va || raiz.document.getElementById('preg')) return;
+        if (si && !(await U.preguntar({ titulo: '¿Seguro que puede hacer este turno?', texto: dondePreg(p), si: 'Sí, lo hago', no: 'Volver' }))) return;
+        est.va = true; est.err = ''; pintarPreguntas();
+        try {
+          var r = await raiz.TurnosBase.llamar('contestar_pregunta_turnos', { p_id: Number(p.id), p_si: si });
+          pregs = pregs.filter(function (x) { return x.id !== p.id; }); delete pregEst[p.id];
+          var donde = dondePreg(p);
+          pregFin = r.resultado === 'puesto' ? { bien: true, t: 'Hecho. El turno es suyo.', s: donde + (r.enviado === false ? ' Lo verá en sus turnos cuando su encargado publique ese mes.' : '') }
+            : r.resultado === 'no' ? { t: 'Gracias por contestar.', s: 'Su encargado buscará a otra persona.' }
+            : r.resultado === 'cubierto' ? { t: 'Ese turno ya está cubierto.', s: 'Gracias de todos modos.' } : { t: 'Ya no hace falta que lo haga.', s: 'Gracias de todos modos.' };
+          pintarPreguntas(); window.scrollTo(0, 0);
+          if (api.alContestar) api.alContestar(r.resultado === 'puesto' ? p.fecha : null);
+        } catch (e) { est.va = false; est.err = raiz.TurnosBase.mensaje(e); pintarPreguntas(); }
+      }
+      var bSi = h('button', { type: 'button', clase: 'cp-si', texto: 'Sí, puedo', onclick: function () { contestar(true); } });
+      var bNo = h('button', { type: 'button', clase: 'cp-no', texto: 'No puedo', onclick: function () { contestar(false); } });
+      bSi.disabled = bNo.disabled = !!est.va;
+      var noche = U.noche(p.fecha, p.desde);
+      pregCaja.appendChild(h('div', { clase: 'cp', 'data-id': String(p.id) }, h('h2', { texto: '¿Puede hacer este turno?' }),
+        h('p', { clase: 'cp-d', texto: cuandoPreg(p) }), h('p', { clase: 'cp-h', texto: p.desde + ' a ' + p.hasta }),
+        noche ? h('p', { clase: 'cp-n', texto: noche }) : null, h('p', { clase: 'cp-c', texto: p.comunidad }), est.err ? h('p', { clase: 'cp-err', role: 'alert', texto: est.err }) : null, bSi, bNo));
+    });
+    ajustarHoras(pregCaja);
+  }
+  function preguntas(l) { pregs = l || []; pintarPreguntas(); }
+
   function pintar(cont, datos, ahora) {
     ahora = ahora || new Date();
+    pregCaja = null;
     var hoy = CU.clave(ahora), manana = CU.sumar(hoy, 1);
     cont.innerHTML = '';
     cont.className = 'vista conserje' + (CONSERJE_SIMPLE ? ' simple' + (CONSERJE_CABECERA ? ' con-cab' : '') : '');
@@ -274,6 +317,7 @@
       return;
     }
 
+    if (!datos.demo && !datos.vistaPrevia) { pregCaja = h('div', { id: 'cons-preguntas' }); cuerpo.appendChild(pregCaja); pintarPreguntas(); }
     var cambiados = {};
     if (AVISO_CAMBIO && datos._cambios && datos._cambios.length) {
       datos._cambios.forEach(function (c) { cambiados[c.fecha] = true; });
@@ -477,5 +521,5 @@
     };
   }
 
-  raiz.TurnosConserje = { pintar: pintar, ejemplo: ejemplo, foto: foto, cambios: cambios, avisoCambio: AVISO_CAMBIO };
+  var api = raiz.TurnosConserje = { preguntas: preguntas, olvidarPreguntas: function () { pregs = []; pregFin = null; pregEst = {}; }, alContestar: null, pintar: pintar, ejemplo: ejemplo, foto: foto, cambios: cambios, avisoCambio: AVISO_CAMBIO };
 })(this);

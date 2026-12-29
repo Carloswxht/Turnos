@@ -29,13 +29,17 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql', 'datos/cambios/2026-12-25-turnos-vistos.sql', 'datos/cambios/2026-12-26-turnos-nombre-miembro.sql', 'datos/cambios/2026-12-27-turnos-logo.sql', 'datos/cambios/2026-12-28-turnos-recuperar.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-28-turnos-errores.sql', { cwd: RAIZ });   // v0.81
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-29-turnos-telefono-comunidad.sql', { cwd: RAIZ });   // v0.83
+  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-29-turnos-preguntar-app.sql', { cwd: RAIZ });   // v0.89
   const db = new Client({ database: 'turnos_app' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
   await clave('dueno@prueba.es', 'clave-dueno-1');
   const llamadas = [], correos = [], subidas = [], almacen = {};
 
-  async function supabaseFalso(route) {
+  // Una sola conexión a la base: las llamadas, de una en una (la app hace varias a la vez y se mezclaban sus transacciones).
+  let turnoBase = Promise.resolve();
+  function supabaseFalso(route) { const r = turnoBase.then(() => atender(route)); turnoBase = r.catch(() => {}); return r; }
+  async function atender(route) {
     const req = route.request(), url = new URL(req.url()), cuerpo = (() => { try { return req.postDataJSON(); } catch (e) { return null; } })();
     const json = (status, obj) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(obj) });
     if (url.pathname === '/auth/v1/token') {
@@ -369,7 +373,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.selectOption('#hoja select[name=persona]', { label: 'Luis Moreno' }); await d.selectOption('#hoja select[name=motivo]', 'permiso');
   await d.fill('#hoja input[name=desde]', manana);
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
-  await c.reload(); await c.waitForTimeout(1200);
+  await c.reload(); await c.waitForSelector('#cons-tabla, .hero'); await c.waitForTimeout(1200);
   res.conserjeManana = (await c.locator(await c.$('#cons-tabla') ? '#cons-tabla' : '.hero >> nth=1').innerText()).replace(/\n+/g, ' | ');
   await c.screenshot({ path: CAP + '/c2-conserje-permiso.png', fullPage: true });
   // v0.60: el conserje ve «Tiene un cambio en sus turnos» con el día de mañana; al tocar «Entendido» se va y no vuelve.

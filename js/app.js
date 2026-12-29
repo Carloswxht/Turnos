@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.88';
+  var VERSION = '0.89';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -142,6 +142,8 @@
 
   // ---------- qué ve cada cuenta ----------
   function puede(p) { return !!yo && (yo.es_dueno || (yo.permisos || []).indexOf(p) >= 0); }
+// v0.89 · «Preguntar por la app»: el conserje ve y contesta las preguntas. En false, no las ve (y en js/gestion.js, PREGUNTAR_APP).
+  var PREGUNTAR_APP = true;
   function queVe() {
     if (puede('editar_cuadrante') || puede('gestionar_equipo') || (puede('ver_cuadrante') && !puede('preguntar'))) return 'gestion';
     if (puede('preguntar')) return 'voz';
@@ -528,12 +530,14 @@
         .catch(function (e) { if (vistaComo === v) { vista.innerHTML = ''; vista.appendChild(h('div', { clase: 'cuerpo' }, h('div', { clase: 'card vacio' }, B.mensaje(e)))); } });
       return;
     }
-    var guardado = leerMisTurnos();
+    if (PREGUNTAR_APP) { window.TurnosConserje.olvidarPreguntas(); window.TurnosConserje.alContestar = function (fecha) { if (fecha) aceptados[fecha] = true; leer(); }; }
+    var guardado = leerMisTurnos(), aceptados = {};
     if (guardadoVale(guardado)) window.TurnosConserje.pintar(vista, guardado);
     else vista.appendChild(h('p', { clase: 'cargando', texto: 'Cargando sus turnos…' }));
     function leer() {
       if (rol !== 'conserje' || vistaComo) return;
       var hoy = U.hoy();
+      if (PREGUNTAR_APP) B.llamar('mis_preguntas_turnos').then(function (l) { if (rol === 'conserje' && !vistaComo) window.TurnosConserje.preguntas(l); }, function () { /* sin red: se verán al volver */ });
       B.llamar('mis_turnos_turnos', { p_desde: CU.sumar(hoy, -1), p_hasta: CU.sumar(hoy, DIAS_ADELANTE) }, { cubre: { desde: hoy, hasta: CU.sumar(hoy, 3) } }).then(function (d) {
         if (rol !== 'conserje') return;
         d._hasta = d._copia ? d._copia.hasta : CU.sumar(hoy, DIAS_ADELANTE);
@@ -549,7 +553,7 @@
           if (rol !== 'conserje' || vistaComo) return;
           if (!vieja) guardar();
           else {
-            var cs = TC.cambios(vieja, d);
+            var cs = TC.cambios(vieja, d).filter(function (c) { return !aceptados[c.fecha]; });   // el turno que acaba de aceptar no es una sorpresa
             if (cs.length) { d._cambios = cs; d._alVer = guardar; }
             else if (!fotoIgual(vieja, nueva)) guardar();
           }

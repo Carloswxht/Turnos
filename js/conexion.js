@@ -17,6 +17,9 @@
     SIN_PERMISO: 'Esta cuenta no tiene permiso para hacer esto.',
     FALTAN_DATOS: 'Faltan datos: revise el formulario.',
     DATOS_NO_VALIDOS: 'Algún dato no es válido: revise el formulario.',
+    PERSONA_OCUPADA: 'Esa persona ya no está libre a esa hora: elija a otra.',
+    PERSONA_SIN_APP: 'Esa persona no tiene acceso a la app: llámela o escríbale por WhatsApp.',
+    TURNO_EMPEZADO: 'Ese turno ya ha empezado.',
     MES_VACIO: 'Este mes aún no tiene turnos: prepárelo antes de enviarlo.',
     NOVEDAD_SOLAPADA: 'Esta persona ya tiene una novedad en esas fechas. Cambie esa en lugar de apuntar otra.',
     EMAIL_NO_VALIDO: 'El correo no es válido.',
@@ -107,7 +110,7 @@
   // directo. Se borra al salir o si la cuenta deja de tener acceso. En false, como la v0.65.
   var SIN_RED = true;
   var CLAVE_SESION = raiz.TURNOS_SESION || 'turnos-sesion', INDICE = 'turnos-copia';
-  var LECTURAS = { yo_turnos: 1, esperas_turnos: 1, matices_turnos: 1, telefonos_turnos: 1, telefonos_comunidades_turnos: 1, tareas_turnos: 1, equipo_turnos: 1,
+  var LECTURAS = { yo_turnos: 1, esperas_turnos: 1, preguntas_app_turnos: 1, matices_turnos: 1, telefonos_turnos: 1, telefonos_comunidades_turnos: 1, tareas_turnos: 1, equipo_turnos: 1,
     datos_turnos: 'fechas', mis_turnos_turnos: 'fechas' };
   var PLAZO_CON_COPIA = 5000, PLAZO_CADUCADA = 3000, PLAZO_SIN_COPIA = 12000, SONDEO = 15000;
   var red = { sin: false, de: null }, vuelta = 0, reloj = null, sondeando = false;
