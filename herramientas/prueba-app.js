@@ -28,6 +28,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
     'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql', 'datos/cambios/2026-12-25-turnos-vistos.sql', 'datos/cambios/2026-12-26-turnos-nombre-miembro.sql', 'datos/cambios/2026-12-27-turnos-logo.sql', 'datos/cambios/2026-12-28-turnos-recuperar.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-28-turnos-errores.sql', { cwd: RAIZ });   // v0.81
+  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-29-turnos-telefono-comunidad.sql', { cwd: RAIZ });   // v0.83
   const db = new Client({ database: 'turnos_app' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -86,7 +87,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
 
   const b = await chromium.launch();
   const errores = [];
-  async function pagina(url, conVoz) {
+  async function pagina(url, conVoz, comoHoy) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, locale: 'es-ES', timezoneId: 'Europe/Madrid',
       geolocation: { latitude: 37.37601, longitude: -5.99852 }, permissions: ['geolocation'] });
     await ctx.route('https://dorunbacwnkwdatfscri.supabase.co/**', supabaseFalso);
@@ -94,6 +95,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     await ctx.addInitScript(() => { window.open = (u) => { window.__abierto = u; }; window.TURNOS_SEMANA_COMPLETA = true; window.TURNOS_VOZ_ENCARGADO = true; window.TURNOS_PESTANA_PREGUNTAR = true; window.TURNOS_PESTANAS_VIEJAS = true; window.TURNOS_INICIO_VIEJO = true; });
     // v0.26.4: las preguntas son hojas de la app; se aceptan solas salvo en las pruebas que las miran (window.__pregManual).
     await ctx.addInitScript(() => { setInterval(() => { if (window.__pregManual) return; const b = document.getElementById('preg-si'); if (b && !b.__t) { b.__t = 1; setTimeout(() => b.click(), 120); } }, 100); });
+    if (comoHoy) await ctx.addInitScript(() => { window.TURNOS_PESTANAS_VIEJAS = false; });   // v0.83: la app como está publicada
     if (conVoz) await ctx.addInitScript(VOZ_SIMULADA);
     const p = await ctx.newPage();
     p.on('pageerror', (e) => errores.push(url + ': ' + e.message));
@@ -172,6 +174,36 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   await d.click('#hoja button:has-text("Usar mi ubicación")'); await d.waitForTimeout(600);
   await d.screenshot({ path: CAP + '/g8-ficha-cliente.png' });
   await d.click('#hoja button[type=submit]'); await d.waitForTimeout(700);
+  // v0.83: el teléfono de la comunidad: uno mal escrito no guarda nada; uno bueno sale en su página con «Llamar»; se quita.
+  {
+    const v = await pagina('/', false, true); await entrar(v, 'dueno@prueba.es', 'clave-dueno-1');
+    const lista = async () => { await v.click('#tabs [data-p="personas"]'); await v.waitForTimeout(400); await v.click('#datos-pest [data-datos-tab="clientes"]'); await v.waitForTimeout(400); };
+    await lista(); await v.click('#vista .cl:has-text("Los Remedios") button.t'); await v.waitForTimeout(600);
+    const tel = async (n) => { await v.click('#ficha-editar'); await v.waitForTimeout(400); await v.fill('#hoja input[name=telefono]', n); await v.click('#hoja button[type=submit]'); await v.waitForTimeout(800); };
+    const enBase = async () => (await db.query(`select telefono from turnos.comunidades_turnos where nombre = 'Los Remedios'`)).rows[0].telefono;
+    const fila = () => v.innerText('#ficha-tel');
+    const T = res.telComunidad = { antes: await fila() };
+    await tel('portería'); T.malo = await v.innerText('#hoja .error'); T.maloBase = await enBase();
+    await v.fill('#hoja input[name=telefono]', '954 00-00 00'); await v.click('#hoja button[type=submit]'); await v.waitForTimeout(900);
+    T.base = await enBase(); T.fila = await fila(); T.llamar = await v.getAttribute('#ficha-llamar', 'href');
+    T.ancho = await v.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+    await v.screenshot({ path: CAP + '/g8b-telefono.png' });
+    await v.reload(); await v.waitForTimeout(1500); await lista(); await v.click('#vista .cl:has-text("Los Remedios") button.t'); await v.waitForTimeout(600);
+    T.recarga = await fila();
+    await v.click('#ficha-editar'); await v.waitForTimeout(400); T.campo = await v.inputValue('#hoja input[name=telefono]'); await v.screenshot({ path: CAP + '/g8c-editar.png' }); await v.mouse.click(5, 5); await v.waitForTimeout(300);
+    await tel(''); T.quitado = await enBase(); T.filaQuitado = await fila();
+    // Una comunidad nueva con el teléfono mal: al corregirlo se crea una sola vez.
+    await v.click('#ficha-volver'); await v.waitForTimeout(400); await v.click('#anadir-comunidad'); await v.waitForTimeout(400);
+    await v.fill('#vista input[name=nombre]', 'Torre Prueba'); await v.fill('#vista input[name=telefono]', '12');
+    await v.click('#vista form > button[type=submit]'); await v.waitForTimeout(700); T.nuevaMal = await v.innerText('#vista .error');
+    await v.fill('#vista input[name=telefono]', '600000000'); await v.click('#vista form > button[type=submit]'); await v.waitForTimeout(1200);
+    T.nueva = (await db.query(`select id, telefono from turnos.comunidades_turnos where nombre = 'Torre Prueba'`)).rows; T.filaNueva = await fila();
+    if (!/Sin teléfono/.test(T.antes) || !/no es válido/.test(T.malo) || T.maloBase !== null || T.base !== '954000000' || !/954 000 000/.test(T.fila) || T.llamar !== 'tel:954000000' || !T.ancho
+      || !/954 000 000/.test(T.recarga) || T.campo !== '954000000' || T.quitado !== null || !/Sin teléfono/.test(T.filaQuitado) || !/no es válido/.test(T.nuevaMal) || T.nueva.length !== 1 || T.nueva[0].telefono !== '600000000' || !/600 000 000/.test(T.filaNueva)) errores.push('telComunidad: ' + JSON.stringify(T));
+    // fuera del resto de la prueba, sin borrar nada
+    await db.query(`update turnos.comunidades_turnos set activo = false where nombre = 'Torre Prueba'`);
+    await v.context().close(); await d.reload(); await d.waitForTimeout(1500); await pestana(d, 'clientes');
+  }
   if (await d.locator('#ficha-volver').count()) { await d.click('#ficha-volver'); await d.waitForTimeout(400); }
   res.cliente = (await db.query(`select direccion, lat::text, lng::text from turnos.comunidades_turnos where nombre = 'Los Remedios'`)).rows[0];
   // v0.10.32: la lista de Clientes ya no lleva dirección ni «Mapa» (la ficha sí guarda la dirección).
