@@ -136,7 +136,7 @@
           var p = t.trabajador ? porId(c.trabajadores, t.trabajador) : null, ya = enCurso(t, deAnoche);
           var lab = ya || deAnoche ? h('div', { clase: 'enc-lab' }, ya ? h('span', { clase: 'enc-ahora', texto: 'Ahora' }) : null,
             deAnoche ? h('span', { clase: 'enc-anoche', texto: 'Desde anoche' }) : null) : null;
-          panel.appendChild(h('div', { clase: 'hoyl-t' + (p ? '' : ' x') + (ya ? ' enc-ya' : '') }, lab, h('span', { clase: 'hh', texto: horas(c, t) }), h('strong', { texto: p ? p.nombre : 'Sin cubrir' })));
+          panel.appendChild(h('div', { clase: 'hoyl-t' + (p ? '' : ' x') + (ya ? ' enc-ya' : '') }, lab, h('span', { clase: 'hh', texto: horas(c, t) }), U.noche(t.fecha, t.desde) ? h('small', { clase: 'noche-t', texto: U.noche(t.fecha, t.desde) }) : null, h('strong', { texto: p ? p.nombre : 'Sin cubrir' })));
         };
         previos.forEach(function (t) { fila(t, true); });
         ts.forEach(function (t) { fila(t, false); });

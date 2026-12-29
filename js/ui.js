@@ -79,6 +79,11 @@
   function fechaCorta(k) { var d = deClave(k); return d.getDate() + ' de ' + MESES[d.getMonth()]; }
   function fechaBanda(k) { var d = deClave(k); return diaNombre(k) + ' ' + d.getDate() + ' ' + MESES_C[d.getMonth()]; }
   function diaMesC(k) { var d = deClave(k); return d.getDate() + ' ' + MESES_C[d.getMonth()]; }
+  // v0.87 (Carlos, 29 dic): un turno que empieza a las 0:00 se puede entender de dos noches. Se dice cuál es: «Noche del jueves
+  // al viernes». Vacío si empieza a otra hora. En false, sin texto.
+  var NOCHE_CLARA = true;
+  function noche(k, desde) { return NOCHE_CLARA && k && /^0?0:/.test(desde || '') ? 'Noche del ' + diaNombre(CU.sumar(k, -1)) + ' al ' + diaNombre(k) : ''; }
+  function nocheTxt(k, desde) { var n = noche(k, desde); return n ? ' (' + n.charAt(0).toLowerCase() + n.slice(1) + ')' : ''; }
   function mismoMes(a, b) { return deClave(a).getMonth() === deClave(b).getMonth(); }
   // «del 14 al 20 de diciembre», «del 28 de diciembre al 3 de enero»
   function rangoLargo(a, b) {
@@ -259,7 +264,7 @@
     return s;
   }
 
-  raiz.TurnosUI = { h: h, ic: ic, hoy: hoy, deClave: deClave, mayus: mayus, diaNombre: diaNombre, diaCorto: diaCorto,
+  raiz.TurnosUI = { noche: noche, nocheTxt: nocheTxt, h: h, ic: ic, hoy: hoy, deClave: deClave, mayus: mayus, diaNombre: diaNombre, diaCorto: diaCorto,
     fechaLarga: fechaLarga, fechaCorta: fechaCorta, fechaBanda: fechaBanda, diaMesC: diaMesC, rangoLargo: rangoLargo, rangoDias: rangoDias,
     iniciales: iniciales, mapa: mapa, abrirHoja: abrirHoja, cerrarHoja: cerrarHoja, preguntar: preguntar, avisar: avisar, vigilar: vigilar, aMedias: aMedias, preguntarSalir: preguntarSalir,
     atrasAbrir: atrasAbrir, atrasQuitar: atrasQuitar, atrasHay: atrasHay, atrasVaciar: atrasVaciar, atrasCuenta: atrasCuenta,

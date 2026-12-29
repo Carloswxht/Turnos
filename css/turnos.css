@@ -2110,3 +2110,12 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 .f.pf { padding: 0; }
 .f.pf > .f.p { flex: 1; min-width: 0; width: auto; border-top: 0; }
 .f.pf .t b { overflow-wrap: anywhere; }
+
+/* v0.87 · la cabecera no tiembla: el navegador no recoloca la página por su cuenta y el título se mide sin animación. */
+html.premium.cab-fija, html.premium .velo-pag .hoja { overflow-anchor: none; }
+html.tit-midiendo .vista > .tit, html.tit-midiendo .vista > .tit *, .premium .tp-fija.midiendo, .premium .tp-fija.midiendo * { transition: none !important; }
+/* v0.87 · «Noche del jueves al viernes» en los turnos que empiezan a las 0:00 (U.noche en js/ui.js). */
+.noche-t { display: block; font-size: 14.5px; line-height: 1.35; font-weight: 500; color: #5F6670; white-space: normal; }
+.enc .noche-t { font-size: 17px; margin: 1px 0 2px; }
+.simple .cs-noche { font-size: 19px; line-height: 1.3; overflow-wrap: anywhere; }
+.conserje .fila .noche-t { font-size: 16px; }
