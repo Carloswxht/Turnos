@@ -2,13 +2,15 @@
    Instalada, el móvil no borra lo guardado (el iPhone borra lo de las webs que no se abren en unos días) y se abre con un toque.
    - Android: si el navegador lo permite (beforeinstallprompt), un solo botón; si no, los pasos de su navegador.
    - iPhone: siempre a mano, con los pasos de Safari o de Chrome.
-   Sin agobiar: solo tras entrar, con internet, sin nada abierto y sin estar tocando la pantalla; con «Ahora no» vuelve a los
-   3 días, luego a los 7 y después cada 14. Nunca si ya está instalada, en la demostración, en «Ver como» o en un ordenador.
+   Sin agobiar: solo tras entrar, con internet, sin nada abierto y sin estar tocando la pantalla; con «Ahora no» vuelve a la
+   semana, luego al mes y después cada dos meses (v0.86; antes 3, 7 y 14 días). Nunca si ya está instalada, en la demostración, en «Ver como» o en un ordenador.
+   v0.86 (Carlos, 29 dic: «que salga por cada empresa… que no sea fastidioso»): cada empresa lleva su cuenta en el móvil, porque
+   cada una es un icono distinto; y nunca se pide dos veces el mismo día aunque se entre en varias.
    PEDIR_INSTALAR = false lo apaga. */
 (function (raiz) {
   'use strict';
   var PEDIR_INSTALAR = true;
-  var CLAVE = 'turnos-instalar', DIA = 86400000, VUELVE = [3, 7, 14];   // días hasta volver a pedirlo
+  var CLAVE = 'turnos-instalar-empresas', DIA = 86400000, VUELVE = [7, 30, 60];   // días hasta volver a pedirlo
   var AL_ENTRAR = 3000, QUIETO = 4000, SIN_BOTON = 15000;                // ms: tras entrar, sin tocar, y esperando el botón de Android
   var U = raiz.TurnosUI, h = U.h;
   var ua = navigator.userAgent || '';
@@ -16,17 +18,23 @@
   var android = /Android/.test(ua);
   // Navegadores metidos dentro de otra app (Facebook, Instagram…): ahí no se puede instalar.
   var dentroDeOtra = /; wv\)|FBAN|FBAV|Instagram/.test(ua);
-  var evento = null, reloj = null, estado = null, entrada = 0, ultimoToque = 0, caja = null;
+  var evento = null, eventoDe = '', reloj = null, estado = null, entrada = 0, ultimoToque = 0, caja = null;
 
-  function leer() { try { return JSON.parse(localStorage.getItem(CLAVE) || '{}') || {}; } catch (e) { return {}; } }
-  function apuntar(x) { try { localStorage.setItem(CLAVE, JSON.stringify(Object.assign(leer(), x))); } catch (e) { /* sin sitio */ } }
+  // Lo guardado: { ultima: cuándo se pidió por última vez en este móvil, empresas: { enlace: { veces, cuando, hecha } } }
+  function empresa() { return (raiz.TurnosMarca && raiz.TurnosMarca.conocido()) || 'turnos'; }
+  function todo() { var x; try { x = JSON.parse(localStorage.getItem(CLAVE) || '{}'); } catch (e) { x = null; } x = x || {}; x.empresas = x.empresas || {}; return x; }
+  function leer() { return todo().empresas[empresa()] || {}; }
+  function apuntar(x, ultima) {
+    var t = todo(), e = empresa(); t.empresas[e] = Object.assign(t.empresas[e] || {}, x); if (ultima) t.ultima = ultima;
+    try { localStorage.setItem(CLAVE, JSON.stringify(t)); } catch (er) { /* sin sitio */ }
+  }
   function instalada() { return navigator.standalone === true || !!(raiz.matchMedia && raiz.matchMedia('(display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui)').matches); }
   function sePuede() { return PEDIR_INSTALAR && (iphone || android) && !dentroDeOtra && !instalada(); }
 
   if (instalada()) apuntar({ hecha: true });   // en Android el icono y Chrome comparten lo guardado: Chrome ya no lo pide
 
   raiz.addEventListener('beforeinstallprompt', function (ev) {
-    ev.preventDefault(); evento = ev;
+    ev.preventDefault(); evento = ev; eventoDe = empresa();
     if (leer().hecha) apuntar({ hecha: false });   // Android solo lo ofrece si no está instalada: la quitó
     if (caja && caja.isConnected) pintar();        // estaba viendo los pasos: ahora basta un botón
   });
@@ -81,6 +89,7 @@
     caja.appendChild(otroDia);
   }
   function abrir() {
+    if (evento && eventoDe !== empresa()) evento = null;   // ese botón pondría el icono de otra empresa
     caja = h('div', { clase: 'instalar', id: 'instalar' });
     pintar();
     U.abrirHoja('Ponga la app en su pantalla de inicio', caja);
@@ -95,15 +104,19 @@
   }
   function mirar() {
     var g = leer();
-    if (!estado || !estado() || !sePuede() || g.hecha || (g.cuando || 0) > Date.now()) return;
+    if (!estado || !estado() || !sePuede() || g.hecha || (g.cuando || 0) > Date.now() || Date.now() - (todo().ultima || 0) < DIA) return;
     if (!iphone && !evento && Date.now() - entrada < SIN_BOTON) return;   // Android: un momento por si llega el botón
     if (!libre()) return;
     var v = g.veces || 0;
-    apuntar({ veces: v + 1, cuando: Date.now() + VUELVE[Math.min(v, VUELVE.length - 1)] * DIA });
+    apuntar({ veces: v + 1, cuando: Date.now() + VUELVE[Math.min(v, VUELVE.length - 1)] * DIA }, Date.now());
     abrir();
   }
   // Al entrar en la app con su cuenta. si() dice si ahora toca (no en la demostración ni en «Ver como»).
-  function entro(si) { estado = si; entrada = Date.now(); if (!reloj && sePuede()) reloj = setInterval(mirar, 1000); }
+  function entro(si) {
+    estado = si; entrada = Date.now();
+    if (instalada() && si() && !/[?&]e=/.test(location.search)) apuntar({ hecha: true });   // un icono antiguo, sin el enlace de su empresa
+    if (!reloj && sePuede()) reloj = setInterval(mirar, 1000);
+  }
 
   raiz.TurnosInstalar = { entro: entro, sePuede: sePuede, abrir: abrir, instalada: instalada };
 })(window);
