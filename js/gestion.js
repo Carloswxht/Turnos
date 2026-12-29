@@ -2247,12 +2247,16 @@
   // solo «Llamar». En false, como la v0.83.
   var WA_COMUNIDAD = true;
   function tieneWhatsApp(tel) { return !/^(34)?[89][0-9]{8}$/.test(String(tel || '').replace(/[^0-9]/g, '')); }
-  function iconosCom(com, caja) {
-    var t = telCom && telCom[String(com.id)]; caja.innerHTML = '';
+  function iconosCom(com, caja) { iconosTel(telCom && telCom[String(com.id)], com.nombre, caja); }
+  function iconosTel(t, nombre, caja) {
+    caja.innerHTML = '';
     if (!t) return;
-    if (tieneWhatsApp(t)) caja.appendChild(h('a', { clase: 'wa', href: 'https://wa.me/' + numeroWhatsApp(t), target: '_blank', rel: 'noopener', 'aria-label': 'Escribir por WhatsApp a ' + com.nombre }, ic('wa', 22)));
-    caja.appendChild(h('a', { clase: 'll', href: 'tel:' + t, 'aria-label': 'Llamar a ' + com.nombre }, ic('tel', 20)));
+    if (tieneWhatsApp(t)) caja.appendChild(h('a', { clase: 'wa', href: 'https://wa.me/' + numeroWhatsApp(t), target: '_blank', rel: 'noopener', 'aria-label': 'Escribir por WhatsApp a ' + nombre }, ic('wa', 22)));
+    caja.appendChild(h('a', { clase: 'll', href: 'tel:' + t, 'aria-label': 'Llamar a ' + nombre }, ic('tel', 20)));
   }
+  // v0.85 (Carlos, 29 dic: «en Datos, Personas, al frente de cada nombre, WhatsApp y llamar»): los mismos dos círculos en
+  // la lista de Personas. Solo el dueño y Administración, y solo con teléfono. En false, como la v0.84.
+  var WA_PERSONA = true;
   function numeroWhatsApp(tel) {
     var d = String(tel || '').replace(/[^0-9+]/g, '');
     if (d.charAt(0) === '+') return d.slice(1);
@@ -3712,14 +3716,19 @@
     // v0.15.1: con Novedades en la barra de abajo, sin el botón (en la sección Personas).
     if (TRES_PESTANAS && !(BARRA_SECCION && BARRA_TODAS && NOVEDADES && seccion === 'personas' && INICIO_ABAJO && !PESTANAS_ABAJO)) c.appendChild(h('button', { type: 'button', clase: 'btn sec', id: 'ir-ausencias', onclick: function () { ir(NOVEDADES ? 'novedades' : 'cambios'); } }, ic('camb', 20), NOVEDADES ? 'Novedades: vacaciones, bajas y permisos' : 'Vacaciones y ausencias'));
     if (editar) c.appendChild(h('button', { type: 'button', clase: 'btn', onclick: function () { formPersona(null); } }, ic('mas', 20), 'Añadir una persona'));
-    var act = datos.trabajadores.filter(function (x) { return x.activo; }), arch = datos.trabajadores.filter(function (x) { return !x.activo; });
+    var act = datos.trabajadores.filter(function (x) { return x.activo; }), arch = datos.trabajadores.filter(function (x) { return !x.activo; }), cajasTel = [];
+    function icoTel(t, caja) { iconosTel(telefonos && telefonos[String(t.id)], t.nombre, caja); }
     function fila(t) {
-      return h('button', { type: 'button', clase: 'f p' + (t.activo ? '' : ' apagada'), onclick: function () { if (editar) formPersona(t); } },
+      var b = h('button', { type: 'button', clase: 'f p' + (t.activo ? '' : ' apagada'), onclick: function () { if (editar) formPersona(t); } },
         h('span', { clase: 'ava', texto: U.iniciales(t.nombre) }),
         h('div', { clase: 't' }, h('b', { texto: t.nombre }), (t.alias || []).length ? h('span', { texto: 'También: ' + t.alias.join(', ') }) : null));
+      if (!(WA_PERSONA && AVISAR_CONSERJE && editarTel() && t.activo)) return b;
+      var caja = h('div', { clase: 'cl-tel' }); icoTel(t, caja); cajasTel.push([t, caja]);
+      return h('div', { clase: 'f pf' }, b, caja);
     }
     c.appendChild(h('div', { clase: 'card lst' }, act.length ? act.map(fila) : h('div', { clase: 'f' }, h('span', { clase: 'nota', texto: 'Aún no hay nadie.' }))));
     if (arch.length) { c.appendChild(h('div', { clase: 'sec' }, h('h2', { texto: 'Archivadas' }))); c.appendChild(h('div', { clase: 'card lst' }, arch.map(fila))); }
+    if (cajasTel.length) cargarTelefonos().then(function () { cajasTel.forEach(function (x) { icoTel(x[0], x[1]); }); });
   }
   function formPersona(x) {
     if (AVISAR_CONSERJE && editarTel() && telefonos == null) { cargarTelefonos().then(function () { formPersona(x); }); return; }

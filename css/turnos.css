@@ -2105,3 +2105,8 @@ html .vista.conserje.simple > .cuerpo { flex: 1; display: flex; flex-direction: 
 .ficha-com .fc-datos .mapa.wa, .premium .ficha-com .fc-datos.fc-suave .mapa.wa { color: #0F7A43; }
 .ficha-com #ficha-tel .mapa { width: 74px; }
 .ficha-com #ficha-tel { gap: 8px; }
+
+/* v0.85 · Los mismos dos círculos frente a cada nombre en Personas */
+.f.pf { padding: 0; }
+.f.pf > .f.p { flex: 1; min-width: 0; width: auto; border-top: 0; }
+.f.pf .t b { overflow-wrap: anywhere; }

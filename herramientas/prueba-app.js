@@ -210,6 +210,17 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     T.nueva = (await db.query(`select id, telefono from turnos.comunidades_turnos where nombre = 'Torre Prueba'`)).rows; T.filaNueva = await fila();
     if (!/Sin teléfono/.test(T.antes) || !/no es válido/.test(T.malo) || T.maloBase !== null || T.base !== '954000000' || !/954 000 000/.test(T.fila) || T.llamar !== 'tel:954000000' || !T.ancho
       || !/954 000 000/.test(T.recarga) || T.campo !== '954000000' || T.quitado !== null || !/Sin teléfono/.test(T.filaQuitado) || !/no es válido/.test(T.nuevaMal) || T.nueva.length !== 1 || T.nueva[0].telefono !== '600000000' || !/600 000 000/.test(T.filaNueva)) errores.push('telComunidad: ' + JSON.stringify(T));
+    // v0.85: los mismos dos botones en Personas; el nombre sigue abriendo su ficha y quien no tiene teléfono no lleva nada.
+    await v.click('#tabs [data-p="personas"]'); await v.waitForTimeout(400); await v.click('#datos-pest [data-datos-tab="personas"]'); await v.waitForTimeout(500);
+    const antesP = await v.locator('#vista .pf .cl-tel a').count();
+    await v.locator('#vista .f.p', { hasText: 'Luis Moreno' }).click(); await v.waitForSelector('#hoja input[name=telefono]');
+    await v.fill('#hoja input[name=telefono]', '605 000 001'); await v.click('#hoja button[type=submit]'); await v.waitForTimeout(3800);
+    const P = res.telPersona = await v.evaluate(() => { const f = [...document.querySelectorAll('#vista .pf')], x = f.find((e) => /Luis Moreno/.test(e.innerText));
+      return { as: [...x.querySelectorAll('.cl-tel a')].map((e) => { const r = e.getBoundingClientRect(); return [e.getAttribute('href'), e.getAttribute('aria-label'), r.width, r.height, r.right <= innerWidth - 16]; }),
+        otras: f.filter((e) => e !== x).reduce((n, e) => n + e.querySelectorAll('.cl-tel a').length, 0), ancho: document.documentElement.scrollWidth <= innerWidth }; });
+    await v.screenshot({ path: CAP + '/g8f-personas.png' });
+    if (antesP !== 0 || JSON.stringify(P) !== JSON.stringify({ as: [['https://wa.me/34605000001', 'Escribir por WhatsApp a Luis Moreno', 44, 44, true], ['tel:605000001', 'Llamar a Luis Moreno', 44, 44, true]], otras: 0, ancho: true })) errores.push('telPersona: ' + antesP + JSON.stringify(P));
+    await db.query(`update turnos.trabajadores_turnos set telefono = null where nombre = 'Luis Moreno'`);
     // fuera del resto de la prueba, sin borrar nada
     await db.query(`update turnos.comunidades_turnos set activo = false where nombre = 'Torre Prueba'`);
     await v.context().close(); await d.reload(); await d.waitForTimeout(1500); await pestana(d, 'clientes');
