@@ -247,6 +247,7 @@ language plpgsql security definer set search_path = '' as $$
 declare y turnos.yo_turnos := privado.exigir_turnos(array['editar_cuadrante']); x record;
 begin
   if p_ids is null or cardinality(p_ids) not between 1 and 62 or cardinality(p_ids) is distinct from cardinality(p_tenian) then raise exception 'DATOS_NO_VALIDOS'; end if;
+  perform 1 from turnos.trabajadores_turnos where id = p_trabajador and negocio_id = y.negocio_id for no key update;
   perform 1 from turnos.turnos_dia_turnos where id = any (p_ids) and negocio_id = y.negocio_id order by id for update;
   select t.id, t.trabajador_id, t.anulado, w.nombre into x
     from unnest(p_ids, p_tenian) as v(id, tenia)
@@ -299,5 +300,85 @@ revoke all on function public.cambiar_turnos_si_turnos(bigint[], bigint, bigint[
 revoke all on function public.corregir_correo_turnos(integer, text) from public, anon, authenticated;
 grant execute on function public.cambiar_turnos_si_turnos(bigint[], bigint, bigint[]) to authenticated;
 grant execute on function public.corregir_correo_turnos(integer, text) to authenticated;
+
+-- Nadie en dos sitios a la vez (Carlos, 30 dic: «Eso es ilógico»). Lo impide la base, venga de donde venga el cambio:
+-- al poner a alguien que ya trabaja a esa hora, error PERSONA_OCUPADA; al rellenar el mes o recuperar un turno quitado, ese
+-- turno queda sin cubrir. Acabar a la hora a la que empieza el otro no es pisarse. Lo que ya estaba guardado no se toca.
+create or replace function privado.sin_solape_turnos() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare v_ini timestamp; v_fin timestamp;
+begin
+  if new.trabajador_id is null or new.anulado then return new; end if;
+  if tg_op = 'UPDATE' then
+    if new.trabajador_id is not distinct from old.trabajador_id and not old.anulado then return new; end if;
+  end if;
+  perform 1 from turnos.trabajadores_turnos where id = new.trabajador_id for no key update;   -- de uno en uno por persona
+  v_ini := new.fecha + new.desde;
+  v_fin := new.fecha + new.hasta + case when new.hasta <= new.desde then interval '1 day' else interval '0' end;
+  if exists (select 1 from turnos.turnos_dia_turnos x join turnos.comunidades_turnos co on co.id = x.comunidad_id
+              where x.negocio_id = new.negocio_id and x.trabajador_id = new.trabajador_id and not x.anulado and x.id <> new.id
+                and (co.activo or x.fecha <= co.baja_desde) and x.fecha between new.fecha - 1 and new.fecha + 1
+                and x.fecha + x.desde < v_fin
+                and x.fecha + x.hasta + case when x.hasta <= x.desde then interval '1 day' else interval '0' end > v_ini) then
+    if tg_op = 'INSERT' or old.anulado then new.trabajador_id := null; return new; end if;
+    raise exception 'PERSONA_OCUPADA';
+  end if;
+  return new;
+end $$;
+revoke all on function privado.sin_solape_turnos() from public, anon, authenticated;
+create or replace trigger sin_solape before insert or update of trabajador_id, anulado on turnos.turnos_dia_turnos
+  for each row execute function privado.sin_solape_turnos();
+
+-- «Rellenar»: dice además qué turnos quedaron sin cubrir porque su persona habitual ya trabaja a esa hora.
+CREATE OR REPLACE FUNCTION public.preparar_mes_turnos(p_mes date, p_comunidad bigint, p_festivos jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare y turnos.yo_turnos := privado.exigir_turnos(array['editar_cuadrante']);
+        v_ini date; v_fin date; v_n integer := 0; v_ya integer := 0; f jsonb; v_f date;
+        pu record; d date; v_dia smallint; v_tra bigint; v_id bigint; v_queda bigint; v_sol jsonb := '[]';
+begin
+  if p_mes is null then raise exception 'DATOS_NO_VALIDOS'; end if;
+  v_ini := date_trunc('month', p_mes)::date; v_fin := (v_ini + interval '1 month - 1 day')::date;
+  if p_comunidad is not null and not exists (select 1 from turnos.comunidades_turnos where id = p_comunidad and negocio_id = y.negocio_id) then
+    raise exception 'DATOS_NO_VALIDOS'; end if;
+  -- Festivos del mes: los marcados quedan; los de ese mes que no vienen, se apagan.
+  if p_festivos is not null then
+    if jsonb_typeof(p_festivos) <> 'array' then raise exception 'DATOS_NO_VALIDOS'; end if;
+    update turnos.festivos_turnos set activo = false, updated_at = now()
+     where negocio_id = y.negocio_id and fecha between v_ini and v_fin and activo;
+    for f in select * from jsonb_array_elements(p_festivos) loop
+      begin v_f := (f->>'fecha')::date; exception when others then raise exception 'DATOS_NO_VALIDOS'; end;
+      if v_f is null or v_f not between v_ini and v_fin then raise exception 'DATOS_NO_VALIDOS'; end if;
+      insert into turnos.festivos_turnos (negocio_id, fecha, nombre) values (y.negocio_id, v_f, privado.texto_turnos(f->>'nombre', 60))
+      on conflict (negocio_id, fecha) do update set nombre = excluded.nombre, activo = true, updated_at = now();
+    end loop;
+  end if;
+  for pu in select p.* from turnos.puestos_turnos p join turnos.comunidades_turnos c on c.id = p.comunidad_id and c.activo
+             where p.negocio_id = y.negocio_id and p.activo and (p_comunidad is null or p.comunidad_id = p_comunidad)
+             order by p.comunidad_id, p.orden, p.desde, p.id loop
+    d := v_ini;
+    while d <= v_fin loop
+      v_dia := case when exists (select 1 from turnos.festivos_turnos x where x.negocio_id = y.negocio_id and x.fecha = d and x.activo)
+                    then 7 else extract(isodow from d)::smallint end;
+      if v_dia = any (pu.dias) then
+        if exists (select 1 from turnos.turnos_dia_turnos t where t.puesto_id = pu.id and t.fecha = d) then
+          v_ya := v_ya + 1;
+        else
+          v_tra := nullif(pu.personas->>v_dia::text, '')::bigint;
+          if v_tra is not null and not exists (select 1 from turnos.trabajadores_turnos w where w.id = v_tra and w.activo) then v_tra := null; end if;
+          insert into turnos.turnos_dia_turnos (negocio_id, comunidad_id, puesto_id, fecha, desde, hasta, trabajador_id, creado_por)
+          values (y.negocio_id, pu.comunidad_id, pu.id, d, pu.desde, pu.hasta, v_tra, y.usuario_id) returning id, trabajador_id into v_id, v_queda;
+          if v_tra is not null and v_queda is null then v_sol := v_sol || jsonb_build_object('turno_id', v_id, 'trabajador_id', v_tra); end if;
+          v_n := v_n + 1;
+        end if;
+      end if;
+      d := d + 1;
+    end loop;
+  end loop;
+  return jsonb_build_object('creados', v_n, 'ya_estaban', v_ya, 'solapes', v_sol);
+end $function$;
 
 commit;

@@ -112,14 +112,17 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   await a.click('#deshacer-turno'); await a.waitForTimeout(800); ok(await quien(tur.t1) === null && /queda como estaba/.test(await a.locator('#aviso').innerText()), 'deshacer');
   await abrir(tur.t1, 'Edificio Sur', 3); await poner('Ana'); ok(/Ana ya lo ve en su app/.test(await avisoTxt(a)), 'con la app', await avisoTxt(a));
   await como(dueno, 'select public.guardar_novedad_turnos($1::jsonb)', [JSON.stringify({ trabajador_id: per.Luis, novedad: 'vacaciones', desde: dia(1), hasta: dia(9) })]); await recargar(a);
-  await abrir(tur.t1, 'Edificio Sur', 3); let t = await poner('Luis'); ok(/ese día Luis no trabaja \(vacaciones\)/.test(t), 'avisa antes', t);
-  ok(/ese día Luis no trabaja \(vacaciones\): el turno sigue sin cubrir/.test(await avisoTxt(a)), 'y después', await avisoTxt(a)); await a.click('#deshacer-turno'); await a.waitForTimeout(700);
+  const noDeja = async (n) => { await a.click('#ver-ocupados'); const x = a.locator(`[data-ocup="${per[n]}"]`); await x.scrollIntoViewIfNeeded(); await x.click(); return { t: await x.innerText(), libre: await a.locator(`.op[data-id="${per[n]}"]`).count(), boton: await a.locator('#guardar-turno').isDisabled() }; };
+  await abrir(tur.t1, 'Edificio Sur', 3); let x = await noDeja('Luis'); ok(/Vacaciones/.test(x.t) && !x.libre && x.boton, 'de vacaciones: no se puede elegir', x); await a.click('#turno-cerrar'); await a.waitForTimeout(300);
 
   // 4 · En dos sitios a la vez.
-  await abrir(tur.t1, 'Edificio Sur', 3); await elegir('Pedro'); await a.click('#guardar-turno'); await a.waitForSelector('#conf-ojo'); await foto(a, '2-ojo');
-  ok(/a esa hora Pedro ya trabaja en Edificio Norte, de 21:00 a 23:00/.test(await a.locator('#conf-ojo').innerText()), 'ojo antes de ponerlo'); await a.click('#conf-si'); await a.waitForTimeout(700);
-  ok(/También en Edificio Norte, de 21:00 a 23:00/.test(await fila(3)), 'en el mes', await fila(3)); await foto(a, '3-mes'); ok(await ancha(a) <= 0, 'cabe');
-  await tab(a, 'Inicio'); ok(/Pedro Prueba está en dos sitios a la vez/.test(await a.locator('#pend-solapes').innerText()), 'en Pendiente');
+  await abrir(tur.t1, 'Edificio Sur', 3); x = await noDeja('Pedro'); await foto(a, '2-ocupado');
+  ok(/Trabaja de 21:00 a 23:00 en Edificio Norte/.test(x.t) && !x.libre && x.boton, 'trabaja en otro sitio: no se puede elegir', x); ok(await ancha(a) <= 0, 'cabe'); await a.click('#turno-cerrar'); await a.waitForTimeout(300);
+  // Pedro queda ocupado mientras María ya lo tenía elegido: la base no lo deja.
+  const malo = await como(dueno, 'select public.cambiar_turnos_dia_turnos($1,$2)', [[tur.t1], per.Pedro]).then(() => '', (e) => String(e.message)); ok(/PERSONA_OCUPADA/.test(malo), 'la base tampoco deja', malo);
+  // Lo que ya estuviera guardado de antes se ve, para arreglarlo.
+  await db.query('alter table turnos.turnos_dia_turnos disable trigger sin_solape'); await db.query('update turnos.turnos_dia_turnos set trabajador_id = $1 where id = $2', [per.Pedro, tur.t1]); await db.query('alter table turnos.turnos_dia_turnos enable trigger sin_solape');
+  await recargar(a); await tab(a, 'Inicio'); ok(/Pedro Prueba está en dos sitios a la vez/.test(await a.locator('#pend-solapes').innerText()), 'lo de antes, en Pendiente'); let t = '';
   await como(dueno, 'select public.cambiar_turnos_dia_turnos($1,$2)', [[tur.t1], per.Ana]);
   await como(dueno, 'select public.guardar_puesto_turnos($1::jsonb)', [JSON.stringify({ comunidad_id: com['Edificio Sur'], desde: '7:00', hasta: '15:00', dias: [1, 2, 3, 4, 5, 6, 7], personas: Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((i) => [i, per.Juan])) })]);
   await como(dueno, 'select public.guardar_puesto_turnos($1::jsonb)', [JSON.stringify({ comunidad_id: com['Edificio Norte'], desde: '14:00', hasta: '22:00', dias: [1, 2, 3, 4, 5], personas: Object.fromEntries([1, 2, 3, 4, 5].map((i) => [i, per.Juan])) })]);
@@ -129,9 +132,14 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   const MES = (m) => ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'][Number(m.slice(5, 7)) - 1];
   const irMes = async (p, c, m) => { for (const [i, x] of [[0, c], [1, MES(m)]]) { if ((await p.locator('.mes-fila .mf-b').nth(i).innerText()).includes(x)) continue; await p.locator('.mes-fila .mf-b').nth(i).click(); await p.waitForTimeout(250); await p.locator('#desplegable button', { hasText: x }).first().click(); await p.waitForTimeout(600); } };
   await irMes(a, 'Edificio Norte', m2); await a.click('#usar-habitual'); await a.click('#preparar-mes'); await a.waitForSelector('#aviso-solapes'); await a.waitForTimeout(300); await foto(a, '4-rellenar');
-  t = await a.locator('#hoja').innerText(); ok(/Hay personas en dos sitios a la vez/.test(t) && /Juan Prueba/.test(t) && /\d+ días\. El primero/.test(t) && !/novedad\b/.test(t.replace(/novedades/, '')), 'al rellenar', t);
+  t = await a.locator('#hoja').innerText(); ok(/(19|2\d) turnos quedan sin cubrir porque la persona habitual ya trabaja a esa hora en otro sitio/.test(t) && /Juan Prueba[\s\S]*Ya trabaja en Edificio Sur, de 7:00 a 15:00/.test(t), 'al rellenar quedan sin cubrir', t);
   await a.getByText('Entendido').click();
+  // En los turnos de siempre tampoco.
+  await tab(a, 'Datos'); await a.locator('#vista [role=tab]', { hasText: 'Comunidades' }).click(); await a.waitForTimeout(300); await a.locator('.cl .t', { hasText: 'Edificio Norte' }).click(); await a.waitForTimeout(400); await a.getByRole('button', { name: 'Añadir un turno' }).click(); await a.waitForTimeout(300);
+  await a.fill('#hoja input[name=desde]', '10:00'); await a.fill('#hoja input[name=hasta]', '12:00'); await a.locator('#hoja .dias-elegir button').first().click(); await a.selectOption('#hoja select[name=p1]', String(per.Juan)); await a.locator('#hoja button[type=submit]').click(); await a.waitForTimeout(400); await foto(a, '4b-siempre');
+  t = await a.locator('#hoja .error').innerText(); ok(/Juan Prueba ya tiene a esa hora otro turno de siempre: Edificio (Sur|Norte), el lunes/.test(t), 'turnos de siempre', t); await a.selectOption('#hoja select[name=p1]', ''); await recargar(a);
 
+  await db.query('update turnos.turnos_dia_turnos set anulado = true where trabajador_id = $1 and comunidad_id = $2', [per.Pedro, com['Edificio Norte']]); await recargar(a);   // Pedro, libre
   // 5 · Dos personas a la vez: la dueña lo cambia mientras María lo tiene abierto.
   await tab(a, 'Turnos'); await irMes(a, 'Edificio Sur', dia(3)); await abrir(tur.t1, 'Edificio Sur', 3); await elegir('Pedro');
   await como(dueno, 'select public.cambiar_turnos_dia_turnos($1,$2)', [[tur.t1], per.Juan]);

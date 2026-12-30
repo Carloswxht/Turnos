@@ -106,7 +106,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   await elegir('Juan'); ok(!(await a.locator('#av-app').count()) && await a.locator('#av-wa').count() === 1, 'Juan, sin app: solo Llamar y WhatsApp');
   ok(/Juan aún no tiene acceso a la app\. Con acceso/.test(await a.locator('#av-sinapp').innerText()) && await a.locator('#av-dar').count() === 1, 'Administración: lo dice, con botón');
   await foto(a, '21-sin-acceso-admin');
-  await elegir('Pedro'); ok(!(await a.locator('#av-app').count()) && /no se le puede preguntar/.test(await a.locator('#avisar').innerText()), 'Pedro trabaja a esa hora: no se le pregunta');
+  await a.click('#ver-ocupados'); ok(!(await a.locator(`.op[data-id="${per.Pedro}"]`).count()) && /Trabaja de/.test(await a.locator(`[data-ocup="${per.Pedro}"]`).innerText()), 'Pedro trabaja a esa hora: ni se elige ni se le pregunta');
   await foto(a, '1-ocupado');
   await elegir('Ana'); ok(await a.locator('#av-app').isVisible(), 'Ana, libre: botón');
   // v0.90: WhatsApp, Llamar y debajo la app; con la línea que explica cuándo lo verá.

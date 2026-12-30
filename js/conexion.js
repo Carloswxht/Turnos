@@ -39,9 +39,11 @@
     SLUG_EN_USO: 'Esa dirección corta ya la usa otra empresa. Elija otra.',
     NO_EXISTE: 'Esa empresa no existe.',
     FALTA_PERSONA: 'Elija quién es esta persona en el cuadrante: así verá solo sus turnos.',
+    PERSONA_OCUPADA: 'Esa persona ya trabaja a esa hora en otro turno. Elija a otra.',
     PERSONA_CON_CUENTA: 'Esa persona ya tiene una cuenta. Si su correo está mal, el dueño lo cambia en Ajustes → Equipo, tocando su nombre.'
   };
   function mensaje(error) {
+    if (error && error.texto) return error.texto;   // v0.95: la app ya sabe explicarlo entero
     var m = String((error && (error.message || error.error_description)) || error || '');
     for (var k in MENSAJES) if (m.indexOf(k) >= 0) return MENSAJES[k];
     if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';

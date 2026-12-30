@@ -1321,7 +1321,7 @@
   // eligió «Todos los jueves» o «Hasta…». Solo se guardan los días con «Sí». Después: «Hecho. Pedro ya lo ve en su
   // app.» (o, si el mes está en borrador, que lo verá al enviarlo). En false, se guarda sin preguntar, como antes.
   var CONFIRMAR_CADA_DIA = true;
-  function preguntaDia(texto, si, n, total, ojo) {
+  function preguntaDia(texto, si, n, total) {
     return new Promise(function (resolver) {
       var av = document.getElementById('aviso'); if (av) av.hidden = true;
       var capa = h('div', { clase: 'conf-capa', id: 'conf-dia', role: 'dialog', 'aria-modal': 'true' });
@@ -1330,7 +1330,6 @@
       capa.appendChild(h('div', { clase: 'conf-caja' },
         total > 1 ? h('p', { clase: 'conf-n', texto: 'Día ' + n + ' de ' + total }) : null,
         h('p', { clase: 'conf-t' }, texto),
-        ojo ? h('p', { clase: 'conf-ojo', id: 'conf-ojo', texto: ojo }) : null,
         h('button', { type: 'button', clase: 'btn', id: 'conf-si', texto: si, onclick: function () { fin(true); } }),
         h('button', { type: 'button', clase: 'btn sec', id: 'conf-no', texto: total > 1 ? 'No, este día no' : 'No', onclick: function () { fin(false); } })));
       document.body.appendChild(capa);
@@ -1350,16 +1349,17 @@
       var d = dias[i], f = U.deClave(d.fecha);
       var cuando = [h('b', { texto: U.diaNombre(d.fecha).toLowerCase() + ' ' + f.getDate() }), ', de ' + CU.hora(d.desde) + ' a ' + CU.hora(d.hasta) + ', en ' + com.nombre + '?'];
       var texto = elegido ? ['¿Poner a ', h('b', { texto: nom }), ' el '].concat(cuando) : ['¿Dejar sin cubrir el '].concat(cuando);
-      if (await preguntaDia(texto, elegido ? 'Sí, poner a ' + nom.split(' ')[0] : 'Sí, dejar sin cubrir', i + 1, dias.length, avisoOcupado(d, elegido))) ok.push(d.id);
+      if (await preguntaDia(texto, elegido ? 'Sí, poner a ' + nom.split(' ')[0] : 'Sí, dejar sin cubrir', i + 1, dias.length)) ok.push(d.id);
     }
     return ok;
   }
   // v0.95 · La revisión a fondo (Carlos, 30 dic: «Si arreglalos»).
   // SIN_PISAR: al guardar quién hace un turno, si otra persona lo cambió mientras tanto, no se guarda encima: se dice quién lo
-  // tiene ahora. REFRESCO_SOLO: la pantalla se pone al día sola (cada 2 min y al volver a la app). AVISO_SOLAPES: avisa si
-  // alguien queda en dos sitios a la vez (nunca lo impide). En false, cada uno como en la v0.94.
+  // tiene ahora. REFRESCO_SOLO: la pantalla se pone al día sola (cada 2 min y al volver a la app). AVISO_SOLAPES: enseña lo
+  // que ya estuviera en dos sitios a la vez. Ponerlo nuevo no se puede (Carlos: «Eso es ilógico»): lo impide la base. En false, cada uno como en la v0.94.
   var SIN_PISAR = true, REFRESCO_SOLO = true, AVISO_SOLAPES = true;
-  async function guardarTurnos(ids, quien, tenian, t) {
+  async function guardarTurnos(ids, quien, tenian, t, deshacer) {
+    noDisponible(ids, quien, deshacer);
     if (!SIN_PISAR || !tenian) { await B.llamar('cambiar_turnos_dia_turnos', { p_ids: ids, p_trabajador: quien }); return; }
     var r = await B.llamar('cambiar_turnos_si_turnos', { p_ids: ids, p_trabajador: quien, p_tenian: ids.map(function (id) { return tenian[id] == null ? null : tenian[id]; }) });
     if (!r || r.resultado !== 'cambiado') return;
@@ -1418,11 +1418,17 @@
     if (!quien) return null;
     try { return disponibilidad({ id: d.id, fecha: d.fecha, desde: CU.hora(d.desde), hasta: CU.hora(d.hasta) })[quien] || null; } catch (e) { B.notar(e); return null; }
   }
-  function avisoOcupado(d, quien) {
-    var o = AVISO_SOLAPES && ocupacion(d, quien); if (!o) return '';
-    var pila = nombreTra(quien).split(' ')[0];
-    return o.aus ? 'Ojo: ese día ' + pila + ' no trabaja (' + o.aus.toLowerCase() + '). El turno seguirá sin cubrir.'
-      : 'Ojo: a esa hora ' + pila + ' ya trabaja en ' + nombreCom(o.com.slice(1)) + ', de ' + CU.hora(o.desde) + ' a ' + CU.hora(o.hasta) + '. Estaría en dos sitios a la vez.';
+  // Nadie en dos sitios a la vez ni trabajando un día que no trabaja: se dice por qué y no se guarda.
+  function noDisponible(ids, quien, deshacer) {
+    if (!quien) return;
+    (datos.dia || []).forEach(function (d) {
+      if (ids.map(String).indexOf(String(d.id)) < 0 || String(d.trabajador_id) === String(quien)) return;
+      var o = ocupacion(d, quien); if (!o || (o.aus && deshacer)) return;
+      var pila = nombreTra(quien).split(' ')[0], e = new Error('PERSONA_OCUPADA');
+      e.texto = o.aus ? 'Ese día ' + pila + ' no trabaja (' + o.aus.toLowerCase() + '). Elija a otra persona.'
+        : pila + ' ya trabaja a esa hora en ' + nombreCom(o.com.slice(1)) + ', de ' + CU.hora(o.desde) + ' a ' + CU.hora(o.hasta) + '. ' + (deshacer ? 'No se puede deshacer.' : 'Elija a otra persona.');
+      throw e;
+    });
   }
   function textoHecho(lst, elegido) {
     var meses = {}; (datos.dia || []).forEach(function (d) { if (lst.indexOf(d.id) >= 0) meses[d.fecha.slice(0, 8) + '01'] = true; });
@@ -2871,7 +2877,7 @@
       var grupos = {};
       Object.keys(previos).forEach(function (id) { var k = previos[id] == null ? '' : String(previos[id]); (grupos[k] = grupos[k] || []).push(Number(id)); });
       var ahora = {}; Object.keys(previos).forEach(function (id) { ahora[id] = puesto ? Number(puesto) : null; });
-      for (var k in grupos) await guardarTurnos(grupos[k], k ? Number(k) : null, ahora, t);
+      for (var k in grupos) await guardarTurnos(grupos[k], k ? Number(k) : null, ahora, t, true);
       quedarEnSuDia(t); await hecho(Object.keys(previos).length === 1 ? 'Deshecho. El turno queda como estaba.' : 'Deshecho. Los turnos quedan como estaban.');
     };
   }
@@ -3027,6 +3033,8 @@
       ofrecerSiguiente(txt, t, async function () {
         await B.llamar('recuperar_turnos_dia_turnos', { p_ids: [t.id] });
         irASuDia(t); await hecho('Deshecho. El turno queda como estaba.');
+        var ya = id && turnoAhora(t);   // mientras tanto se puso a esa persona en otro sitio a esa hora
+        if (ya && !ya.trabajador && !ya.sustituye_a) U.avisar('El turno vuelve a salir, pero sin cubrir: ' + pila + ' ya trabaja a esa hora en otro sitio.');
       });
     } catch (e) { if (!yaAvisado(e)) alert(B.mensaje(e)); }
   }
@@ -3079,8 +3087,8 @@
     } else primeros.forEach(function (x) { lista.appendChild(opcion(x.id, x.nombre)); });
     var motivo = function (x) { var m = libres && libres[x.id]; return !m ? null : m.aus ? U.mayus(m.aus) : 'Trabaja de ' + m.desde + ' a ' + m.hasta + (nomCom[m.com] ? ' en ' + nomCom[m.com] : ''); };
     if (libres) {
-      var mas = otros.length ? h('div', { hidden: true }, h('p', { clase: 'etq', texto: 'Ocupados a esa hora' }), otros.map(function (x) { return opcion(x.id, x.nombre, motivo(x)); })) : null;
-      var verMas = otros.length ? h('button', { type: 'button', clase: 'op', id: 'ver-ocupados', onclick: function () { mas.hidden = false; verMas.remove(); } }, h('i', { clase: 'mas' }), h('span', {}, 'Ver los ocupados (' + otros.length + ')', h('small', { texto: 'Trabajan a esa hora o están de vacaciones' }))) : null;
+      var mas = otros.length ? h('div', { hidden: true }, h('p', { clase: 'etq', texto: 'Ocupados a esa hora' }), otros.map(function (x) { return h('div', { clase: 'op ocup', 'data-ocup': String(x.id) }, h('span', {}, x.nombre, h('small', { texto: motivo(x) }))); })) : null;
+      var verMas = otros.length ? h('button', { type: 'button', clase: 'op', id: 'ver-ocupados', onclick: function () { mas.hidden = false; verMas.remove(); } }, h('i', { clase: 'mas' }), h('span', {}, 'Ver los ocupados (' + otros.length + ')', h('small', { texto: 'Trabajan a esa hora o no están. No se pueden elegir.' }))) : null;
     } else {
     var mas = otros.length ? h('div', { hidden: primeros.length ? true : null }, primeros.length ? h('p', { clase: 'etq', texto: 'De otras comunidades' }) : null,
       otros.map(function (x) { return opcion(x.id, x.nombre); })) : null;
@@ -3325,7 +3333,7 @@
         var fest = lista.filter(function (f) { return marcados[f.fecha]; }).map(function (f) { return { fecha: f.fecha, nombre: f.nombre }; });
         var r = await B.llamar('preparar_mes_turnos', { p_mes: ini, p_comunidad: cual === 'una' ? Number(com.id) : null, p_festivos: fest });
         await hecho(r.creados ? (RELLENAR ? MESC.charAt(0).toUpperCase() + MESC.slice(1) + ' rellenado: ' + r.creados + ' turnos. Ya puede hacer los cambios.' : r.creados + ' turnos preparados.') : 'No faltaba ningún turno: el mes ya estaba preparado.');
-        if (NOVEDADES) avisoNovedades(ini, fin, cual === 'una' ? 'c' + com.id : null);
+        if (NOVEDADES) avisoNovedades(ini, fin, cual === 'una' ? 'c' + com.id : null, r.solapes);
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
       boton.disabled = false;
     } }, ic('cal', 20), RELLENAR ? 'Rellenar ' + MESC : 'Usar el horario habitual');
@@ -3361,6 +3369,25 @@
   // v0.49 (Carlos, 25 dic): «Seleccione los días», un turno nuevo empieza sin ningún día marcado, sin los atajos
   // (Lunes a viernes, Fin de semana y festivos, Todos) ni la línea «Todos» de quién lo hace. En false, como antes.
   var DIAS_SIN_ATAJOS = true;
+  // v0.95: tampoco en los turnos de siempre se puede poner a alguien en dos a la vez (la semana, en minutos; la noche del domingo sigue el lunes).
+  function siempreOcupada(p, per, desde, hasta) {
+    function tramo(d, a, b) { var x = (d - 1) * 1440 + minutosHora(a), y = (d - 1) * 1440 + minutosHora(b); return [x, y <= x ? y + 1440 : y]; }
+    var coms = activas();
+    Object.keys(per).forEach(function (d) {
+      var yo = tramo(+d, desde, hasta);
+      (datos.puestos || []).forEach(function (q) {
+        if (q.activo === false || (p && String(q.id) === String(p.id)) || !porId(coms, q.comunidad_id)) return;
+        q.dias.forEach(function (dq) {
+          if (String((q.personas || {})[dq]) !== String(per[d])) return;
+          var el = tramo(dq, q.desde, q.hasta);
+          if (![-10080, 0, 10080].some(function (k) { return yo[0] < el[1] + k && el[0] + k < yo[1]; })) return;
+          var e = new Error('PERSONA_OCUPADA');
+          e.texto = nombreTra(per[d]) + ' ya tiene a esa hora otro turno de siempre: ' + nombreCom(q.comunidad_id) + ', el ' + U.DIAS[dq - 1] + ', de ' + CU.hora(q.desde) + ' a ' + CU.hora(q.hasta) + '. Elija a otra persona.';
+          throw e;
+        });
+      });
+    });
+  }
   function formPuesto(p, com) {
     var dias = p ? p.dias.slice() : (DIAS_SIN_ATAJOS ? [] : [1, 2, 3, 4, 5]);
     var personas = Object.assign({}, p ? p.personas : {});
@@ -3404,6 +3431,7 @@
     ], p ? 'Guardar' : 'Añadir', async function (fm) {
       if (!dias.length || !valor(fm, 'desde') || !valor(fm, 'hasta')) throw new Error('FALTAN_DATOS');
       var per = {}; dias.forEach(function (d) { if (personas[d]) per[d] = Number(personas[d]); });
+      siempreOcupada(p, per, valor(fm, 'desde'), valor(fm, 'hasta'));
       await B.llamar('guardar_puesto_turnos', { p: { id: p ? p.id : null, comunidad_id: com.id, nombre: valor(fm, 'nombre') || null,
         desde: valor(fm, 'desde'), hasta: valor(fm, 'hasta'), dias: dias.slice().sort(), personas: per } });
       await hecho(p ? 'Turno guardado.' : 'Turno añadido.');
@@ -3795,9 +3823,10 @@
     }));
   }
   // Después de «Usar el horario habitual»: quién no puede por una novedad y qué turnos quedan sin cubrir.
-  function avisoNovedades(ini, fin, cid) {
+  function avisoNovedades(ini, fin, cid, solapes) {
     var ts = CU.construir(datos, ini, fin).turnos.filter(function (t) { return t.id && t.sustituye_a && (!cid || t.comunidad === cid); });
-    var sol = solapesEntre(ini, fin).filter(function (x) { return !cid || x.a.comunidad === cid || x.b.comunidad === cid; });
+    var sol = (solapes || []).map(function (s) { var d = porId(datos.dia || [], s.turno_id); return d && { id: s.trabajador_id, d: d, o: ocupacion(d, s.trabajador_id) || {} }; }).filter(Boolean)
+      .sort(function (a, b) { return a.d.fecha < b.d.fecha ? -1 : 1; });
     if (!ts.length && !sol.length) return;
     var por = {}, orden = [];
     ts.forEach(function (t) { if (!por[t.sustituye_a]) { por[t.sustituye_a] = []; orden.push(t.sustituye_a); } por[t.sustituye_a].push(t); });
@@ -3808,15 +3837,16 @@
         h('span', { texto: (m ? m + ' · ' : '') + lista.length + (lista.length === 1 ? ' turno' : ' turnos') + ' (' + (lista.length === 1 ? U.diaMesC(lista[0].fecha) : U.rangoDias(lista[0].fecha, lista[lista.length - 1].fecha).replace(/^Del /, 'del ')) + ')' }))));
     });
     var lsol = h('div', { clase: 'card lst nov-turnos', id: 'aviso-solapes' }), pares = {};
-    sol.forEach(function (x) { var k = x.id + '|' + [x.a.comunidad, x.b.comunidad].sort().join('|'); (pares[k] = pares[k] || []).push(x); });
+    sol.forEach(function (x) { var k = x.id + '|' + x.d.comunidad_id + '|' + (x.o.com || ''); (pares[k] = pares[k] || []).push(x); });
     Object.keys(pares).forEach(function (k) { var l = pares[k], x = l[0];
-      lsol.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('b', { texto: nombreTra(x.id) }), h('span', { texto: (l.length === 1 ? 'El ' : l.length + ' días. El primero, el ') + U.diaMesC(x.b.fecha) + ': ' + sitioHora(x.a) + ' y ' + sitioHora(x.b) })))); });
+      lsol.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('b', { texto: nombreTra(x.id) }),
+        h('span', { texto: l.length + (l.length === 1 ? ' turno' : ' turnos') + ' (' + (l.length === 1 ? U.diaMesC(x.d.fecha) : U.rangoDias(x.d.fecha, l[l.length - 1].d.fecha).replace(/^Del /, 'del ')) + ')' + (x.o.com ? '. Ya trabaja en ' + nombreCom(x.o.com.slice(1)) + ', de ' + CU.hora(x.o.desde) + ' a ' + CU.hora(x.o.hasta) : '') })))); });
     if (sol.length && $('aviso')) $('aviso').hidden = true;   // que no tape la lista
     U.abrirHoja(ts.length ? 'Revise las novedades' : 'Revise los turnos', h('div', { clase: 'cm-hoja', id: 'aviso-novedades' },
-      sol.length ? [h('p', { clase: 'nov-aviso', role: 'alert' }, ic('alerta', 18), h('span', { texto: 'Hay personas en dos sitios a la vez.' })), lsol, ts.length ? null : h('p', { clase: 'nota', texto: 'Si no es correcto, toque el turno en el mes y ponga a otra persona.' })] : null,
+      sol.length ? [h('p', { clase: 'nov-aviso', role: 'alert' }, ic('alerta', 18), h('span', { texto: (sol.length === 1 ? '1 turno queda' : sol.length + ' turnos quedan') + ' sin cubrir porque la persona habitual ya trabaja a esa hora en otro sitio.' })), lsol] : null,
       !ts.length ? null : h('p', { clase: 'nov-aviso', role: 'alert' }, ic('alerta', 18), h('span', { texto: ts.length === 1 ? '1 turno queda sin cubrir porque la persona habitual tiene una novedad.' : ts.length + ' turnos quedan sin cubrir porque la persona habitual tiene una novedad.' })),
       ts.length ? lst : null,
-      !ts.length ? null : h('p', { clase: 'nota', texto: 'Salen en rojo, «Sin cubrir». Tóquelos para elegir quién los hace: primero salen los que están libres.' }),
+      h('p', { clase: 'nota', texto: 'Salen en rojo, «Sin cubrir». Tóquelos para elegir quién los hace: primero salen los que están libres.' }),
       h('button', { type: 'button', clase: 'btn', texto: 'Entendido', onclick: U.cerrarHoja })));
   }
 
