@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.95';
+  var VERSION = '0.96';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -839,6 +839,23 @@
     if (cuadranteEnc) window.TurnosEncargado.pintar(vista, cuadranteEnc);   // ya en hoy; luego, los turnos al día
     leerAdelante().then(function (c) { if (c && c !== 'fuera' && rol === 'voz' && !$('enc-dias').hidden) window.TurnosEncargado.pintar(vista, c); });
   });
+  // v0.96 (Carlos, 30 dic: «haz el arreglo de la pantalla del encargado»): con la app abierta y la pantalla encendida, al
+  // pasar la medianoche seguía diciendo «Hoy» con el día y los turnos de ayer. Ahora cambia sola de día y lee otra vez los
+  // turnos. Si mira otro día, sigue en él; con el calendario o una hoja abiertos, espera a que los cierre.
+  var ENCARGADO_CAMBIA_DIA = true;
+  var leidoDeNoche = null;   // lo recién leído que aún no se ha podido pintar
+  function encargadoLibre() {
+    return rol === 'voz' && ENCARGADO_TURNOS && !document.hidden && !$('enc-dias').hidden && !document.getElementById('enc-cal') && !hayAlgoAbierto();
+  }
+  function mirarDia() {
+    if (rol !== 'voz' || $('enc-dias').hidden) leidoDeNoche = null;   // ya no está en esa pantalla: no vale para otra cuenta
+    if (!ENCARGADO_CAMBIA_DIA || !encargadoLibre()) return;
+    if (leidoDeNoche) { var c = leidoDeNoche; leidoDeNoche = null; window.TurnosEncargado.repintar(vista, c); }
+    if (window.TurnosEncargado.dia() === U.hoy()) return;
+    window.TurnosEncargado.repintar(vista);   // el día nuevo, ya; luego, los turnos al día
+    leerAdelante().then(function (n) { if (n && n !== 'fuera') { leidoDeNoche = n; mirarDia(); } });
+  }
+  setInterval(mirarDia, 15 * 1000);
   $('hablar').addEventListener('click', function () {
     if (rol !== 'voz' || (ENCARGADO_TURNOS && !vozEncargado())) return;
     window.TurnosEncargado.ocultar(); $('hablar').hidden = true;

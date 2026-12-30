@@ -1,8 +1,8 @@
 /* Turnos · funciona aunque falle la conexión (la voz sí necesita internet). */
-var VERSION = 'turnos-v0.95';
+var VERSION = 'turnos-v0.96';
 var LOGOS = 'turnos-logos';   // v0.69: el logo subido de la empresa, para que salga también sin internet
-var ARCHIVOS = ['./', 'index.html', 'css/turnos.css?v=0.95', 'js/vendor/supabase-2.120.0.js', 'js/conexion.js?v=0.95', 'js/marca.js?v=0.95', 'js/logo.js?v=0.95', 'js/cuadrante.js?v=0.95',
-  'js/datos-ejemplo.js?v=0.95', 'js/respuestas.js?v=0.95', 'js/ui.js?v=0.95', 'js/instalar.js?v=0.95', 'js/clima.js?v=0.95', 'js/conserje.js?v=0.95', 'js/tareas.js?v=0.95', 'js/encargado.js?v=0.95', 'js/todos.js?v=0.95', 'js/informe-pdf.js?v=0.95', 'js/excel.js?v=0.95', 'js/tablero.js?v=0.95', 'js/gestion.js?v=0.95', 'js/app.js?v=0.95',
+var ARCHIVOS = ['./', 'index.html', 'css/turnos.css?v=0.96', 'js/vendor/supabase-2.120.0.js', 'js/conexion.js?v=0.96', 'js/marca.js?v=0.96', 'js/logo.js?v=0.96', 'js/cuadrante.js?v=0.96',
+  'js/datos-ejemplo.js?v=0.96', 'js/respuestas.js?v=0.96', 'js/ui.js?v=0.96', 'js/instalar.js?v=0.96', 'js/clima.js?v=0.96', 'js/conserje.js?v=0.96', 'js/tareas.js?v=0.96', 'js/encargado.js?v=0.96', 'js/todos.js?v=0.96', 'js/informe-pdf.js?v=0.96', 'js/excel.js?v=0.96', 'js/tablero.js?v=0.96', 'js/gestion.js?v=0.96', 'js/app.js?v=0.96',
   'fuentes/inter.woff2', 'manifest.json', 'icons/icono-192.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(ARCHIVOS); }).then(function () { return self.skipWaiting(); }));
