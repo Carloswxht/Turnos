@@ -2160,3 +2160,7 @@ html.tit-midiendo .vista > .tit, html.tit-midiendo .vista > .tit *, .premium .tp
 body:has(.vista.conserje) .preg h3 { font-size: 26px; font-weight: 600; }
 body:has(.vista.conserje) .preg p { font-size: 21px; line-height: 1.4; color: #2B3038; }
 body:has(.vista.conserje) .preg .btn { min-height: 66px; font-size: 22px; }
+/* v0.90 · «Preguntar por la app», debajo de WhatsApp y Llamar. */
+.avisar .av-b + .av-app-c, .avisar .av-sintel + .av-app-c { margin: 14px 0 0; }
+.avisar .av-b + .av-app-no, .avisar .av-sintel + .av-app-no { margin: 12px 0 0; }
+.avisar { scroll-margin-bottom: 120px; }

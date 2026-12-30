@@ -97,13 +97,17 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
     await a.locator(`#dia-${dia(n)} .mesl-t`).first().click(); await a.waitForSelector('.opciones .op[data-id]'); await a.waitForTimeout(300);
   }
   const elegir = async (n) => { if (!(await a.locator(`.op[data-id="${per[n]}"]`).isVisible())) await a.click('#ver-ocupados'); await a.locator(`.op[data-id="${per[n]}"]`).evaluate((e) => { e.scrollIntoView({ block: 'center' }); e.click(); }); await a.waitForTimeout(900);
-    ok(await a.evaluate(() => { const y = document.getElementById('av-app'); if (!y) return true; const r = y.getBoundingClientRect(); return y.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), n + ': el botón no queda tapado'); };
+    ok(await a.evaluate(() => { const y = document.getElementById('av-app') || document.getElementById('av-wa'); const r = y.getBoundingClientRect(); return y.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), n + ': el botón no queda tapado'); };
 
   await abrir(tur.t1, 'Edificio Sur', 3);
   await elegir('Juan'); ok(!(await a.locator('#av-app').count()) && await a.locator('#av-wa').count() === 1, 'Juan, sin app: solo Llamar y WhatsApp');
   await elegir('Pedro'); ok(!(await a.locator('#av-app').count()) && /no se le puede preguntar/.test(await a.locator('#avisar').innerText()), 'Pedro trabaja a esa hora: no se le pregunta');
   await foto(a, '1-ocupado');
-  await elegir('Ana'); ok(await a.locator('#av-app').isVisible(), 'Ana, libre: botón'); await foto(a, '2-boton');
+  await elegir('Ana'); ok(await a.locator('#av-app').isVisible(), 'Ana, libre: botón');
+  // v0.90: WhatsApp, Llamar y debajo la app; con la línea que explica cuándo lo verá.
+  const pos = await a.evaluate(() => ['av-wa', 'av-llamar', 'av-app'].map((i) => { const q = document.getElementById(i).getBoundingClientRect(); return [q.left, q.top, q.bottom, q.width]; }));
+  ok(pos[0][0] < pos[1][0] && Math.abs(pos[0][1] - pos[1][1]) < 2 && pos[2][1] >= pos[0][2] && pos[2][3] > 300 && /Lo verá cuando abra la app\. Si acepta, el turno se pone solo/.test(await a.locator('#avisar').innerText()), 'orden: WhatsApp, Llamar y debajo la app', pos); await foto(a, '2-boton');
+  ok(await a.evaluate((i) => { const n = document.querySelector(`.op[data-id="${i}"]`), q = n.getBoundingClientRect(); return n.contains(document.elementFromPoint(q.left + 60, q.top + 14)); }, per.Ana), 'el nombre elegido no queda tapado');
   await a.click('#av-app'); await a.waitForTimeout(900);
   ok(/Preguntado a Ana por la app/.test(await a.locator('#avisar').innerText()) && !(await a.locator('#av-app').count()), 'preguntado', await a.locator('#avisar').innerText()); await foto(a, '3-preguntado');
   await a.click('#av-deshacer'); await a.waitForTimeout(900);
@@ -158,7 +162,16 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   // Mes en borrador (Edificio Norte): se puede preguntar; al aceptar, dice que lo verá cuando se publique. Sin contestar, sale en ámbar.
   await abrir(tur.t4, 'Edificio Norte', 7); await elegir('Ana'); await a.click('#av-app'); await a.waitForTimeout(900);
   await a.click('#turno-cerrar'); await a.waitForTimeout(300); await a.evaluate(() => [...document.querySelectorAll('#tabs button')].find((q) => /Inicio/.test(q.textContent)).click()); await a.waitForTimeout(700);
-  ok(/Ana aún no ha contestado/.test(await tarj().innerText()) && await a.locator('.pq-f[data-estado="esperando"] a[href^="tel:"]').count() === 1 && !/Esperando respuesta/.test(await a.locator('#pendiente').innerText()), 'ámbar, con teléfono y sin repetir', await a.locator('#vista').innerText()); await foto(a, '11-inicio-esperando');
+const pend = async () => a.locator('#pendiente').innerText();
+  ok(/Esperando respuesta de Ana por la app/.test(await pend()) && /Le preguntó ahora mismo/.test(await pend()) && !/Ana/.test((await tarj().count()) ? (await tarj().innerText()).replace(/Se quitó la pregunta a Ana/g, '') : ''), 'Pendiente: esperando a Ana por la app, sin repetir', await a.locator('#vista').innerText()); await foto(a, '11-inicio-esperando');
+  const mixta = await uno(`insert into turnos.esperas_turnos (negocio_id, turno_id, trabajador_id) values ($1, $2, $3) returning id`, [N, tur.t4, per.Juan]);
+  const du = await entrar('dueno@prueba.es');
+  if (await du.locator('.eq-r, .eq-f, #eq-personas button').count()) await du.locator('#eq-personas button').first().click(); await du.waitForTimeout(500);
+  ok(/Esperar respuesta de 2 personas/.test(await du.locator('#vista').innerText()) && /Juan y Ana \(por la app\)/.test(await du.locator('#vista').innerText()), 'el dueño lo ve en pendientes', await du.locator('#vista').innerText()); await foto(du, '14-dueno-pendiente'); await du.context().close();
+  await recargar(a); if (!(await a.locator('#pendiente').count())) { await a.evaluate(() => [...document.querySelectorAll('#tabs button')].find((q) => /Inicio/.test(q.textContent)).click()); await a.waitForTimeout(500); }
+  ok(/Esperando respuesta de Juan\n/.test(await pend()) && /Esperando respuesta de Ana por la app/.test(await pend()), 'WhatsApp y app, cada uno en su fila', await pend()); ok(await ancha(a) <= 0, 'cabe con las dos'); await foto(a, '15-dos-filas');
+  await a.locator('#pendiente button', { hasText: 'Ana por la app' }).click(); await a.waitForSelector('#esperas'); ok(/Ana/.test(await a.locator('#esperas').innerText()), 'al tocarla, abre el turno'); await a.click('#turno-cerrar');
+  await db.query(`update turnos.esperas_turnos set estado = 'anulada' where id = $1`, [mixta]);
   await volver(c); await c.evaluate(() => { document.documentElement.style.zoom = 1.3; }); await c.waitForTimeout(300); ok(await ancha(c) <= 0, 'cabe con la letra al 130 %'); await foto(c, '12-letra-130'); await c.evaluate(() => { document.documentElement.style.zoom = ''; });
   await c.click('.cp-si'); await c.click('#preg-si'); await c.waitForSelector('#preg-fin'); ok(/cuando su encargado publique/.test(await c.locator('#preg-fin').innerText()), 'borrador: lo verá después', await c.locator('#preg-fin').innerText());
   ok(await quien(tur.t4) === 'Ana Prueba', 'puesto en el borrador');

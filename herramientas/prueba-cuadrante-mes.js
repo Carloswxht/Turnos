@@ -1377,6 +1377,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const ver = () => d.evaluate(() => { const l = document.querySelector('.mesl'); return { st: l ? Math.round(l.scrollTop) : null, enc: document.documentElement.classList.contains('tit-encogido'),
       h1: getComputedStyle(document.querySelector('#vista > .tit h1')).fontSize, hoy: (() => { const n = new Date(), id = 'dia-' + n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'), e = document.getElementById(id); return e ? Math.round(e.offsetTop) : id; })() }; });
     const a = await ver();
+    // A fin de mes la lista ya abre en su final: se sube antes un poco, para tener sitio al bajar.
+    await d.evaluate(() => { const l = document.querySelector('.mesl'); if (l.scrollHeight - l.clientHeight - l.scrollTop < 250) l.scrollTop -= 500; }); await d.waitForTimeout(400);
     await d.evaluate(() => { const l = document.querySelector('.mesl'); l.scrollTop += 250; }); await d.waitForTimeout(500);
     const b = await ver();
     await d.evaluate(() => { const l = document.querySelector('.mesl'); l.scrollTop = 0; }); await d.waitForTimeout(500);
