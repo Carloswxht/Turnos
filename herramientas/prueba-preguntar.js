@@ -47,7 +47,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   await acceso('ana@prueba.es', 'Conserje', 'Ana'); await acceso('luis@prueba.es', 'Limpiadora', 'Luis'); await acceso('pedro@prueba.es', 'Conserje', 'Pedro'); await acceso('admin@prueba.es', 'Administración');
   await db.query(`update comun.usuarios set password_hash = crypt('clave-prueba-1', gen_salt('bf', 4))`);
 
-  const errores = [], llamadas = [];
+  const errores = [], llamadas = [], correos = [];
   let cortada = false;
   async function falso(route) {
     if (cortada) return route.abort('internetdisconnected');
@@ -58,6 +58,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
       const u = { id, email: c.email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} };
       return json(200, { access_token: jwt(id, c.email), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: 'r', user: u });
     }
+    if (url.pathname === '/auth/v1/recover') { correos.push([c.email, url.searchParams.get('redirect_to')]); return json(200, {}); }
     const m = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/); if (!m) return json(200, {});
     const args = c || Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'apikey')), ks = Object.keys(args);
     llamadas.push(m[1]);
@@ -86,7 +87,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   const recargar = async (p) => { await p.reload(); await p.waitForSelector('.cab:not([hidden])'); await p.waitForTimeout(800); };
 
   // Administración abre un turno del mes.
-  const a = await entrar('admin@prueba.es');
+  let a = await entrar('admin@prueba.es');
   async function abrir(t, c, n) {
     if (await a.locator('#turno-cerrar').count()) { await a.click('#turno-cerrar'); await a.waitForTimeout(300); }
     await a.evaluate(() => { const b = [...document.querySelectorAll('#tabs button')].find((x) => /Turnos/.test(x.textContent)); b.click(); }); await a.waitForTimeout(500);
@@ -103,6 +104,8 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   const varias = (v) => a.evaluate((x) => { window.TURNOS_VARIAS_PREGUNTAS = x; }, v);
   await abrir(tur.t1, 'Edificio Sur', 3);
   await elegir('Juan'); ok(!(await a.locator('#av-app').count()) && await a.locator('#av-wa').count() === 1, 'Juan, sin app: solo Llamar y WhatsApp');
+  ok(/Juan aún no tiene acceso a la app\. Para preguntarle por ahí, pida al dueño/.test(await a.locator('#av-sinapp').innerText()) && !(await a.locator('#av-dar').count()), 'Administración: lo dice, sin botón');
+  await foto(a, '21-sin-acceso-admin');
   await elegir('Pedro'); ok(!(await a.locator('#av-app').count()) && /no se le puede preguntar/.test(await a.locator('#avisar').innerText()), 'Pedro trabaja a esa hora: no se le pregunta');
   await foto(a, '1-ocupado');
   await elegir('Ana'); ok(await a.locator('#av-app').isVisible(), 'Ana, libre: botón');
@@ -217,6 +220,22 @@ const pend = async () => a.locator('#pendiente').innerText();
   // Aceptan justo mientras se cancela: se dice y no se pregunta a nadie más.
   await db.query(`update turnos.turnos_dia_turnos set trabajador_id = $2 where id = $1`, [tur.t5, per.Juan]); await a.click('#av-app'); await a.waitForSelector('#preg'); await a.click('#preg-si'); await a.waitForTimeout(1200);
   ok(/Juan acaba de aceptar/.test(await a.locator('#aviso').innerText()) && await quien(tur.t5) === 'Juan Prueba', 'aceptó a la vez', await a.locator('#aviso').innerText());
+
+  // v0.92: el dueño da acceso a Juan sin salir del turno; el botón de preguntar sale al momento.
+  tur.t6 = await turno('Edificio Sur', 13, '07:00', '15:00');
+  const adm = a; a = await entrar('dueno@prueba.es'); await abrir(tur.t6, 'Edificio Sur', 13);
+  await elegir('Juan'); await foto(a, '22-sin-acceso'); ok(/Juan aún no tiene acceso/.test(await a.locator('#av-sinapp').innerText()), 'el dueño lo ve');
+  await a.click('#av-dar'); await a.waitForSelector('#av-correo'); await a.waitForTimeout(300);
+  await a.fill('#av-correo', 'ana@prueba.es'); await a.click('#av-dar-ok'); await a.waitForTimeout(700); ok(await a.locator('#av-sinapp .err').isVisible() && !correos.length, 'correo ya usado: lo dice', await a.locator('#av-sinapp').innerText());
+  await a.click('#turno-cerrar').catch(() => {}); await a.waitForTimeout(300); ok(/Salir sin guardar/.test(await a.locator('#preg').innerText()), 'con el correo escrito, pregunta antes de salir'); await a.click('#preg-no'); await a.waitForTimeout(300);
+  await a.fill('#av-correo', 'juan@prueba.es '); await foto(a, '23-dar-acceso'); ok(await ancha(a) <= 0, 'cabe'); await a.click('#av-dar-ok'); await a.waitForSelector('#av-app');
+  ok(correos.length === 1 && correos[0][0] === 'juan@prueba.es' && /\?e=prueba$/.test(correos[0][1]) && !(await a.locator('#av-sinapp').count()), 'correo enviado y botón a la vista', correos); await foto(a, '24-ya-tiene');
+  ok(await uno(`select r.nombre from turnos.miembros_turnos m join turnos.roles_turnos r on r.id = m.rol_id where m.trabajador_id = $1`, [per.Juan]) === 'Conserje', 'como Conserje');
+  await a.click('#av-app'); await a.waitForTimeout(900); ok(/Preguntado a Juan por la app/.test(await a.locator('#avisar').innerText()), 'y ya se le puede preguntar');
+  // Cuenta apagada: no se crea otra.
+  await db.query('update turnos.miembros_turnos set activo = false where trabajador_id = $1', [per.Pedro]); await recargar(a); await abrir(tur.t6, 'Edificio Sur', 13); await elegir('Pedro'); await a.click('#av-dar'); await a.waitForSelector('#av-sinapp .err:not([hidden])');
+  ok(/ya tiene cuenta .*está sin acceso.*Equipo/.test(await a.locator('#av-sinapp').innerText()) && !(await a.locator('#av-correo').count()), 'cuenta apagada: manda a Equipo', await a.locator('#av-sinapp').innerText());
+  await a.context().close(); a = adm;
 
   // El dueño lo ve en «Su equipo».
   const d = await entrar('dueno@prueba.es'); ok(/Ana aceptó el turno/.test(await d.locator('#preguntas-app').innerText()), 'el dueño también'); await foto(d, '13-dueno');

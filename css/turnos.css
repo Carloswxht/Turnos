@@ -2170,3 +2170,10 @@ a.preg-op > span:not(.preg-ico) { flex: 1; min-width: 0; }
 a.preg-op .preg-ico { flex: none; display: flex; color: var(--marca-o, var(--marca)); }
 a.preg-op .preg-ok { display: none; flex: none; color: var(--ok); }
 a.preg-op.hecho .preg-ok { display: flex; }
+/* v0.92 · Persona libre sin acceso a la app: el aviso y «Dar acceso» ahí mismo. */
+.avisar .av-sinapp { margin: 14px 0 0; padding: 13px 14px; border: 1px solid #DDE1E6; border-radius: 14px; background: #fff; }
+.avisar .av-sinapp > p:first-child { margin: 0; font-size: 15px; line-height: 1.4; color: #3A4049; }
+.avisar .av-dar { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; margin: 6px 0 0; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--marca-o, var(--marca)); cursor: pointer; }
+.avisar .av-dar:disabled { opacity: .5; }
+.avisar .av-sinapp small { display: block; margin: 8px 0 0; font-size: 14px; color: #5F6670; text-align: center; }
+.avisar .av-sinapp .err { margin: 8px 0; font-size: 15px; line-height: 1.4; color: var(--mal); text-align: left; }
