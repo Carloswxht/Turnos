@@ -40,6 +40,7 @@
   function pintar(contenedor, c) {
     var hoy = U.hoy(), manana = CU.sumar(hoy, 1);
     if (!sel || sel < hoy) sel = hoy;
+    diaPintado = hoy;
     var fechas = {};
     c.turnos.forEach(function (t) { if (t.fecha >= hoy) fechas[t.fecha] = true; });
     var lista = Object.keys(fechas).sort();
@@ -177,6 +178,20 @@
   }
   var refresco = null;
 
+  // v0.96: el día que era «hoy» la última vez que se pintó (js/app.js lo mira para saber si ha pasado la medianoche).
+  var diaPintado = null;
+  function dia() { return diaPintado; }
+  // Pintar otra vez sin moverle nada a quien está mirando otro día: sigue en ese día y a la misma altura.
+  function repintar(contenedor, c) {   // sin c, con los últimos turnos que se pintaron
+    c = c || (ultimo && ultimo.c);
+    if (!c) return;
+    var antes = sel, y = window.scrollY, p = contenedor.querySelector('.hoyl-turnos'), py = p ? p.scrollTop : 0;
+    pintar(contenedor, c);
+    if (sel !== antes) return;
+    window.scrollTo(0, y);
+    p = contenedor.querySelector('.hoyl-turnos'); if (p) p.scrollTop = py;
+  }
+
   // v0.10.17: calendario de hoy hasta el último día programado, un mes debajo de otro (L a D), encima de la barra de abajo.
   // Los días con turnos se pueden tocar; los que no tienen, en gris. Hoy con un aro y el elegido relleno del color de la empresa.
   var LETRAS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
@@ -264,5 +279,5 @@
   // v0.10.21 (Carlos: «que cuando la cierra vuelva a hoy, que cuando la abra vuelva a hoy»): al volver a la app, otra vez hoy.
   function aHoy() { sel = null; cerrarCalendario(); if (diaAtras != null) { U.atrasQuitar(diaAtras); diaAtras = null; } }
 
-  raiz.TurnosEncargado = { pintar: pintar, ocultar: ocultar, aHoy: aHoy, tareas: tareas };
+  raiz.TurnosEncargado = { pintar: pintar, repintar: repintar, dia: dia, ocultar: ocultar, aHoy: aHoy, tareas: tareas };
 })(this);
