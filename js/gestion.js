@@ -439,7 +439,8 @@
         var leidos = await B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta }, { cubre: cubre });
         if (leidos._copia) { desde = leidos._copia.desde; hasta = leidos._copia.hasta; }
         datos = leidos;
-        datos.desde = desde; datos.hasta = hasta;
+        if (!leidos._copia) datos.firma = JSON.stringify(leidos);
+        datos.desde = desde; datos.hasta = hasta; datos.leidoEn = Date.now();
         if (PREGUNTAR_APP && puede('editar_cuadrante')) await leerPreguntas();
         if (ESPERAR_RESPUESTA && puede('editar_cuadrante')) { datos.esperas = await B.llamar('esperas_turnos').catch(function () { return []; }) || []; datos.esperasEn = Date.now(); }
         if (NOVEDAD_GESTORIA && puede('editar_cuadrante')) matices = await B.llamar('matices_turnos').catch(function () { return matices; }) || {};
@@ -912,6 +913,7 @@
     var arriba = h('div', { id: 'mes-arriba' });
     var panel = h('div', { clase: 'hoyl-turnos mesl' }), barra = h('div', { clase: 'hoyl-barra', role: 'tablist', 'aria-label': 'Comunidades' });
     var cu = CU.construir(datos, mesSel, fin);
+    var pisa = {}; if (editar && fin >= hoy) solapesEntre(mesSel > hoy ? mesSel : hoy, fin).forEach(function (s) { pisa[s.a.id] = s.b; pisa[s.b.id] = s.a; });
     function pintarPanel() {
       panel.innerHTML = ''; panel.scrollTop = 0;
       var com = porId(coms, comSel), ps = puestosDe(comSel), cid = 'c' + comSel;
@@ -989,6 +991,7 @@
             limpia ? null : h('span', { clase: 'hh', texto: horasT(t).replace(' – ', ' a ') + (t.nombre ? ' · ' + t.nombre : '') }),
             limpia ? null : h('strong', { texto: p ? p.nombre : esp || 'Sin cubrir' }),
             p && esp ? h('small', { clase: 'esp-l', texto: esp }) : null,
+            pisa[t.id] ? h('small', { clase: 'esp-l pisa', texto: 'También en ' + sitioHora(pisa[t.id]) }) : null,
             antes ? h('small', { texto: 'Le tocaba a ' + antes.nombre + motivoFalta(t) }) : null,
             editar ? h('i', { clase: 'ed', 'aria-hidden': 'true' }, ic(esPremium() ? 'der' : 'pincel', 15)) : null));
         });
@@ -1318,7 +1321,7 @@
   // eligió «Todos los jueves» o «Hasta…». Solo se guardan los días con «Sí». Después: «Hecho. Pedro ya lo ve en su
   // app.» (o, si el mes está en borrador, que lo verá al enviarlo). En false, se guarda sin preguntar, como antes.
   var CONFIRMAR_CADA_DIA = true;
-  function preguntaDia(texto, si, n, total) {
+  function preguntaDia(texto, si, n, total, ojo) {
     return new Promise(function (resolver) {
       var av = document.getElementById('aviso'); if (av) av.hidden = true;
       var capa = h('div', { clase: 'conf-capa', id: 'conf-dia', role: 'dialog', 'aria-modal': 'true' });
@@ -1327,6 +1330,7 @@
       capa.appendChild(h('div', { clase: 'conf-caja' },
         total > 1 ? h('p', { clase: 'conf-n', texto: 'Día ' + n + ' de ' + total }) : null,
         h('p', { clase: 'conf-t' }, texto),
+        ojo ? h('p', { clase: 'conf-ojo', id: 'conf-ojo', texto: ojo }) : null,
         h('button', { type: 'button', clase: 'btn', id: 'conf-si', texto: si, onclick: function () { fin(true); } }),
         h('button', { type: 'button', clase: 'btn sec', id: 'conf-no', texto: total > 1 ? 'No, este día no' : 'No', onclick: function () { fin(false); } })));
       document.body.appendChild(capa);
@@ -1346,9 +1350,79 @@
       var d = dias[i], f = U.deClave(d.fecha);
       var cuando = [h('b', { texto: U.diaNombre(d.fecha).toLowerCase() + ' ' + f.getDate() }), ', de ' + CU.hora(d.desde) + ' a ' + CU.hora(d.hasta) + ', en ' + com.nombre + '?'];
       var texto = elegido ? ['¿Poner a ', h('b', { texto: nom }), ' el '].concat(cuando) : ['¿Dejar sin cubrir el '].concat(cuando);
-      if (await preguntaDia(texto, elegido ? 'Sí, poner a ' + nom.split(' ')[0] : 'Sí, dejar sin cubrir', i + 1, dias.length)) ok.push(d.id);
+      if (await preguntaDia(texto, elegido ? 'Sí, poner a ' + nom.split(' ')[0] : 'Sí, dejar sin cubrir', i + 1, dias.length, avisoOcupado(d, elegido))) ok.push(d.id);
     }
     return ok;
+  }
+  // v0.95 · La revisión a fondo (Carlos, 30 dic: «Si arreglalos»).
+  // SIN_PISAR: al guardar quién hace un turno, si otra persona lo cambió mientras tanto, no se guarda encima: se dice quién lo
+  // tiene ahora. REFRESCO_SOLO: la pantalla se pone al día sola (cada 2 min y al volver a la app). AVISO_SOLAPES: avisa si
+  // alguien queda en dos sitios a la vez (nunca lo impide). En false, cada uno como en la v0.94.
+  var SIN_PISAR = true, REFRESCO_SOLO = true, AVISO_SOLAPES = true;
+  async function guardarTurnos(ids, quien, tenian, t) {
+    if (!SIN_PISAR || !tenian) { await B.llamar('cambiar_turnos_dia_turnos', { p_ids: ids, p_trabajador: quien }); return; }
+    var r = await B.llamar('cambiar_turnos_si_turnos', { p_ids: ids, p_trabajador: quien, p_tenian: ids.map(function (id) { return tenian[id] == null ? null : tenian[id]; }) });
+    if (!r || r.resultado !== 'cambiado') return;
+    quitarSiguiente(); U.cerrarHoja(); quedarEnSuDia(t); await recargar();
+    var com = porId(activas(), t.comunidad.slice(1));
+    var quienFue = r.por ? r.por + ' lo ha ' + (r.quitado ? 'quitado' : 'cambiado') + ' hace poco. ' : '';
+    preguntar({ titulo: r.quitado ? 'Este turno ya no está' : 'Este turno acaba de cambiar',
+      texto: quienFue + (r.quitado ? '' : r.lo_tiene ? 'Ahora lo tiene ' + r.lo_tiene + '. ' : 'Ahora está sin cubrir. ') + 'Lo que usted eligió no se ha guardado.',
+      si: r.quitado || !com ? 'Entendido' : 'Ver el turno', no: 'Cerrar' }, 'Este turno acaba de cambiar. Lo que usted eligió no se ha guardado.')
+      .then(function (ok) { if (ok && !r.quitado && com) elegirPersonaTurno(turnoAhora(t), com); });
+    throw new Error('TURNO_CAMBIADO');
+  }
+  function yaAvisado(e) { return !!e && e.message === 'TURNO_CAMBIADO'; }
+  async function mirarCambios() {
+    if (!REFRESCO_SOLO || document.hidden || !ctx || !datos || !datos.firma || $('cab').hidden || B.red().sin || /conserje|enc/.test(vista.className) || !veCuadrante()) return;
+    if (Date.now() - datos.leidoEn < 20000) return;
+    var d = datos;
+    d.leidoEn = Date.now();
+    var r = await B.llamar('datos_turnos', { p_desde: d.desde, p_hasta: d.hasta }).catch(function () { return null; });
+    if (r && !r._copia && datos === d && JSON.stringify(r) !== d.firma) alDia();
+  }
+  setInterval(mirarCambios, 120000);
+  document.addEventListener('visibilitychange', mirarCambios);
+
+  // Quién está en dos sitios a la vez, de un día a otro: [{ id, a, b }] (a empieza antes que b).
+  function solapesEntre(ini, fin) {
+    if (!AVISO_SOLAPES || !datos || !datos.desde) return [];
+    var de = CU.sumar(ini, -1), al = CU.sumar(fin, 1), por = {}, res = [];
+    if (de < datos.desde) de = datos.desde;
+    if (al > datos.hasta) al = datos.hasta;
+    if (al < de) return [];
+    var cu; try { cu = CU.construir(datos, de, al); } catch (e) { B.notar(e); return []; }
+    cu.turnos.forEach(function (t) {
+      if (!t.id || !t.trabajador || !t.desde) return;
+      var x = Math.round(Date.parse(t.fecha + 'T00:00:00Z') / 6e4) + minutosHora(t.desde);
+      (por[t.trabajador] = por[t.trabajador] || []).push({ t: t, x: x, y: x + minTurno(t) });
+    });
+    Object.keys(por).forEach(function (k) {
+      var l = por[k].sort(function (a, b) { return a.x - b.x; });
+      for (var i = 0; i < l.length; i++) for (var j = i + 1; j < l.length && l[j].x < l[i].y; j++)
+        if (l[j].t.fecha >= ini && l[i].t.fecha <= fin) res.push({ id: k.slice(1), a: l[i].t, b: l[j].t, x: l[j].x });
+    });
+    return res.sort(function (a, b) { return a.x - b.x; });
+  }
+  function sitioHora(t) { return nombreCom(t.comunidad.slice(1)) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta); }
+  function hojaSolapes(lst) {
+    var caja = h('div', { clase: 'card lst', style: 'box-shadow:0 0 0 1px var(--linea)' });
+    lst.slice(0, 60).forEach(function (s) {
+      caja.appendChild(h('button', { type: 'button', clase: 'f', onclick: function () { U.cerrarHoja(); abrirHueco(s.b); } },
+        h('div', { clase: 't' }, h('b', { texto: nombreTra(s.id) + ' · ' + cuandoCorto(s.b.fecha) }), h('span', { texto: sitioHora(s.a) + ' y ' + sitioHora(s.b) })), ic('der', 18)));
+    });
+    U.abrirHoja('En dos sitios a la vez', h('div', { id: 'hoja-solapes' }, h('p', { clase: 'nota', style: 'padding:2px 0 10px', texto: 'Toque uno para poner a otra persona.' }), caja));
+  }
+  // Por qué no conviene poner a alguien ese día (d: el turno tal como está guardado).
+  function ocupacion(d, quien) {
+    if (!quien) return null;
+    try { return disponibilidad({ id: d.id, fecha: d.fecha, desde: CU.hora(d.desde), hasta: CU.hora(d.hasta) })[quien] || null; } catch (e) { B.notar(e); return null; }
+  }
+  function avisoOcupado(d, quien) {
+    var o = AVISO_SOLAPES && ocupacion(d, quien); if (!o) return '';
+    var pila = nombreTra(quien).split(' ')[0];
+    return o.aus ? 'Ojo: ese día ' + pila + ' no trabaja (' + o.aus.toLowerCase() + '). El turno seguirá sin cubrir.'
+      : 'Ojo: a esa hora ' + pila + ' ya trabaja en ' + nombreCom(o.com.slice(1)) + ', de ' + CU.hora(o.desde) + ' a ' + CU.hora(o.hasta) + '. Estaría en dos sitios a la vez.';
   }
   function textoHecho(lst, elegido) {
     var meses = {}; (datos.dia || []).forEach(function (d) { if (lst.indexOf(d.id) >= 0) meses[d.fecha.slice(0, 8) + '01'] = true; });
@@ -1356,9 +1430,16 @@
       ? Object.keys(meses).filter(function (m) { return (datos.dia || []).some(function (d) { return lst.indexOf(d.id) >= 0 && d.borrador && d.fecha.slice(0, 8) + '01' === m; }); })
       : Object.keys(meses).filter(function (m) { return !(datos.meses || []).some(function (x) { return x.mes === m; }); });
     var cuantos = lst.length === 1 ? '' : ' (' + lst.length + ' días)';
+    var pila = elegido ? nombreTra(elegido).split(' ')[0] : '', suyo = (datos.dia || []).filter(function (d) { return lst.indexOf(d.id) >= 0; })[0];
+    var fuera = suyo && ocupacion(suyo, elegido);
+    if (fuera && fuera.aus) return 'Guardado' + cuantos + ', pero ese día ' + pila + ' no trabaja (' + fuera.aus.toLowerCase() + '): el turno sigue sin cubrir.';
     if (borr.length) return 'Guardado' + cuantos + '. Los conserjes lo verán cuando envíe ' + nombreMes(borr[0]).toLowerCase().replace(/ \d{4}$/, '') + '.';
     if (!elegido) return 'Hecho' + cuantos + '. El turno queda sin cubrir.';
-    return 'Hecho' + cuantos + '. ' + nombreTra(elegido).split(' ')[0] + ' ya lo ve en su app.';
+    // v0.95: solo dice que lo ve quien de verdad tiene la app (y ve ese día: enseña los próximos 30).
+    if (!datos.conAppSabe) return 'Hecho' + cuantos + '. El turno es de ' + pila + '.';
+    if (!tieneApp(elegido)) return 'Hecho' + cuantos + '. ' + pila + ' no tiene la app: avísele usted.';
+    if (suyo && suyo.fecha > CU.sumar(U.hoy(), 30)) return 'Hecho' + cuantos + '. ' + pila + ' lo verá en su app cuando falten 30 días.';
+    return 'Hecho' + cuantos + '. ' + pila + ' ya lo ve en su app.';
   }
 
   // v0.21 (Carlos, 20 dic: «haz esos 3 los primeros»): tres ayudas para quien pone los turnos.
@@ -1412,6 +1493,9 @@
     var h1 = huecosEntre(hoy, fin1), prep1 = preparadas(mes1, fin1), hay1 = Object.keys(prep1).length > 0;
     if (h1.length) filas.push({ id: 'pend-huecos', tono: 'mal', ico: 'alerta', t: (h1.length === 1 ? 'Falta 1 turno por cubrir' : 'Faltan ' + h1.length + ' turnos por cubrir') + ' en ' + nombreMes(mes1).toLowerCase(),
       s: 'El más cercano: ' + textoHueco(h1[0]), ir: function () { abrirHueco(h1[0]); } });
+    var sol = solapesEntre(hoy, fin2);
+    if (sol.length) filas.push({ id: 'pend-solapes', tono: 'av', ico: 'users', t: sol.length === 1 ? nombreTra(sol[0].id) + ' está en dos sitios a la vez' : sol.length + ' veces alguien está en dos sitios a la vez',
+      s: (sol.length === 1 ? '' : nombreTra(sol[0].id) + ', ') + cuandoCorto(sol[0].b.fecha) + ': ' + sitioHora(sol[0].a) + ' y ' + sitioHora(sol[0].b), ir: function () { if (sol.length === 1) abrirHueco(sol[0].b); else hojaSolapes(sol); } });
     var esp = ESPERAR_RESPUESTA ? esperandoTodo() : [];
     // v0.24.1: cada turno que espera respuesta, en su fila (hasta 5; si hay más, «Ver los N»).
     if (esp.length && PENDIENTE_CADA_ESPERA) {
@@ -1492,7 +1576,7 @@
   // Horas de un mes con unos datos que lo cubren: { com: {id: {min, n}}, per: {id: {min, n}}, sinMin, sinN, total }.
   function resumenHoras(d, m) {
     var fin = finMes(m), r = { com: {}, per: {}, sinMin: 0, sinN: 0, total: 0, n: 0 };
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); return r; }
+    var cu; try { cu = CU.construir(d, m, fin, { archivadas: true }); } catch (e) { B.notar(e); return r; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin) return;
       var mi = minTurno(x); if (!mi) return;
@@ -1511,7 +1595,7 @@
     var fin = finMes(m), r = { n: 0, min: 0, per: {}, com: {} };
     var porP = {}; (d.puestos || []).forEach(function (p) { porP[p.id] = p; });
     var fest = {}; (d.festivos || []).forEach(function (f) { fest[f.fecha] = true; });
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); return r; }
+    var cu; try { cu = CU.construir(d, m, fin, { archivadas: true }); } catch (e) { B.notar(e); return r; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin || !x.trabajador) return;
       if (comId != null && String(x.comunidad).replace(/^c/, '') !== String(comId)) return;
@@ -1553,7 +1637,7 @@
       if (pestana !== 'horas' || (horasMesSel || hoyM) !== m) return;
       zona.innerHTML = '';
       var r = resumenHoras(d, m);
-      var coms = (d.comunidades || []).filter(function (x) { return x.activo !== false && r.com[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+      var coms = (d.comunidades || []).filter(function (x) { return r.com[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
       var pers = (d.trabajadores || []).filter(function (x) { return r.per[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
       if (!coms.length) { zona.appendChild(h('div', { clase: 'card vacio', id: 'horas-vacio', texto: 'No hay turnos en ' + nombreMes(m).toLowerCase() + '.' })); return; }
       if (HORAS_TOTAL_ARRIBA) zona.appendChild(h('p', { clase: 'hm-total', id: 'horas-total' }, h('b', { texto: horasCortas(r.total) }), ' en total · ' + (r.n === 1 ? '1 turno' : r.n + ' turnos'),
@@ -1657,7 +1741,7 @@
   function datosInforme(d, m, com, r) {
     var fin = finMes(m), q = r.com[com.id] || { min: 0, n: 0, sinMin: 0, sinN: 0 };
     var nom = {}; (d.trabajadores || []).forEach(function (t) { nom[t.id] = t.nombre; });
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); cu = { turnos: [] }; }
+    var cu; try { cu = CU.construir(d, m, fin, { archivadas: true }); } catch (e) { B.notar(e); cu = { turnos: [] }; }
     var orden = function (x) { var mi = x.desde ? minutosHora(x.desde) : 0; return mi < 300 ? mi + 1440 : mi; };
     var ts = cu.turnos.filter(function (x) { return x.fecha >= m && x.fecha <= fin && String(x.comunidad).replace(/^c/, '') === String(com.id) && minTurno(x); })
       .sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : orden(a) - orden(b); });
@@ -1766,7 +1850,9 @@
   var INF_PREVISTOS_CLARO = true;
   var INF_COM_CORTO = true;
   function infMesActual() { return horasMesSel || U.hoy().slice(0, 8) + '01'; }
-  function infComActual() { var c = infCom != null && datos && porId(datos.comunidades || [], infCom); return c && c.activo !== false ? c : null; }
+  function infComActual() { var c = infCom != null && datos && porId(datos.comunidades || [], infCom); return c && (c.activo !== false || enInformes(c)) ? c : null; }
+  // v0.95: una comunidad archivada sigue en los informes de los meses en los que tuvo servicio.
+  function enInformes(c) { return c.activo === false && !!c.baja_desde && c.baja_desde >= infMesActual(); }
   function elegirInforme() {
     var filas = Object.keys(INF_TIPOS).map(function (k) {
       var x = INF_TIPOS[k];
@@ -1784,9 +1870,9 @@
   }
   function elegirComInforme() {
     if (!INF_TIPOS[infTipo][3]) { U.avisar('Las horas por persona son de toda la empresa.'); return; }
-    var act = infComActual(), coms = activas();
+    var act = infComActual(), coms = activas().concat((datos.comunidades || []).filter(enInformes));
     var filas = [filaDp(!act, 'grid', 'Todas las comunidades', 'Resumen de toda la empresa', false, null, function () { infCom = null; cerrarDesplegable(); ir('horas'); }, { 'data-id': '' })]
-      .concat(coms.map(function (c) { return filaDp(act && String(act.id) === String(c.id), 'edif', c.nombre, '', false, null, function () { infCom = c.id; cerrarDesplegable(); ir('horas'); }, { 'data-id': String(c.id) }); }));
+      .concat(coms.map(function (c) { return filaDp(act && String(act.id) === String(c.id), 'edif', c.nombre, c.activo === false ? 'Archivada' : '', false, null, function () { infCom = c.id; cerrarDesplegable(); ir('horas'); }, { 'data-id': String(c.id) }); }));
     desplegable('inf-com', 'Comunidad', filas);
   }
   // v0.37 · Carlos (23 dic): en Servicio de todas las comunidades, sin horas ni turnos sumados (mezclan comunidades
@@ -1832,7 +1918,7 @@
   function detalleHorasPersona(d, m, pid) {
     var fin = finMes(m), filas = [], porCom = {}, total = 0;
     var nomCom = {}; (d.comunidades || []).forEach(function (c) { nomCom[c.id] = c.nombre; });
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); return { filas: [], porCom: {}, total: 0, nomCom: nomCom }; }
+    var cu; try { cu = CU.construir(d, m, fin, { archivadas: true }); } catch (e) { B.notar(e); return { filas: [], porCom: {}, total: 0, nomCom: nomCom }; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin || !x.trabajador || String(x.trabajador).replace(/^t/, '') !== String(pid)) return;
       var mi = minTurno(x); if (!mi) return;
@@ -1914,7 +2000,7 @@
       if (pestana !== 'horas' || yoPinto !== infPinta) return;
       zona.innerHTML = '';
       var r = resumenHoras(d, m);
-      var coms = (d.comunidades || []).filter(function (x) { return x.activo !== false && r.com[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
+      var coms = (d.comunidades || []).filter(function (x) { return r.com[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
       var pers = (d.trabajadores || []).filter(function (x) { return r.per[x.id]; }).sort(function (a, b) { return a.nombre.localeCompare(b.nombre, 'es'); });
       if (!coms.length) { zona.appendChild(h('div', { clase: 'card vacio', id: 'horas-vacio', texto: 'No hay turnos en ' + nombreMes(m).toLowerCase() + '.' })); return; }
       var fila = function (nombre, sub, der, rojo) { return h('div', { clase: 'hm-f' }, h('div', { clase: 'hm-n' }, h('b', { texto: nombre }), sub ? h('small', { clase: rojo ? 'mal' : '', texto: sub }) : null), h('span', { clase: 'hm-h', texto: der })); };
@@ -2034,7 +2120,7 @@
     var fin = finMes(m), r = { per: {}, inc: [], fest: [] };
     var fest = {}; (d.festivos || []).forEach(function (f) { if (f.activo !== false) { fest[f.fecha] = true; if (f.fecha >= m && f.fecha <= fin) r.fest.push(f.fecha); } });
     r.fest.sort();
-    var cu; try { cu = CU.construir(d, m, fin); } catch (e) { B.notar(e); cu = { turnos: [] }; }
+    var cu; try { cu = CU.construir(d, m, fin, { archivadas: true }); } catch (e) { B.notar(e); cu = { turnos: [] }; }
     cu.turnos.forEach(function (x) {
       if (x.fecha < m || x.fecha > fin || !x.trabajador) return;
       var dur = minTurno(x); if (!dur) return;
@@ -2180,7 +2266,7 @@
     var av = $('aviso'); if (av) av.hidden = true;
     var bDes = desh ? h('button', { type: 'button', clase: 'sg-d', id: 'deshacer-turno', texto: 'Deshacer', onclick: async function () {
       bDes.disabled = true;
-      try { await desh(); quitarSiguiente(); } catch (e) { bDes.disabled = false; alert(B.mensaje(e)); }
+      try { await desh(); quitarSiguiente(); } catch (e) { bDes.disabled = false; if (!yaAvisado(e)) alert(B.mensaje(e)); }
     } }) : null;
     var caja = h('div', { clase: 'siguiente', id: 'siguiente', role: 'status' },
       h('p', { clase: 'sg-t', texto: texto }),
@@ -2452,11 +2538,11 @@
           var lst = [t.id];
           if (CONFIRMAR_CADA_DIA) { lst = await confirmarDias(lst, id, com); if (!lst.length) { si.disabled = false; return; } }
           var previos = previosDe(lst);
-          await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: Number(id) });
+          await guardarTurnos(lst, Number(id), previos || previosDe(lst), t);
           await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'si' }).catch(function () {});
           var txt = CONFIRMAR_CADA_DIA ? textoHecho(lst, id) : 'Turno guardado.';
           quedarEnSuDia(t); await hecho(txt);
-          if (SIGUIENTE_HUECO || DESHACER) ofrecerSiguiente(txt, t, deshacerCon(previos, t));
+          if (SIGUIENTE_HUECO || DESHACER) ofrecerSiguiente(txt, t, deshacerCon(previos, t, id));
         } catch (x) { err.textContent = B.mensaje(x); err.hidden = false; si.disabled = false; }
       } });
       var no = h('button', { type: 'button', clase: 'esp-no', 'data-id': id, texto: 'Dijo que no', onclick: async function () {
@@ -2464,7 +2550,7 @@
         try {
           // Era de Pedro y ya no se espera a nadie más: sin cubrir (antes que nada, para que nunca parezca cubierto).
           var suelta = dueno && es.length === 1;
-          if (suelta) await B.llamar('cambiar_turnos_dia_turnos', { p_ids: [t.id], p_trabajador: null });
+          if (suelta) await guardarTurnos([t.id], null, previosDe([t.id]), t);
           await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: Number(id), p_estado: 'no' });
           U.avisar(pila + ' no puede. ' + (dueno && !suelta ? 'Sigue esperando a los demás.' : 'Elija a otra persona.'));
           quedarEnSuDia(t); await recargar();
@@ -2509,7 +2595,7 @@
     return h('div', { clase: 'esp-caja sobria suelto', id: 'esp-suelto' },
       h('p', { clase: 'esp-tit', texto: 'Este turno está sin cubrir' }),
       h('p', { clase: 'esp-sigue', texto: 'Ya no lo tiene ' + pilaDe(id) + '. Elija abajo a otra persona.' }), err,
-      botonSiViene(t, id, err, async function () { await B.llamar('cambiar_turnos_dia_turnos', { p_ids: [t.id], p_trabajador: Number(id) }); }));
+      botonSiViene(t, id, err, async function () { await guardarTurnos([t.id], Number(id), previosDe([t.id]), t); }));
   }
   function mostrarAvisar(b, id, t, com) {
     var viejo = document.getElementById('avisar'); if (viejo) viejo.remove();
@@ -2740,7 +2826,7 @@
     if (telefonos) pintar(); else cargarTelefonos().then(pintar);
     return caja;
   }
-  var ESTA_DE = { 'Vacaciones': 'Está de vacaciones', 'Baja': 'Está de baja', 'Permiso': 'Está de permiso',
+  var ESTA_DE = { 'Ya no está': 'Ya no trabaja aquí', 'Vacaciones': 'Está de vacaciones', 'Baja': 'Está de baja', 'Permiso': 'Está de permiso',
     'Asuntos propios': 'Tiene asuntos propios', 'Formación': 'Está en formación', 'Otra ausencia': 'Está ausente',
     'Permiso sin sueldo': 'Está de permiso sin sueldo', 'Falta sin justificar': 'Falta sin justificar' };
   // v0.23 (Carlos, 20 dic: «al frente del nombre una barra… la cantidad de horas que ha trabajado ese mes, para que
@@ -2753,7 +2839,7 @@
     var m = fecha.slice(0, 8) + '01', ini = m < datos.desde ? datos.desde : m, fin = finMes(m), r = {};
     if (fin > datos.hasta) fin = datos.hasta;
     if (fin < ini) return r;
-    var cu; try { cu = CU.construir(datos, ini, fin); } catch (e) { B.notar(e); return r; }
+    var cu; try { cu = CU.construir(datos, ini, fin, { archivadas: true }); } catch (e) { B.notar(e); return r; }
     cu.turnos.forEach(function (x) {
       if (!x.trabajador || !x.desde || !x.hasta) return;
       var d = (minutosHora(x.hasta) - minutosHora(x.desde) + 1440) % 1440 || 1440;
@@ -2779,12 +2865,13 @@
     });
     return ok && lst.length ? r : null;
   }
-  function deshacerCon(previos, t) {
+  function deshacerCon(previos, t, puesto) {
     if (!DESHACER || !previos) return null;
     return async function () {
       var grupos = {};
       Object.keys(previos).forEach(function (id) { var k = previos[id] == null ? '' : String(previos[id]); (grupos[k] = grupos[k] || []).push(Number(id)); });
-      for (var k in grupos) await B.llamar('cambiar_turnos_dia_turnos', { p_ids: grupos[k], p_trabajador: k ? Number(k) : null });
+      var ahora = {}; Object.keys(previos).forEach(function (id) { ahora[id] = puesto ? Number(puesto) : null; });
+      for (var k in grupos) await guardarTurnos(grupos[k], k ? Number(k) : null, ahora, t);
       quedarEnSuDia(t); await hecho(Object.keys(previos).length === 1 ? 'Deshecho. El turno queda como estaba.' : 'Deshecho. Los turnos quedan como estaban.');
     };
   }
@@ -2929,7 +3016,7 @@
     if (!r) return;
     try {
       if (r === 'persona') {
-        await B.llamar('cambiar_turnos_dia_turnos', { p_ids: [t.id], p_trabajador: null });
+        await guardarTurnos([t.id], null, previosDe([t.id]), t);
         quedarEnSuDia(t); await recargar();
         elegirPersonaTurno(turnoAhora(t), com, id);
         return;
@@ -2941,7 +3028,7 @@
         await B.llamar('recuperar_turnos_dia_turnos', { p_ids: [t.id] });
         irASuDia(t); await hecho('Deshecho. El turno queda como estaba.');
       });
-    } catch (e) { alert(B.mensaje(e)); }
+    } catch (e) { if (!yaAvisado(e)) alert(B.mensaje(e)); }
   }
   // «‹ Volver» del turno: con el correo de un acceso a medio escribir, pregunta antes (como «Atrás»).
   function cerrarTurno() {
@@ -3045,14 +3132,14 @@
           if (!lst.length) { guardar.disabled = false; return; }
         }
         var previos = previosDe(lst);
-        await B.llamar('cambiar_turnos_dia_turnos', { p_ids: lst, p_trabajador: elegido ? Number(elegido) : null });
+        await guardarTurnos(lst, elegido ? Number(elegido) : null, previos, t);
         if (ESPERAR_RESPUESTA && elegido && esperasDe(t.id).length && lst.indexOf(t.id) >= 0) {
           var esElegido = esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === elegido; });
           await B.llamar('cerrar_espera_turnos', { p_turno: Number(t.id), p_trabajador: esElegido ? Number(elegido) : null, p_estado: esElegido ? 'si' : 'cubierto' }).catch(function () {});
         }
         var txtH = CONFIRMAR_CADA_DIA ? textoHecho(lst, elegido) : lst.length === 1 ? 'Turno guardado.' : lst.length + ' turnos guardados.';
         quedarEnSuDia(t); await hecho(txtH);
-        if ((SIGUIENTE_HUECO || DESHACER) && puede('editar_cuadrante')) ofrecerSiguiente(txtH, t, deshacerCon(previos, t));
+        if ((SIGUIENTE_HUECO || DESHACER) && puede('editar_cuadrante')) ofrecerSiguiente(txtH, t, deshacerCon(previos, t, elegido));
       } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
       guardar.disabled = false; rotular();
     } });
@@ -3528,6 +3615,7 @@
   function motivoFalta(t) {
     if (!NOVEDADES || !t.sustituye_a) return '';
     var a = (datos.cambios || []).filter(function (c) { return c.tipo === 'ausencia' && 't' + c.trabajador_id === t.sustituye_a && c.desde <= t.fecha && t.fecha <= c.hasta; })[0];
+    if (!a) { var tr = porId(datos.trabajadores || [], t.sustituye_a.slice(1)); if (tr && !tr.activo) return ' · Ya no está'; }
     return a ? ' · ' + NOV[novDe(a)][0] : '';
   }
   function novedades() { return (datos.cambios || []).filter(function (c) { return c.tipo === 'ausencia'; }); }
@@ -3709,7 +3797,8 @@
   // Después de «Usar el horario habitual»: quién no puede por una novedad y qué turnos quedan sin cubrir.
   function avisoNovedades(ini, fin, cid) {
     var ts = CU.construir(datos, ini, fin).turnos.filter(function (t) { return t.id && t.sustituye_a && (!cid || t.comunidad === cid); });
-    if (!ts.length) return;
+    var sol = solapesEntre(ini, fin).filter(function (x) { return !cid || x.a.comunidad === cid || x.b.comunidad === cid; });
+    if (!ts.length && !sol.length) return;
     var por = {}, orden = [];
     ts.forEach(function (t) { if (!por[t.sustituye_a]) { por[t.sustituye_a] = []; orden.push(t.sustituye_a); } por[t.sustituye_a].push(t); });
     var lst = h('div', { clase: 'card lst nov-turnos' });
@@ -3718,10 +3807,16 @@
       lst.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('b', { texto: nombreTra(k.slice(1)) }),
         h('span', { texto: (m ? m + ' · ' : '') + lista.length + (lista.length === 1 ? ' turno' : ' turnos') + ' (' + (lista.length === 1 ? U.diaMesC(lista[0].fecha) : U.rangoDias(lista[0].fecha, lista[lista.length - 1].fecha).replace(/^Del /, 'del ')) + ')' }))));
     });
-    U.abrirHoja('Revise las novedades', h('div', { clase: 'cm-hoja', id: 'aviso-novedades' },
-      h('p', { clase: 'nov-aviso', role: 'alert' }, ic('alerta', 18), h('span', { texto: ts.length === 1 ? '1 turno queda sin cubrir porque la persona habitual tiene una novedad.' : ts.length + ' turnos quedan sin cubrir porque la persona habitual tiene una novedad.' })),
-      lst,
-      h('p', { clase: 'nota', texto: 'Salen en rojo, «Sin cubrir». Tóquelos para elegir quién los hace: primero salen los que están libres.' }),
+    var lsol = h('div', { clase: 'card lst nov-turnos', id: 'aviso-solapes' }), pares = {};
+    sol.forEach(function (x) { var k = x.id + '|' + [x.a.comunidad, x.b.comunidad].sort().join('|'); (pares[k] = pares[k] || []).push(x); });
+    Object.keys(pares).forEach(function (k) { var l = pares[k], x = l[0];
+      lsol.appendChild(h('div', { clase: 'f' }, h('div', { clase: 't' }, h('b', { texto: nombreTra(x.id) }), h('span', { texto: (l.length === 1 ? 'El ' : l.length + ' días. El primero, el ') + U.diaMesC(x.b.fecha) + ': ' + sitioHora(x.a) + ' y ' + sitioHora(x.b) })))); });
+    if (sol.length && $('aviso')) $('aviso').hidden = true;   // que no tape la lista
+    U.abrirHoja(ts.length ? 'Revise las novedades' : 'Revise los turnos', h('div', { clase: 'cm-hoja', id: 'aviso-novedades' },
+      sol.length ? [h('p', { clase: 'nov-aviso', role: 'alert' }, ic('alerta', 18), h('span', { texto: 'Hay personas en dos sitios a la vez.' })), lsol, ts.length ? null : h('p', { clase: 'nota', texto: 'Si no es correcto, toque el turno en el mes y ponga a otra persona.' })] : null,
+      !ts.length ? null : h('p', { clase: 'nov-aviso', role: 'alert' }, ic('alerta', 18), h('span', { texto: ts.length === 1 ? '1 turno queda sin cubrir porque la persona habitual tiene una novedad.' : ts.length + ' turnos quedan sin cubrir porque la persona habitual tiene una novedad.' })),
+      ts.length ? lst : null,
+      !ts.length ? null : h('p', { clase: 'nota', texto: 'Salen en rojo, «Sin cubrir». Tóquelos para elegir quién los hace: primero salen los que están libres.' }),
       h('button', { type: 'button', clase: 'btn', texto: 'Entendido', onclick: U.cerrarHoja })));
   }
 
@@ -3822,7 +3917,36 @@
       }
     };
   }
+  // v0.95 · Archivar pregunta el último día: hasta ese día, todo cuenta (también en los informes); después, no.
+  function hojaArchivar(x, persona) {
+    var hoy = U.hoy(), dia = entrada('ultimo', hoy, 'date', { min: CU.sumar(hoy, -366), max: persona ? CU.sumar(hoy, 366) : hoy });
+    var nota = h('p', { clase: 'nov-aviso', role: 'alert', id: 'archivar-aviso' }), txt = h('span');
+    nota.appendChild(ic('alerta', 18)); nota.appendChild(txt);
+    var siempre = persona ? (datos.puestos || []).filter(function (p) { return Object.keys(p.personas || {}).some(function (k) { return String(p.personas[k]) === String(x.id); }); }) : [];
+    var donde = []; siempre.forEach(function (p) { var n = nombreCom(p.comunidad_id); if (donde.indexOf(n) < 0) donde.push(n); });
+    function despues() { return (datos.dia || []).filter(function (d) { return String(persona ? d.trabajador_id : d.comunidad_id) === String(x.id) && d.fecha > (dia.value || hoy) && d.fecha >= hoy; }).length; }
+    function ver() {
+      var n = despues(); nota.hidden = !n;
+      txt.textContent = persona ? (n === 1 ? 'Tiene 1 turno después de ese día. Quedará sin cubrir.' : 'Tiene ' + n + ' turnos después de ese día. Quedarán sin cubrir.')
+        : (n === 1 ? 'Tiene 1 turno después de ese día. Dejará de salir.' : 'Tiene ' + n + ' turnos después de ese día. Dejarán de salir.');
+    }
+    dia.addEventListener('input', ver); dia.addEventListener('change', ver); ver();
+    U.abrirHoja(persona ? '¿Archivar a ' + x.nombre + '?' : '¿Archivar ' + x.nombre + '?', h('div', { id: 'archivar' }, formulario([
+      campo(persona ? 'Su último día de trabajo' : 'Último día de servicio', dia, persona ? 'Sus horas hasta ese día siguen en los informes.' : 'Sus turnos hasta ese día siguen en los informes.'), nota,
+      donde.length ? h('p', { clase: 'nota', texto: 'Está en los turnos de siempre de ' + listaNombres(donde) + '. Al rellenar otro mes, esos turnos saldrán sin cubrir hasta que ponga a otra persona.' }) : null,
+      h('p', { clase: 'nota', texto: 'No se borra nada: si la recupera, todo vuelve como estaba.' + (persona ? ' Si entra en la app, dejará de poder entrar.' : '') })
+    ], 'Archivar', async function () {
+      if (!dia.value) throw new Error('FALTAN_DATOS');
+      var n = persona ? despues() : 0;
+      var p = { id: x.id, nombre: x.nombre, alias: x.alias, activo: false, baja_desde: dia.value };
+      if (!persona) p.direccion = x.direccion;
+      await B.llamar(persona ? 'guardar_trabajador_turnos' : 'guardar_comunidad_turnos', { p: p });
+      horasCache = {};
+      await hecho('Archivada.' + (n ? (n === 1 ? ' 1 turno queda sin cubrir.' : ' ' + n + ' turnos quedan sin cubrir.') : ''));
+    }, h('button', { type: 'button', clase: 'btn sec', id: 'archivar-no', texto: 'Cancelar', onclick: U.cerrarHoja }))));
+  }
   async function archivarComunidad(x) {
+    if (x.activo && PREGUNTAS_HOJA) { hojaArchivar(x, false); return; }
     if (x.activo && !(await preguntar({ titulo: '¿Archivar ' + x.nombre + '?', texto: 'Deja de salir en el cuadrante. No se borra nada.', si: 'Archivar', peligro: true }, 'Al archivarlo deja de salir en el cuadrante y en las respuestas. No se borra nada. ¿Archivar?'))) return;
     try { await B.llamar('guardar_comunidad_turnos', { p: { id: x.id, nombre: x.nombre, direccion: x.direccion, alias: x.alias, activo: !x.activo } }); await hecho(x.activo ? 'Archivado.' : 'Recuperado.'); }
     catch (e) { alert(B.mensaje(e)); }
@@ -3961,7 +4085,8 @@
     function fila(t) {
       var b = h('button', { type: 'button', clase: 'f p' + (t.activo ? '' : ' apagada'), onclick: function () { if (editar) formPersona(t); } },
         h('span', { clase: 'ava', texto: U.iniciales(t.nombre) }),
-        h('div', { clase: 't' }, h('b', { texto: t.nombre }), (t.alias || []).length ? h('span', { texto: 'También: ' + t.alias.join(', ') }) : null));
+        h('div', { clase: 't' }, h('b', { texto: t.nombre }), (t.alias || []).length ? h('span', { texto: 'También: ' + t.alias.join(', ') }) : null,
+          !t.activo && t.baja_desde ? h('span', { texto: (t.baja_desde >= U.hoy() ? 'Trabaja hasta el ' : 'Hasta el ') + U.diaMesC(t.baja_desde) + (t.baja_desde.slice(0, 4) !== U.hoy().slice(0, 4) ? ' ' + t.baja_desde.slice(0, 4) : '') }) : null));
       if (!(WA_PERSONA && AVISAR_CONSERJE && editarTel() && t.activo)) return b;
       var caja = h('div', { clase: 'cl-tel' }); icoTel(t, caja); cajasTel.push([t, caja]);
       return h('div', { clase: 'f pf' }, b, caja);
@@ -3974,6 +4099,7 @@
     if (AVISAR_CONSERJE && editarTel() && telefonos == null) { cargarTelefonos().then(function () { formPersona(x); }); return; }
     var telAntes = x && telefonos ? (telefonos[String(x.id)] || '') : '';
     var archivar = x ? h('button', { type: 'button', clase: 'btn ' + (x.activo ? 'peligro' : 'sec'), texto: x.activo ? 'Archivar' : 'Recuperar', onclick: async function () {
+      if (x.activo && PREGUNTAS_HOJA) { hojaArchivar(x, true); return; }
       if (x.activo && !(await preguntar({ titulo: '¿Archivar a ' + x.nombre + '?', texto: 'Deja de salir en el cuadrante. No se borra nada.', si: 'Archivar', peligro: true }, 'Al archivarla deja de salir en el cuadrante. No se borra nada. ¿Archivar?'))) return;
       try { await B.llamar('guardar_trabajador_turnos', { p: { id: x.id, nombre: x.nombre, alias: x.alias, activo: !x.activo } }); await hecho(x.activo ? 'Archivada.' : 'Recuperada.'); }
       catch (e) { alert(B.mensaje(e)); }
@@ -4041,7 +4167,8 @@
       var r = rolDe(m.rol_id);
       var nombreRol = m.es_dueno ? 'Dueño' : r ? r.nombre : 'Sin rol';
       var cl = !m.activo ? 'mal' : m.es_dueno ? 'm' : r && r.permisos.length === 1 && r.permisos[0] === 'mis_turnos' ? 'ok' : 'g';
-      var desc = !m.activo ? 'Sin acceso · ' + m.email : descripcionRol(r && r.permisos, m.es_dueno) + (m.trabajador_id && datos.trabajadores.length && nombreTra(m.trabajador_id) !== m.nombre ? ' · es ' + nombreTra(m.trabajador_id) : '');
+      var tr = m.trabajador_id && porId(datos.trabajadores, m.trabajador_id), ida = tr && !tr.activo && tr.baja_desde && tr.baja_desde < U.hoy() && r && r.permisos.length === 1 && r.permisos[0] === 'mis_turnos';
+      var desc = !m.activo ? 'Sin acceso · ' + m.email : ida ? 'Archivada en Personas: ya no entra' : descripcionRol(r && r.permisos, m.es_dueno) + (m.trabajador_id && datos.trabajadores.length && nombreTra(m.trabajador_id) !== m.nombre ? ' · es ' + nombreTra(m.trabajador_id) : '');
       return h('button', { type: 'button', clase: 'f p' + (m.activo ? '' : ' apagada'), onclick: function () { if (!m.es_dueno && !m.yo) formMiembro(m, roles); else U.avisar(m.yo ? 'Es su cuenta.' : 'El dueño puede todo.'); } },
         h('span', { clase: 'ava', texto: m.sinNombre ? String(m.email || '?').charAt(0).toUpperCase() : U.iniciales(m.nombre) }),
         h('div', { clase: 't' }, h('b', { clase: m.sinNombre ? 'sin-nombre' : '', texto: m.nombre + (m.yo ? ' (usted)' : '') }), h('span', { texto: m.sinNombre && m.activo ? m.email + ' · ' + desc : desc })),
@@ -4087,12 +4214,17 @@
     return datos.trabajadores.filter(function (t) { return t.activo || String(t.id) === String(libreDe); }).map(function (t) { return [t.id, t.nombre]; });
   }
   // Da el acceso y manda el correo para la contraseña; devuelve lo que hay que decir.
+  // El correo para poner la contraseña, al enlace de la empresa. Devuelve el motivo si no salió.
+  async function correoContrasena(email) {
+    var slug = yo.empresa && yo.empresa.slug;
+    var envio = await B.cliente.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' + (slug ? '?e=' + slug : '') }).catch(function (e) { return { error: e }; });
+    return envio.error ? B.mensaje(envio.error) : '';
+  }
   async function darAccesoA(correo, rol, persona, nombre) {
     var email = B.limpiarCorreo(correo);
     await B.llamar('dar_acceso_turnos', { p: { email: email, rol_id: rol, trabajador_id: persona || null, nombre: persona ? null : nombre || null } });
-    var slug = yo.empresa && yo.empresa.slug;
-    var envio = await B.cliente.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' + (slug ? '?e=' + slug : '') }).catch(function (e) { return { error: e }; });
-    return envio.error ? 'Acceso creado, pero el correo no salió (' + B.mensaje(envio.error) + '). Puede usar «He olvidado mi contraseña» al entrar.'
+    var fallo = await correoContrasena(email);
+    return fallo ? 'Acceso creado, pero el correo no salió (' + fallo + '). Puede usar «He olvidado mi contraseña» al entrar.'
       : 'Acceso creado. Le hemos enviado el correo para poner su contraseña.';
   }
   function formDarAcceso(roles) {
@@ -4129,16 +4261,26 @@
     var activo = h('input', { type: 'checkbox', name: 'activo' }); activo.checked = m.activo;
     var antesNom = m.sinNombre ? '' : m.nombre;
     var nomIn = NOMBRE_MIEMBRO ? entrada('nombre_miembro', antesNom, 'text', { maxlength: 60, placeholder: 'Nombre y apellido' }) : null;
+    // v0.95: el correo se puede corregir (mal escrito, o porque ha cambiado). El acceso pasa entero al correo nuevo.
+    var correo = entrada('correo', m.email, 'email', { inputmode: 'email', autocapitalize: 'none', spellcheck: 'false' });
     U.abrirHoja(m.sinNombre ? m.email : m.nombre, formulario([
-      h('p', { clase: 'nota', style: 'padding:4px 0 0', texto: m.email }),
       nomIn ? campo('Su nombre', nomIn) : null,
       h('div', { clase: 'campo' }, h('span', { texto: '¿Qué puede hacer?' }), r.caja),
       campo('¿Quién es en el cuadrante?', persona),
+      campo('Su correo', correo, 'Si lo cambia, entrará con el nuevo y dejará de entrar con el de antes.'),
       h('label', { clase: 'opcion', style: 'margin-top:16px' }, h('div', {}, h('b', { texto: 'Puede entrar' }), h('span', { texto: 'Si lo quita, no podrá entrar. No se borra nada.' })), activo)
     ], 'Guardar', async function () {
       if (nomIn && nomIn.value.trim() && nomIn.value.trim() !== antesNom) await B.llamar('nombre_miembro_turnos', { p_id: m.id, p_nombre: nomIn.value.trim() });
       await B.llamar('guardar_miembro_turnos', { p: { id: m.id, rol_id: r.valor(), trabajador_id: persona.value || null, activo: activo.checked } });
-      U.cerrarHoja(); U.avisar('Guardado.'); pintar();
+      var nuevo = B.limpiarCorreo(correo.value), txt = 'Guardado.';
+      if (nuevo && nuevo !== String(m.email).toLowerCase()) {
+        await B.llamar('corregir_correo_turnos', { p_id: m.id, p_email: nuevo });
+        if (activo.checked) {
+          var fallo = await correoContrasena(nuevo);
+          txt = fallo ? 'Correo cambiado, pero el mensaje no salió (' + fallo + '). Puede usar «He olvidado mi contraseña» al entrar.' : 'Correo cambiado. Le hemos enviado el mensaje para poner su contraseña.';
+        } else txt = 'Correo cambiado.';
+      }
+      U.cerrarHoja(); U.avisar(txt); pintar();
     }));
     void rolActual;
   }

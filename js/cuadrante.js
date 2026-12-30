@@ -63,7 +63,14 @@
     return lista;
   }
 
-  function construir(datos, desde, hasta) {
+  // v0.95 · Archivadas: se sabe su último día (baja_desde). Los turnos de una persona después de ese día quedan sin cubrir
+  // («le tocaba a…»; si se recupera, vuelven solos). Los de una comunidad hasta ese día cuentan en los informes, que piden
+  // op.archivadas; en las demás pantallas una comunidad archivada no sale.
+  function construir(datos, desde, hasta, op) {
+    var conArchivadas = !!(op && op.archivadas), finCom = {}, finTra = {};
+    (datos.comunidades || []).forEach(function (c) { if (c.activo === false && c.baja_desde) finCom['c' + c.id] = c.baja_desde; });
+    (datos.trabajadores || []).forEach(function (t) { if (t.activo === false && t.baja_desde) finTra['t' + t.id] = t.baja_desde; });
+    function yaNoEsta(tra, k) { return !!finTra[tra] && k > finTra[tra]; }
     var idCom = function (id) { return 'c' + id; }, idTra = function (id) { return 't' + id; };
     var comunidades = (datos.comunidades || []).map(function (c) {
       return { id: idCom(c.id), nombre: c.nombre, alias: aliasDe(c.nombre, c.alias, false), direccion: c.direccion || '', activo: c.activo !== false };
@@ -73,7 +80,7 @@
     });
     // Una comunidad archivada no sale ni en las respuestas ni en el cuadrante.
     var activas = {};
-    comunidades = comunidades.filter(function (c) { if (c.activo) activas[c.id] = true; return c.activo; });
+    comunidades = comunidades.filter(function (c) { if (c.activo || (conArchivadas && finCom[c.id])) activas[c.id] = true; return activas[c.id]; });
     var cambios = (datos.cambios || []).filter(function (c) { return !c.comunidad_id || activas[idCom(c.comunidad_id)]; });
 
     // 1) El cuadrante de siempre.
@@ -111,6 +118,7 @@
     });
     turnos.forEach(function (t) {
       if (!t.trabajador) return;
+      if (yaNoEsta(t.trabajador, t.fecha)) { t.sustituye_a = t.trabajador; t.trabajador = null; return; }
       for (var i = 0; i < ausencias.length; i++) {
         var a = ausencias[i];
         if (a.trabajador === t.trabajador && a.desde <= t.fecha && t.fecha <= a.hasta) { t.sustituye_a = t.trabajador; t.trabajador = null; return; }
@@ -121,6 +129,7 @@
     cambios.filter(function (c) { return c.tipo === 'cubre' || c.tipo === 'extra'; }).forEach(function (c) {
       var com = idCom(c.comunidad_id), quien = idTra(c.trabajador_id);
       cadaDia(c, function (k) {
+        if (yaNoEsta(quien, k)) return;
         var t = buscar(k, com, c.franja);
         // «Cubre» solo cambia quién hace un turno que existe ese día; «extra» añade uno (o llena un hueco).
         if (t && (c.tipo === 'cubre' || !t.trabajador)) {
@@ -140,6 +149,7 @@
       var t = { fecha: d.fecha, comunidad: idCom(d.comunidad_id), franja: franjaDeHora(d.desde, d.hasta),
         trabajador: d.trabajador_id ? idTra(d.trabajador_id) : null, sustituye_a: null,
         desde: hora(d.desde), hasta: hora(d.hasta), id: d.id, puesto: d.puesto_id || null, nombre: nombrePuesto[d.puesto_id] || null };
+      if (yaNoEsta(t.trabajador, t.fecha)) { t.sustituye_a = t.trabajador; t.trabajador = null; }
       for (var i = 0; i < ausencias.length; i++) {
         var a = ausencias[i];
         if (t.trabajador && a.trabajador === t.trabajador && a.desde <= t.fecha && t.fecha <= a.hasta) { t.sustituye_a = t.trabajador; t.trabajador = null; break; }
@@ -147,6 +157,7 @@
       turnos.push(t);
     });
 
+    if (conArchivadas) turnos = turnos.filter(function (t) { return !finCom[t.comunidad] || t.fecha <= finCom[t.comunidad]; });
     turnos.sort(function (a, b) {
       return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (ORDEN[a.franja] - ORDEN[b.franja]) || ordenHora(a.desde) - ordenHora(b.desde);
     });
