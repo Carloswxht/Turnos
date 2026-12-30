@@ -30,6 +30,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-28-turnos-errores.sql', { cwd: RAIZ });   // v0.81
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-29-turnos-telefono-comunidad.sql', { cwd: RAIZ });   // v0.83
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-29-turnos-preguntar-app.sql', { cwd: RAIZ });   // v0.89
+  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_app -f datos/cambios/2026-12-30-turnos-una-pregunta.sql', { cwd: RAIZ });   // v0.89
   const db = new Client({ database: 'turnos_app' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);

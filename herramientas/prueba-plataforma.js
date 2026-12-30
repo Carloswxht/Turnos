@@ -38,6 +38,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-13-turnos-enlaces.sql', { cwd: RAIZ });
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-13-turnos-roles.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-29-turnos-preguntar-app.sql', { cwd: RAIZ });   // v0.89 (después de los roles)
+  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-30-turnos-una-pregunta.sql', { cwd: RAIZ });   // v0.89 (después de los roles)
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-19-turnos-manifiesto.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   for (const f of ['2026-12-19-turnos-icono', '2026-12-27-turnos-logo']) execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/' + f + '.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const llamadas = [], correos = [];

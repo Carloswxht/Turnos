@@ -31,6 +31,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-28-turnos-errores.sql', { cwd: RAIZ });   // v0.81
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-29-turnos-telefono-comunidad.sql', { cwd: RAIZ });   // v0.83
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-29-turnos-preguntar-app.sql', { cwd: RAIZ });   // v0.89
+  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-30-turnos-una-pregunta.sql', { cwd: RAIZ });   // v0.89
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -594,7 +595,8 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       await d.click('#esp-viene'); await d.waitForTimeout(1200);
       if (await enBase() !== 'Ana Uno' || await abiertas() !== 0) mal('alFinalViene', [await enBase(), await abiertas()]);
       // Dos personas: la primera dice que no y se sigue esperando a la otra; el turno sigue siendo de Ana.
-      await abrirAna(); await escribir(0); await d.waitForTimeout(500); await escribir(1); await fuera(); await d.waitForTimeout(600);
+      await abrirAna(); await escribir(0); await d.waitForTimeout(500);
+      await d.evaluate(() => { window.TURNOS_VARIAS_PREGUNTAS = true; }); await escribir(1); await d.evaluate(() => { window.TURNOS_VARIAS_PREGUNTAS = false; }); /* v0.91: ya no se puede; quedan esperas de antes */ await fuera(); await d.waitForTimeout(600);
       await abrirAna(); await d.waitForSelector('#esperas');
       await d.locator('#esperas .esp-no').first().click(); await d.waitForTimeout(1200);
       p77.unNo = [await enBase(), await abiertas(), await d.locator('#esperas').count(), await d.locator('#esp-suelto').count()];
