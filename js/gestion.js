@@ -2329,6 +2329,9 @@
   // v0.92 (Carlos, 30 dic: «no veo en la app pregunte por la aplicación»; el conserje no tenía acceso): si la persona elegida
   // está libre pero no puede contestar por la app, se dice, y quien lleva el equipo le da acceso ahí mismo. En false, nada.
   var AVISO_SIN_APP = true;
+  // v0.93 (Carlos: «Permite que el acceso lo dé también el rol de administración»): solo a conserjes y limpiadoras; el resto
+  // del equipo sigue siendo del dueño (lo decide la base). En false, solo quien lleva el equipo.
+  var ACCESO_ADMIN = true;
   function soloUna() { return UNA_PREGUNTA && !window.TURNOS_VARIAS_PREGUNTAS; }
   async function leerPreguntas() {
     var r = await B.llamar('preguntas_app_turnos').catch(function () { return null; });
@@ -2649,18 +2652,18 @@
     }
     // «Ana aún no tiene acceso…» y, para quien lleva el equipo, darle acceso sin salir del turno.
     function sinAcceso(pila) {
-      var lleva = puede('gestionar_equipo');
-      var c = h('div', { clase: 'av-sinapp', id: 'av-sinapp' }, h('p', { texto: pila + ' aún no tiene acceso a la app' + (lleva ? '. Con acceso, podrá preguntarle por ahí.' : '. Para preguntarle por ahí, pida al dueño que se lo dé.') }));
-      if (!lleva) return c;
+      var lleva = puede('gestionar_equipo'), da = lleva || ACCESO_ADMIN && puede('editar_cuadrante');
+      var c = h('div', { clase: 'av-sinapp', id: 'av-sinapp' }, h('p', { texto: pila + ' aún no tiene acceso a la app' + (da ? '. Con acceso, podrá preguntarle por ahí.' : '. Para preguntarle por ahí, pida al dueño que se lo dé.') }));
+      if (!da) return c;
       var er = h('p', { clase: 'err', hidden: true, role: 'alert' });
       var bt = h('button', { type: 'button', clase: 'av-dar', id: 'av-dar', onclick: async function () {
         bt.disabled = true; er.hidden = true;
-        var eq; try { eq = await B.llamar('equipo_turnos'); } catch (e) { er.textContent = B.mensaje(e); er.hidden = false; bt.disabled = false; return; }
+        var ac; try { ac = await B.llamar('acceso_persona_turnos', { p_trabajador: Number(id) }); } catch (e) { er.textContent = B.mensaje(e); er.hidden = false; bt.disabled = false; return; }
         if (!caja.isConnected) return;
-        var ya = eq.miembros.filter(function (m) { return String(m.trabajador_id) === String(id); })[0];
-        var roles = eq.roles.filter(function (r) { return r.activo && r.permisos.length === 1 && r.permisos[0] === 'mis_turnos'; });
-        if (ya || !roles.length) {   // ya tiene cuenta (apagada o con otro rol): se arregla en Equipo, no se crea otra
-          er.textContent = ya ? pila + ' ya tiene cuenta (' + ya.email + '), pero ' + (ya.activo ? 'su rol no recibe preguntas' : 'está sin acceso') + '. Cámbielo en Ajustes → Equipo.' : 'No hay ningún rol de conserje en uso. Mírelo en Ajustes → Equipo.';
+        var roles = ac.roles;
+        if (ac.cuenta === 'si') { await leerPreguntas(); if (caja.isConnected) pintarCaja(); return; }   // se lo acaban de dar desde otro móvil
+        if (ac.cuenta !== 'no' || !roles.length) {   // ya tiene cuenta (apagada o con otro rol): la arregla quien lleva el equipo, no se crea otra
+          er.textContent = (ac.cuenta === 'no' ? 'No hay ningún rol de conserje en uso.' : pila + ' ya tiene cuenta, pero ' + (ac.cuenta === 'apagada' ? 'está sin acceso.' : 'su rol no recibe preguntas.')) + (lleva ? ' Cámbielo en Ajustes → Equipo.' : ' Pida al dueño que lo cambie.');
           er.hidden = false; return;
         }
         var rol = selector('av-rol', roles.map(function (r) { return [r.id, r.nombre]; }), roles[0].id);
@@ -2674,7 +2677,7 @@
             await leerPreguntas(); U.avisar(txt); if (caja.isConnected) pintarCaja();
           } catch (e) { er.textContent = B.mensaje(e); er.hidden = false; ok.disabled = false; f.removeAttribute('data-guardando'); }
         });
-        bt.replaceWith(U.vigilar(f)); correo.focus();
+        bt.replaceWith(U.vigilar(f)); correo.focus({ preventScroll: true }); correo.scrollIntoView({ block: 'center' });
       } }, ic('mas', 18), 'Dar acceso a ' + pila);
       c.appendChild(bt); c.appendChild(er); return c;
     }
