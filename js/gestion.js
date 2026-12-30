@@ -2326,10 +2326,13 @@
   // Ana. Es por turno; a la misma persona se le puede insistir. La base manda (preguntar_uno_turnos), también entre dos
   // móviles. En false, como la v0.90.
   var UNA_PREGUNTA = true;
+  // v0.92 (Carlos, 30 dic: «no veo en la app pregunte por la aplicación»; el conserje no tenía acceso): si la persona elegida
+  // está libre pero no puede contestar por la app, se dice, y quien lleva el equipo le da acceso ahí mismo. En false, nada.
+  var AVISO_SIN_APP = true;
   function soloUna() { return UNA_PREGUNTA && !window.TURNOS_VARIAS_PREGUNTAS; }
   async function leerPreguntas() {
     var r = await B.llamar('preguntas_app_turnos').catch(function () { return null; });
-    datos.preguntas = (r && r.preguntas) || []; datos.conApp = {};
+    datos.preguntas = (r && r.preguntas) || []; datos.conApp = {}; datos.conAppSabe = !!r;
     ((r && r.con_app) || []).forEach(function (id) { datos.conApp[id] = true; });
   }
   function preguntasApp() { return PREGUNTAR_APP && puede('editar_cuadrante') && datos && datos.preguntas || []; }
@@ -2626,8 +2629,9 @@
     // v0.89 · el botón de la app, solo para quien la tiene y está libre a esa hora.
     var yaApp = false;
     function botonApp() {
-      if (!tieneApp(id) || !sePuedeEsperar()) return null;
+      if (!sePuedeEsperar()) return null;
       var pila = pilaDe(id), ocup = disponibilidad(t)[id];
+      if (!tieneApp(id)) return !AVISO_SIN_APP || !PREGUNTAR_APP || !datos.conAppSabe || ocup ? null : sinAcceso(pila);
       if (ocup) return h('p', { clase: 'av-app-no', id: 'av-app-no', texto: ocup.aus ? 'Ese día no está disponible: no se le puede preguntar por la app.' : 'Trabaja a esa hora: no se le puede preguntar por la app.' });
       if (yaApp || esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === String(id) && porApp(e); })) return null;
       var er = h('p', { clase: 'err', hidden: true, role: 'alert' });
@@ -2642,6 +2646,37 @@
         } catch (x) { er.textContent = B.mensaje(x); er.hidden = false; bt.disabled = false; }
       } }, ic('chat', 20), 'Preguntar por la app');
       return h('div', { clase: 'av-app-c' }, bt, h('small', { texto: APP_DEBAJO ? 'Lo verá cuando abra la app. Si acepta, el turno se pone solo.' : 'Si acepta, el turno se le pone solo.' }), er);
+    }
+    // «Ana aún no tiene acceso…» y, para quien lleva el equipo, darle acceso sin salir del turno.
+    function sinAcceso(pila) {
+      var lleva = puede('gestionar_equipo');
+      var c = h('div', { clase: 'av-sinapp', id: 'av-sinapp' }, h('p', { texto: pila + ' aún no tiene acceso a la app' + (lleva ? '. Con acceso, podrá preguntarle por ahí.' : '. Para preguntarle por ahí, pida al dueño que se lo dé.') }));
+      if (!lleva) return c;
+      var er = h('p', { clase: 'err', hidden: true, role: 'alert' });
+      var bt = h('button', { type: 'button', clase: 'av-dar', id: 'av-dar', onclick: async function () {
+        bt.disabled = true; er.hidden = true;
+        var eq; try { eq = await B.llamar('equipo_turnos'); } catch (e) { er.textContent = B.mensaje(e); er.hidden = false; bt.disabled = false; return; }
+        if (!caja.isConnected) return;
+        var ya = eq.miembros.filter(function (m) { return String(m.trabajador_id) === String(id); })[0];
+        var roles = eq.roles.filter(function (r) { return r.activo && r.permisos.length === 1 && r.permisos[0] === 'mis_turnos'; });
+        if (ya || !roles.length) {   // ya tiene cuenta (apagada o con otro rol): se arregla en Equipo, no se crea otra
+          er.textContent = ya ? pila + ' ya tiene cuenta (' + ya.email + '), pero ' + (ya.activo ? 'su rol no recibe preguntas' : 'está sin acceso') + '. Cámbielo en Ajustes → Equipo.' : 'No hay ningún rol de conserje en uso. Mírelo en Ajustes → Equipo.';
+          er.hidden = false; return;
+        }
+        var rol = selector('av-rol', roles.map(function (r) { return [r.id, r.nombre]; }), roles[0].id);
+        var correo = entrada('av-correo', '', 'email', { id: 'av-correo', inputmode: 'email', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', placeholder: 'nombre@correo.es' });
+        var ok = h('button', { type: 'submit', clase: 'btn', id: 'av-dar-ok', texto: 'Dar acceso a ' + pila });
+        var f = h('form', { novalidate: true, clase: 'av-nuevo', id: 'av-acceso' }, roles.length > 1 ? campo('Su rol', rol) : null, campo('El correo de ' + pila, correo), er, ok, h('small', { texto: 'Le llegará un correo para poner su contraseña.' }));
+        f.addEventListener('submit', async function (ev) {
+          ev.preventDefault(); er.hidden = true; ok.disabled = true; f.setAttribute('data-guardando', '');
+          try {
+            var txt = await darAccesoA(correo.value, rol.value, id, null);
+            await leerPreguntas(); U.avisar(txt); if (caja.isConnected) pintarCaja();
+          } catch (e) { er.textContent = B.mensaje(e); er.hidden = false; ok.disabled = false; f.removeAttribute('data-guardando'); }
+        });
+        bt.replaceWith(U.vigilar(f)); correo.focus();
+      } }, ic('mas', 18), 'Dar acceso a ' + pila);
+      c.appendChild(bt); c.appendChild(er); return c;
     }
     function pintarCaja() {
       caja.innerHTML = '';
@@ -2905,6 +2940,10 @@
       });
     } catch (e) { alert(B.mensaje(e)); }
   }
+  // «‹ Volver» del turno: con el correo de un acceso a medio escribir, pregunta antes (como «Atrás»).
+  function cerrarTurno() {
+    if (U.aMedias(document.getElementById('hoja'))) U.preguntarSalir().then(function (si) { if (si) U.cerrarHoja(); }); else U.cerrarHoja();
+  }
   function elegirPersonaTurno(t, com, suelto) {
     quitarSiguiente();
     var horasMes = HORAS_MES ? horasDelMes(t.fecha) : null;
@@ -3049,7 +3088,7 @@
             h('div', { clase: 'tp-mini-t' }, h('b', { texto: U.mayus(U.diaCorto(t.fecha)) + ' ' + U.deClave(t.fecha).getDate() + ' · ' + CU.hora(t.desde) + RANGO + CU.hora(t.hasta) }),
               h('span', { texto: com.nombre + ' · ' + (rojo ? 'sin cubrir' : (t.sustituye_a ? 'le tocaba a ' : 'lo hace ') + quien) })))) : null;
           var tpTit = h('div', { clase: 'tp-tit' },
-              h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'turno-cerrar', 'aria-label': 'Volver a ' + com.nombre, onclick: function () { U.cerrarHoja(); } }, ic('izq', 15), com.nombre)),
+              h('small', {}, h('button', { type: 'button', clase: 'volver', id: 'turno-cerrar', 'aria-label': 'Volver a ' + com.nombre, onclick: cerrarTurno }, ic('izq', 15), com.nombre)),
               h('h1', { texto: 'Cambiar turno' }));
           // v0.64: la cabecera, «Cambiar turno» y la tarjeta del turno se quedan fijos; solo se mueve la lista de personas.
           var tpFija = TP_FIJA ? h('div', { clase: 'tp-fija', id: 'tp-fija' }, cabCopia(), tpTit, h('div', { clase: 'tp-fija-clara' }, tarjeta)) : null;
@@ -3098,7 +3137,7 @@
         var arriba = h('div', { clase: 'tc-caja to-osc' },
           h('div', { clase: 'to-asa' }),
           h('div', { clase: 'to-f1' }, h('p', { clase: 'to-k', texto: com.nombre + ' · Turno a cambiar' }),
-            h('button', { type: 'button', clase: 'to-x', id: 'turno-cerrar', 'aria-label': 'Cerrar', onclick: function () { U.cerrarHoja(); } }, ic('x', 16))),
+            h('button', { type: 'button', clase: 'to-x', id: 'turno-cerrar', 'aria-label': 'Cerrar', onclick: cerrarTurno }, ic('x', 16))),
           h('p', { clase: 'tc-hora to-dia' }, h('b', { texto: U.mayus(U.diaNombre(t.fecha)) + ' ' + fd.getDate() + ' ' + MC[fd.getMonth()] }),
             h('span', { texto: ' · ' + CU.hora(t.desde) + RANGO + CU.hora(t.hasta) + (t.nombre ? ' · ' + t.nombre : '') })),
           h('div', { clase: 'to-lin' }),
@@ -4044,6 +4083,15 @@
   function opcionesPersonas(libreDe) {
     return datos.trabajadores.filter(function (t) { return t.activo || String(t.id) === String(libreDe); }).map(function (t) { return [t.id, t.nombre]; });
   }
+  // Da el acceso y manda el correo para la contraseña; devuelve lo que hay que decir.
+  async function darAccesoA(correo, rol, persona, nombre) {
+    var email = B.limpiarCorreo(correo);
+    await B.llamar('dar_acceso_turnos', { p: { email: email, rol_id: rol, trabajador_id: persona || null, nombre: persona ? null : nombre || null } });
+    var slug = yo.empresa && yo.empresa.slug;
+    var envio = await B.cliente.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' + (slug ? '?e=' + slug : '') }).catch(function (e) { return { error: e }; });
+    return envio.error ? 'Acceso creado, pero el correo no salió (' + B.mensaje(envio.error) + '). Puede usar «He olvidado mi contraseña» al entrar.'
+      : 'Acceso creado. Le hemos enviado el correo para poner su contraseña.';
+  }
   function formDarAcceso(roles) {
     var porDefecto = roles.filter(function (r) { return r.activo && r.permisos.length === 1 && r.permisos[0] === 'mis_turnos'; })[0] || roles.filter(function (r) { return r.activo; })[0];
     var rolActual = porDefecto;
@@ -4066,13 +4114,8 @@
       cajaPersona, cajaNombre,
       campo('Su correo', correo, 'Le llegará un correo de ' + empresa + ' para poner su contraseña.')
     ], 'Dar acceso', async function (fm) {
-      var email = B.limpiarCorreo(correo.value);
-      await B.llamar('dar_acceso_turnos', { p: { email: email, rol_id: r.valor(), trabajador_id: persona.value || null, nombre: persona.value ? null : nombre.value.trim() || null } });
-      var slug = yo.empresa && yo.empresa.slug;
-      var envio = await B.cliente.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' + (slug ? '?e=' + slug : '') });
-      U.cerrarHoja();
-      if (envio.error) U.avisar('Acceso creado, pero el correo no salió (' + B.mensaje(envio.error) + '). Puede usar «He olvidado mi contraseña» al entrar.');
-      else U.avisar('Acceso creado. Le hemos enviado el correo para poner su contraseña.');
+      var txt = await darAccesoA(correo.value, r.valor(), persona.value, nombre.value.trim());
+      U.cerrarHoja(); U.avisar(txt);
       pintar();
     }));
   }
