@@ -33,6 +33,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-29-turnos-preguntar-app.sql', { cwd: RAIZ });   // v0.89
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-30-turnos-una-pregunta.sql', { cwd: RAIZ });   // v0.89
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-30-turnos-acceso-administracion.sql', { cwd: RAIZ });   // v0.89
+  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-30-turnos-seis-fallos.sql', { cwd: RAIZ });   // v0.95
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -65,7 +66,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     const m = url.pathname.match(/^\/rest\/v1\/rpc\/([a-z_]+)$/);
     if (m) return enCola(async () => {
       const args = cuerpo || Object.fromEntries([...url.searchParams].filter(([k]) => k !== 'apikey')), nombres = Object.keys(args);
-      const valores = nombres.map((k) => args[k] === null ? null : Array.isArray(args[k]) && args[k].every((x) => typeof x !== 'object') ? args[k] : typeof args[k] === 'object' ? JSON.stringify(args[k]) : String(args[k]));
+      const valores = nombres.map((k) => args[k] === null ? null : Array.isArray(args[k]) && args[k].every((x) => x === null || typeof x !== 'object') ? args[k] : typeof args[k] === 'object' ? JSON.stringify(args[k]) : String(args[k]));
       const sql = `select to_jsonb(public.${m[1]}(${nombres.map((k, i) => `${k} => $${i + 1}`).join(', ')})) as r`;
       llamadas.push(m[1]);
       try {

@@ -2227,3 +2227,8 @@ a.preg-op.hecho .preg-ok { display: flex; }
 .tb-abrir { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 18px; padding: 15px 16px; border: 0; border-radius: 16px; background: var(--oscuro, #132F5C); color: #fff; font: inherit; text-align: left; cursor: pointer; }
 .tb-abrir i { flex: none; width: 14px; height: 14px; margin: 0 4px; border-radius: 50%; background: #35D07F; box-shadow: 0 0 0 5px rgba(53,208,127,.2), 0 0 16px 3px rgba(53,208,127,.55); }
 .tb-abrir span { flex: 1; } .tb-abrir b { display: block; font-size: 17px; font-weight: 600; } .tb-abrir small { display: block; margin-top: 2px; font-size: 14px; color: rgba(255,255,255,.8); }
+
+/* ===== v0.95 · avisos de la revisión: en dos sitios a la vez ===== */
+.op.ocup, .op.ocup:hover { cursor: default; background: transparent; color: #5F6670; }
+.mesl-t small.pisa, .premium .mesl.limpia .banda-dia .mesl-t small.pisa { color: #8A5200; font-weight: 600; }
+.pasado .mesl-t small.pisa { display: none; }

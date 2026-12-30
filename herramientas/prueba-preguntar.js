@@ -17,7 +17,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
 
 (async () => {
   execSync('dropdb --if-exists turnos_pregweb && createdb turnos_pregweb');
-  const orden = '12-turnos-base 13-turnos-plataforma 13-turnos-enlaces 13-turnos-roles 13-turnos-cuatro-roles 14-turnos-cuadrante-mes 18-turnos-borrador 18-turnos-novedades 19-turnos-manifiesto 19-turnos-icono 19-turnos-telefonos 20-turnos-envio-comunidad 20-turnos-esperas 20-turnos-historial 24-turnos-tareas 24-turnos-limpiadora 25-turnos-novedades-gestoria 25-turnos-vistos 26-turnos-nombre-miembro 27-turnos-logo 28-turnos-recuperar 28-turnos-errores 29-turnos-telefono-comunidad 29-turnos-preguntar-app 30-turnos-una-pregunta 30-turnos-acceso-administracion'.split(' ');
+  const orden = '12-turnos-base 13-turnos-plataforma 13-turnos-enlaces 13-turnos-roles 13-turnos-cuatro-roles 14-turnos-cuadrante-mes 18-turnos-borrador 18-turnos-novedades 19-turnos-manifiesto 19-turnos-icono 19-turnos-telefonos 20-turnos-envio-comunidad 20-turnos-esperas 20-turnos-historial 24-turnos-tareas 24-turnos-limpiadora 25-turnos-novedades-gestoria 25-turnos-vistos 26-turnos-nombre-miembro 27-turnos-logo 28-turnos-recuperar 28-turnos-errores 29-turnos-telefono-comunidad 29-turnos-preguntar-app 30-turnos-una-pregunta 30-turnos-acceso-administracion 30-turnos-seis-fallos'.split(' ');
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_pregweb -f pruebas/base-simulada.sql ' + orden.map((o) => '-f datos/cambios/2026-12-' + o + '.sql').join(' '), { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_pregweb' }); await db.connect();
   const uno = async (q, p) => Object.values((await db.query(q, p)).rows[0] || { x: null })[0];
@@ -106,7 +106,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   await elegir('Juan'); ok(!(await a.locator('#av-app').count()) && await a.locator('#av-wa').count() === 1, 'Juan, sin app: solo Llamar y WhatsApp');
   ok(/Juan aún no tiene acceso a la app\. Con acceso/.test(await a.locator('#av-sinapp').innerText()) && await a.locator('#av-dar').count() === 1, 'Administración: lo dice, con botón');
   await foto(a, '21-sin-acceso-admin');
-  await elegir('Pedro'); ok(!(await a.locator('#av-app').count()) && /no se le puede preguntar/.test(await a.locator('#avisar').innerText()), 'Pedro trabaja a esa hora: no se le pregunta');
+  await a.click('#ver-ocupados'); ok(!(await a.locator(`.op[data-id="${per.Pedro}"]`).count()) && /Trabaja de/.test(await a.locator(`[data-ocup="${per.Pedro}"]`).innerText()), 'Pedro trabaja a esa hora: ni se elige ni se le pregunta');
   await foto(a, '1-ocupado');
   await elegir('Ana'); ok(await a.locator('#av-app').isVisible(), 'Ana, libre: botón');
   // v0.90: WhatsApp, Llamar y debajo la app; con la línea que explica cuándo lo verá.
