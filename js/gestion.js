@@ -321,6 +321,12 @@
             function () { cerrarDesplegable(); cuadranteTradicional(comC, cuC, delC); }, { id: 'dp-cuadrante', 'data-acc': 'cuadrante' })]);
       }
     }
+    if (FESTIVOS_TARDE && puede('editar_cuadrante') && filasMes(actual).length && actual >= datos.desde && finMes(actual) <= datos.hasta) {
+      var fs = (datos.festivos || []).filter(function (f) { return f.fecha >= actual && f.fecha <= finMes(actual); });
+      filas = filas.concat([h('p', { clase: 'dp-sec', texto: 'Festivos' }),
+        filaDp(false, 'cal', 'Festivos de ' + mesDe(actual), fs.length ? fs.map(function (f) { return U.diaNombre(f.fecha) + ' ' + U.deClave(f.fecha).getDate(); }).join(', ') : 'Ninguno', false, null,
+          function () { cerrarDesplegable(); hojaFestivos(actual); }, { id: 'dp-festivos', 'data-acc': 'festivos' })]);
+    }
     desplegable('elegir-mes', 'Mes', filas);
   }
 
@@ -2901,7 +2907,9 @@
         return (d.deshace ? 'Deshizo un cambio: ' + (e.persona ? 'volvió a poner a ' + e.persona + ' en' : 'volvió a dejar sin cubrir') : e.persona ? 'Puso a ' + e.persona + ' en' : 'Dejó sin cubrir')
           + ' el turno del ' + fechaTurno(e.fecha) + ', ' + horas + ' · Antes: ' + (d.antes_nombre || 'sin cubrir');
       case 'turno_quitado': return 'Quitó el turno del ' + fechaTurno(e.fecha) + ', ' + horas + ' (ese día no se hace)';
-      case 'mes_rellenado': return 'Rellenó ' + mesDe(e.fecha) + ' con los turnos de siempre: ' + (d.turnos === 1 ? '1 turno' : (d.turnos || 0) + ' turnos');
+      case 'mes_rellenado':
+        if (d.festivo) return 'Puso ' + (d.turnos === 1 ? '1 turno' : (d.turnos || 0) + ' turnos') + (d.festivo_puesto === false ? ' al dejar de ser festivo el ' : ' por ser festivo el ') + fechaTurno(d.festivo);
+        return 'Rellenó ' + mesDe(e.fecha) + ' con los turnos de siempre: ' + (d.turnos === 1 ? '1 turno' : (d.turnos || 0) + ' turnos');
       case 'mes_enviado': return 'Envió ' + mesDe(e.fecha) + ' a los conserjes';
       case 'novedad_nueva': return 'Apuntó ' + (NOV_ART[d.novedad] || 'una novedad') + ' de ' + per + ' ' + rangoNov(d);
       case 'novedad_cambiada':
@@ -3345,6 +3353,73 @@
       h('p', { clase: 'etq', texto: 'Festivos (se hacen como domingo)' }), caja, anadir, boton));
   }
 
+  // v0.97 (Carlos, 30 dic: «Arreglamos los 3»): un festivo que se apunta (o se quita) con el mes ya relleno. En el panel «Mes»,
+  // «Festivos de enero». Antes de guardar nada enseña qué turnos cambiarían; lo cambiado a mano no se toca. Vale para todas
+  // las comunidades con ese mes relleno. En un mes vacío no sale: ahí se marcan al rellenarlo. En false, como antes.
+  var FESTIVOS_TARDE = true;
+  function hojaFestivos(m) {
+    var ini = m, fin = finMes(m), hay = {};
+    var lista = (datos.festivos || []).filter(function (f) { return f.fecha >= ini && f.fecha <= fin; }).map(function (f) { hay[f.fecha] = true; return { fecha: f.fecha, nombre: f.nombre || 'Festivo', si: true }; });
+    Object.keys(FESTIVOS_NAC).forEach(function (md) { var k = m.slice(0, 5) + md; if (k >= ini && k <= fin && !hay[k]) lista.push({ fecha: k, nombre: FESTIVOS_NAC[md], si: false }); });
+    lista.sort(function (a, b) { return a.fecha < b.fecha ? -1 : 1; });
+    var err = h('p', { clase: 'error', hidden: true, role: 'alert' });
+    async function mirar(k, nombre, poner) {
+      err.hidden = true;
+      try { hojaFestivo(m, k, nombre, poner, await B.llamar('festivo_turnos', { p_fecha: k, p_nombre: nombre, p_poner: poner, p_modo: 'mirar', p_vista: null })); }
+      catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
+    }
+    var caja = h('div', { clase: 'cm-fest', id: 'lista-festivos' }, lista.map(function (f) {
+      return h('button', { type: 'button', clase: 'fest' + (f.si ? ' si' : ''), 'data-f': f.fecha, role: 'checkbox', 'aria-checked': String(f.si), onclick: function () { mirar(f.fecha, f.nombre, !f.si); } },
+        h('b', { clase: 'ck' }, f.si ? ic('check', 15) : null), h('span', { texto: U.mayus(U.diaNombre(f.fecha)) + ' ' + U.deClave(f.fecha).getDate() }), h('em', { texto: f.nombre }));
+    }));
+    if (!lista.length) caja.appendChild(h('p', { clase: 'nota', texto: 'Este mes no tiene festivos.' }));
+    var nuevo = h('input', { type: 'date', id: 'otro-festivo', min: ini, max: fin, 'aria-label': 'Otro festivo' });
+    U.abrirHoja(h('div', { clase: 'hoja-tit-dos' }, h('small', { texto: 'Todas las comunidades' }), h('h3', { texto: 'Festivos de ' + mesDe(m) })), h('div', { clase: 'cm-hoja' }, err, caja,
+      h('p', { clase: 'etq', texto: 'Otro festivo (local o autonómico)' }),
+      h('div', { clase: 'cm-otro' }, nuevo, h('button', { type: 'button', clase: 'mini sec', id: 'anadir-festivo', texto: 'Añadir', onclick: function () {
+        var k = nuevo.value; err.hidden = true;
+        if (!k || k < ini || k > fin) { err.textContent = 'Elija un día de ' + mesDe(m) + '.'; err.hidden = false; return; }
+        if (hay[k]) { err.textContent = 'Ese día ya es festivo.'; err.hidden = false; return; }
+        mirar(k, FESTIVOS_NAC[k.slice(5)] || 'Festivo local', true);
+      } })),
+      h('p', { clase: 'nota', texto: 'Antes de cambiar nada, verá qué turnos cambian.' })));
+  }
+  function hojaFestivo(m, k, nombre, poner, r, aviso) {
+    var ts = r.turnos || [], cambian = ts.filter(function (t) { return t.que !== 'a_mano'; }), dia = U.diaNombre(k) + ' ' + U.deClave(k).getDate();
+    var nom = function (id) { return id == null ? '' : nombreTra(id); };
+    function frase(t) {
+      if (t.que === 'a_mano') return ['No se toca: se cambió a mano' + (t.antes == null ? ' (sin cubrir)' : ' (' + nom(t.antes) + ')')];
+      if (t.que === 'quita') return ['Ese día no se hace' + (t.antes == null ? '' : ' · Lo tenía ' + nom(t.antes))];
+      var pre = t.que === 'pone' ? 'Turno nuevo · ' : '', fin = t.que === 'cambia' && t.antes != null ? ' · Antes, ' + nom(t.antes) : '';
+      if (t.motivo === 'ocupado') return [pre + 'Sin cubrir: ' + nom(t.quiere) + ' ya trabaja a esa hora' + fin, true];
+      if (t.motivo === 'falta') return [pre + 'Sin cubrir: ' + nom(t.despues) + ' no está ese día' + fin, true];
+      if (t.despues == null) return [pre + 'Sin cubrir' + fin, true];
+      return [pre + 'Lo hace ' + nom(t.despues) + fin];
+    }
+    var sin = cambian.filter(function (t) { return frase(t)[1]; }).length, n = cambian.length, nT = n === 1 ? '1 turno' : n + ' turnos';
+    var visto = cambian.some(function (t) { return filasMes(m, t.comunidad_id).some(function (d) { return !d.borrador; }); });
+    var err = h('p', { clase: 'error', hidden: true, role: 'alert' }), botones = [];
+    async function guardar(modo) {
+      err.hidden = true; botones.forEach(function (b) { b.disabled = true; });
+      try {
+        var x = await B.llamar('festivo_turnos', { p_fecha: k, p_nombre: poner ? nombre : null, p_poner: poner, p_modo: modo, p_vista: r.vista || null });
+        if (x.resultado === 'cambiado') { await recargar(); hojaFestivo(m, k, nombre, poner, x, 'Otra persona ha cambiado un turno mientras tanto. Esto es lo de ahora: mírelo otra vez.'); return; }
+        await hecho(U.mayus(dia) + (poner ? ' ya es festivo.' : ' ya no es festivo.') + (modo === 'turnos' && n ? ' ' + U.mayus(nT) + (n === 1 ? ' cambiado' : ' cambiados') + (sin ? ', ' + sin + ' sin cubrir.' : '.') : ''));
+        return;
+      } catch (e) { err.textContent = B.mensaje(e); err.hidden = false; }
+      botones.forEach(function (b) { b.disabled = false; });
+    }
+    botones.push(h('button', { type: 'button', clase: 'btn', id: 'festivo-si', onclick: function () { guardar(n ? 'turnos' : 'solo'); } }, n ? 'Sí, y cambiar ' + nT : poner ? 'Sí, es festivo' : 'Sí, quitarlo'));
+    if (n) botones.push(h('button', { type: 'button', clase: 'btn sec', id: 'festivo-solo', onclick: function () { guardar('solo'); } }, poner ? 'Solo marcar el festivo' : 'Solo quitar el festivo'));
+    U.abrirHoja('¿El ' + dia + (poner ? ' es festivo?' : ' ya no es festivo?'), h('div', { clase: 'cm-hoja', id: 'hoja-festivo' },
+      aviso ? h('p', { clase: 'nov-aviso', role: 'alert' }, ic('alerta', 18), h('span', { texto: aviso })) : null, err,
+      h('p', { clase: 'nota', style: 'padding:2px 0 8px', texto: n ? 'Esto es lo que cambia:' : 'No cambia ningún turno.' }),
+      ts.length ? h('div', { clase: 'card lst nov-turnos', id: 'festivo-turnos' }, ts.map(function (t) { var f = frase(t);
+        return h('div', { clase: 'f' }, h('div', { clase: 't' }, h('b', { texto: nombreCom(t.comunidad_id) + ' · ' + t.desde + ' a ' + t.hasta }), h('span', { clase: f[1] ? 'fest-x' : '', texto: f[0] }))); })) : null,
+      visto ? h('p', { clase: 'nota', texto: 'Los conserjes lo verán al momento.' }) : null,
+      botones, h('button', { type: 'button', clase: 'btn sec', id: 'festivo-no', onclick: function () { hojaFestivos(m); } }, 'Volver sin cambiar nada')));
+  }
+
   // Los turnos de una comunidad (una vez): horas, días y quién los hace normalmente.
   function hojaPuestos(com) {
     // v0.41.1 (Carlos, 24 dic: «Sí, hazlo así»): «Turnos de siempre» del mes también lleva a la página de la comunidad;
@@ -3766,11 +3841,38 @@
     ], x ? 'Guardar' : 'Apuntar', async function (fm) {
       var quien = valor(fm, 'persona'), tipo = valor(fm, 'motivo');
       if (!quien || !tipo) throw new Error('FALTAN_DATOS');
-      var r = await B.llamar('guardar_novedad_turnos', { p: { id: x ? x.id : null, trabajador_id: Number(quien), novedad: tipo,
-        desde: valor(fm, 'desde') || null, hasta: ck.checked ? null : (valor(fm, 'hasta') || null), sin_fin: ck.checked } });
+      var r = await guardarNovedad({ id: x ? x.id : null, trabajador_id: Number(quien), novedad: tipo,
+        desde: valor(fm, 'desde') || null, hasta: ck.checked ? null : (valor(fm, 'hasta') || null), sin_fin: ck.checked });
+      if (!r) return;   // prefirió no cambiarlo: sigue en el formulario
       if (alTerminar) alTerminar();
       await trasNovedad(r, quien);
     });
+  }
+  // v0.97 (Carlos, 30 dic: «Arreglamos los 3»): una baja en mitad de unas vacaciones (o cualquier novedad sobre otra de otra
+  // clase) ya no da error: pregunta y lo cambia todo de una vez. En false, el aviso de antes.
+  var NOVEDAD_PARTE = true;
+  var NOV_EL = { vacaciones: 'las vacaciones', baja: 'la baja', permiso: 'el permiso', permiso_sin_sueldo: 'el permiso sin sueldo', asuntos_propios: 'los asuntos propios',
+    formacion: 'la formación', falta: 'la falta', otra: 'la ausencia' };
+  async function guardarNovedad(p) {
+    try { return await B.llamar('guardar_novedad_turnos', { p: p }); }
+    catch (e) { if (!NOVEDAD_PARTE || !/NOVEDAD_SOLAPADA/.test((e && e.message) || '')) throw e; }
+    var fin = p.sin_fin ? CU.sumar(p.desde, 365) : p.hasta || p.desde;
+    var hay = await B.llamar('novedades_en_turnos', { p_trabajador: p.trabajador_id, p_desde: p.desde, p_hasta: fin, p_id: p.id });
+    var a = hay[0];
+    if (hay.length !== 1 || a.novedad === p.novedad) throw new Error('NOVEDAD_SOLAPADA');
+    var el = NOV_EL[a.novedad] || 'la ausencia', El = U.mayus(el), plural = /^l[ao]s /.test(el), nueva = NOV_EL[p.novedad] || 'la ausencia';
+    var queda = a.desde < p.desde, vispera = U.diaMesC(CU.sumar(p.desde, -1)), rN = rangoNov({ desde: p.desde, hasta: fin, sin_fin: p.sin_fin }), sigue = false;
+    if (a.hasta > fin) {
+      var des = CU.sumar(fin, 1), que = await U.preguntar({ titulo: nombreTra(p.trabajador_id) + ' ya tiene ' + NOV[a.novedad][0].toLowerCase() + ' ' + rangoNov(a),
+        texto: U.mayus(nueva) + ' es ' + rN + '. ¿Y después?', opciones: [
+          { v: 'sigue', t: 'Sigue con ' + el, s: 'Otra vez ' + rangoNov({ desde: des, hasta: a.hasta, sin_fin: a.sin_fin }) + '.' },
+          { v: 'corta', t: 'Vuelve al trabajo', s: El + (queda ? (plural ? ' terminan el ' : ' termina el ') + vispera : plural ? ' se quitan' : ' se quita') + ' y el ' + U.diaMesC(des) + ' vuelve.' }] });
+      if (!que) return null;
+      sigue = que === 'sigue';
+    } else if (!(await U.preguntar(queda
+      ? { titulo: '¿' + (plural ? 'Terminan ' : 'Termina ') + el + ' el ' + vispera + ' y empieza ' + nueva + ' el ' + U.diaMesC(p.desde) + '?', texto: nombreTra(p.trabajador_id) + ' ya tiene ' + NOV[a.novedad][0].toLowerCase() + ' ' + rangoNov(a) + '.', si: 'Sí, cambiarlo' }
+      : { titulo: '¿Cambiar ' + el + ' por ' + nueva + '?', texto: nombreTra(p.trabajador_id) + ' ya tiene ' + NOV[a.novedad][0].toLowerCase() + ' ' + rangoNov(a) + '. Se ' + (plural ? 'quitan' : 'quita') + ' y queda ' + nueva + ' ' + rN + '.', si: 'Sí, cambiarlo' }))) return null;
+    return B.llamar('partir_novedad_turnos', { p: p, p_sobre: { id: a.id, desde: a.desde, hasta: a.hasta }, p_sigue: sigue });
   }
   async function trasNovedad(r, quien) {
     var nom = nombreTra(quien), n = r.sin_cubrir || 0;
@@ -3811,8 +3913,9 @@
     ], x ? 'Guardar' : 'Apuntar', async function (fm) {
       var quien = valor(fm, 'persona');
       if (!quien) throw new Error('FALTAN_DATOS');
-      var r = await B.llamar('guardar_novedad_turnos', { p: { id: x ? x.id : null, trabajador_id: Number(quien), novedad: tipo,
-        desde: valor(fm, 'desde') || null, hasta: ck.checked ? null : (valor(fm, 'hasta') || null), sin_fin: ck.checked } });
+      var r = await guardarNovedad({ id: x ? x.id : null, trabajador_id: Number(quien), novedad: tipo,
+        desde: valor(fm, 'desde') || null, hasta: ck.checked ? null : (valor(fm, 'hasta') || null), sin_fin: ck.checked });
+      if (!r) return;   // prefirió no cambiarlo: sigue en el formulario
       var nom = nombreTra(quien), n = r.sin_cubrir || 0;
       await hecho(n ? 'Apuntado.' : 'Apuntado. ' + nom + ' no tenía turnos esos días.');
       if (n) {
