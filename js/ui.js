@@ -235,10 +235,14 @@
           o.texto ? h('p', { texto: o.texto }) : null,
           o.aviso ? h('p', { clase: 'preg-aviso', texto: o.aviso }) : null,
           o.opciones ? h('div', { clase: 'preg-ops' }, o.opciones.map(function (x) {
+            // v0.91: con «href», un enlace (WhatsApp o llamada): la hoja sigue abierta y lo marca; al tocar todos, se cierra.
+            if (x.href) { var en = h('a', { clase: 'preg-op', id: 'preg-' + x.v, href: x.href, target: /^tel:/.test(x.href) ? null : '_blank', rel: 'noopener', onclick: function () {
+              if (x.hacer) x.hacer(); en.classList.add('hecho'); if (!capa.querySelector('a.preg-op:not(.hecho)')) setTimeout(function () { if (capa.isConnected) fin(x.v); }, 500);
+            } }, x.ico ? h('span', { clase: 'preg-ico' }, ic(x.ico, 21)) : null, h('span', {}, h('b', { texto: x.t }), x.s ? h('small', { texto: x.s }) : null), h('i', { clase: 'preg-ok', 'aria-hidden': 'true' }, ic('check', 20))); return en; }
             return h('button', { type: 'button', clase: 'preg-op' + (x.peligro ? ' rojo' : ''), id: 'preg-' + x.v, onclick: function () { fin(x.v); } }, h('b', { texto: x.t }), x.s ? h('small', { texto: x.s }) : null);
-          })) : o.quedarse ? null : h('button', { type: 'button', clase: 'btn' + (o.peligro ? ' preg-rojo' : ''), id: 'preg-si', onclick: function () { fin(true); } }, o.si || 'Sí'),
-          h('button', { type: 'button', clase: 'btn' + (o.quedarse ? '' : ' sec'), id: 'preg-no', onclick: function () { fin(false); } }, o.no || 'Cancelar'),
-          o.quedarse ? h('button', { type: 'button', clase: 'btn sec', id: 'preg-si', onclick: function () { fin(true); } }, o.si) : null));
+          })) : o.quedarse || o.primeroNo ? null : h('button', { type: 'button', clase: 'btn' + (o.peligro ? ' preg-rojo' : ''), id: 'preg-si', onclick: function () { fin(true); } }, o.si || 'Sí'),
+          h('button', { type: 'button', clase: 'btn' + (o.quedarse || o.primeroNo ? '' : ' sec'), id: 'preg-no', onclick: function () { fin(false); } }, o.no || 'Cancelar'),
+          o.quedarse || o.primeroNo ? h('button', { type: 'button', clase: 'btn sec', id: 'preg-si', onclick: function () { fin(true); } }, o.si) : null));
       capa.addEventListener('click', function (e) { if (e.target === capa) fin(false); });
       document.addEventListener('keydown', tecla);
       document.body.appendChild(capa);

@@ -17,7 +17,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
 
 (async () => {
   execSync('dropdb --if-exists turnos_pregweb && createdb turnos_pregweb');
-  const orden = '12-turnos-base 13-turnos-plataforma 13-turnos-enlaces 13-turnos-roles 13-turnos-cuatro-roles 14-turnos-cuadrante-mes 18-turnos-borrador 18-turnos-novedades 19-turnos-manifiesto 19-turnos-icono 19-turnos-telefonos 20-turnos-envio-comunidad 20-turnos-esperas 20-turnos-historial 24-turnos-tareas 24-turnos-limpiadora 25-turnos-novedades-gestoria 25-turnos-vistos 26-turnos-nombre-miembro 27-turnos-logo 28-turnos-recuperar 28-turnos-errores 29-turnos-telefono-comunidad 29-turnos-preguntar-app'.split(' ');
+  const orden = '12-turnos-base 13-turnos-plataforma 13-turnos-enlaces 13-turnos-roles 13-turnos-cuatro-roles 14-turnos-cuadrante-mes 18-turnos-borrador 18-turnos-novedades 19-turnos-manifiesto 19-turnos-icono 19-turnos-telefonos 20-turnos-envio-comunidad 20-turnos-esperas 20-turnos-historial 24-turnos-tareas 24-turnos-limpiadora 25-turnos-novedades-gestoria 25-turnos-vistos 26-turnos-nombre-miembro 27-turnos-logo 28-turnos-recuperar 28-turnos-errores 29-turnos-telefono-comunidad 29-turnos-preguntar-app 30-turnos-una-pregunta'.split(' ');
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_pregweb -f pruebas/base-simulada.sql ' + orden.map((o) => '-f datos/cambios/2026-12-' + o + '.sql').join(' '), { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_pregweb' }); await db.connect();
   const uno = async (q, p) => Object.values((await db.query(q, p)).rows[0] || { x: null })[0];
@@ -99,6 +99,8 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   const elegir = async (n) => { if (!(await a.locator(`.op[data-id="${per[n]}"]`).isVisible())) await a.click('#ver-ocupados'); await a.locator(`.op[data-id="${per[n]}"]`).evaluate((e) => { e.scrollIntoView({ block: 'center' }); e.click(); }); await a.waitForTimeout(900);
     ok(await a.evaluate(() => { const y = document.getElementById('av-app') || document.getElementById('av-wa'); const r = y.getBoundingClientRect(); return y.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }), n + ': el botón no queda tapado'); };
 
+  // Dos preguntas en un turno solo pueden venir de antes de la v0.91; estos pasos las crean así a propósito.
+  const varias = (v) => a.evaluate((x) => { window.TURNOS_VARIAS_PREGUNTAS = x; }, v);
   await abrir(tur.t1, 'Edificio Sur', 3);
   await elegir('Juan'); ok(!(await a.locator('#av-app').count()) && await a.locator('#av-wa').count() === 1, 'Juan, sin app: solo Llamar y WhatsApp');
   await elegir('Pedro'); ok(!(await a.locator('#av-app').count()) && /no se le puede preguntar/.test(await a.locator('#avisar').innerText()), 'Pedro trabaja a esa hora: no se le pregunta');
@@ -113,7 +115,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   await a.click('#av-deshacer'); await a.waitForTimeout(900);
   ok(await a.locator('#av-app').count() === 1 && await uno(`select count(*)::int from turnos.esperas_turnos where estado = 'esperando'`) === 0, 'deshacer: vuelve el botón');
   await a.click('#av-app'); await a.waitForTimeout(900);
-  await elegir('Luis'); await a.click('#av-app'); await a.waitForTimeout(900); ok(/Preguntado a Luis/.test(await a.locator('#avisar').innerText()), 'Luis, sin teléfono, también');
+  await elegir('Luis'); await varias(true); await a.click('#av-app'); await a.waitForTimeout(900); await varias(false); ok(/Preguntado a Luis/.test(await a.locator('#avisar').innerText()), 'Luis, sin teléfono, también');
 
   // El conserje la ve en grande; «Volver» no hace nada.
   const c = await entrar('ana@prueba.es');
@@ -144,7 +146,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   // Turno que tiene Juan, a las 0:00: a Ana y a Luis. Luis no puede; a Ana le ponen otro turno y su pregunta se quita sola.
   await abrir(tur.t2, 'Edificio Sur', 5); await elegir('Ana'); await a.click('#av-app'); await a.waitForTimeout(900);
   ok(/sigue siendo de Juan/.test(await a.locator('#avisar').innerText()), 'mientras, de Juan');
-  await elegir('Luis'); await a.click('#av-app'); await a.waitForTimeout(900);
+  await elegir('Luis'); await varias(true); await a.click('#av-app'); await a.waitForTimeout(900); await varias(false);
   await volver(l); if (await l.locator('#preg-entendido').count()) await l.click('#preg-entendido');
   ok(/Noche del/.test(await l.locator('.cp').innerText()), 'dice qué noche es', await l.locator('.cp').innerText()); await foto(l, '9-noche');
   await l.click('.cp-no'); await l.waitForSelector('#preg-fin'); ok(/Gracias por contestar/.test(await l.locator('#preg-fin').innerText()), 'Luis no puede'); ok(await quien(tur.t2) === 'Juan Prueba', 'sigue de Juan');
@@ -175,6 +177,46 @@ const pend = async () => a.locator('#pendiente').innerText();
   await volver(c); await c.evaluate(() => { document.documentElement.style.zoom = 1.3; }); await c.waitForTimeout(300); ok(await ancha(c) <= 0, 'cabe con la letra al 130 %'); await foto(c, '12-letra-130'); await c.evaluate(() => { document.documentElement.style.zoom = ''; });
   await c.click('.cp-si'); await c.click('#preg-si'); await c.waitForSelector('#preg-fin'); ok(/cuando su encargado publique/.test(await c.locator('#preg-fin').innerText()), 'borrador: lo verá después', await c.locator('#preg-fin').innerText());
   ok(await quien(tur.t4) === 'Ana Prueba', 'puesto en el borrador');
+
+  // v0.91: una sola pregunta por turno. Ana por WhatsApp; a Luis (app) y a Juan (WhatsApp) no se les puede hasta cancelarla.
+  await db.query(`update turnos.trabajadores_turnos set telefono = '600000001' where id = $1`, [per.Luis]);
+  tur.t5 = await turno('Edificio Sur', 11, '07:00', '15:00'); await recargar(a);
+  await a.context().route(/wa\.me|whatsapp/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'wa' })); const abiertos = []; a.on('popup', (q) => { abiertos.push(decodeURIComponent(q.url())); q.close().catch(() => {}); });
+  const abre = async () => { await abrir(tur.t5, 'Edificio Sur', 11); }, preg = () => a.locator('#preg').innerText();
+  const espera = async () => uno(`select coalesce(string_agg(w.nombre || '/' || coalesce(e.medio, '') || case when e.por_app then '/app' else '' end, ' ' order by e.id), '') from turnos.esperas_turnos e join turnos.trabajadores_turnos w on w.id = e.trabajador_id where e.turno_id = $1 and e.estado = 'esperando'`, [tur.t5]);
+  await abre(); await elegir('Ana'); await a.click('#av-wa'); await a.waitForTimeout(900);
+  ok(abiertos.length === 1 && /puede hacer el turno/.test(abiertos[0]) && await espera() === 'Ana Prueba/whatsapp', 'Ana por WhatsApp', [abiertos, await espera()]);
+  ok(await a.locator('#esperas').count() === 0 || /Ana/.test(await a.locator('#esperas').innerText()), 'la caja de arriba, al día');
+  await elegir('Luis'); await a.click('#av-app'); await a.waitForSelector('#preg'); await a.waitForTimeout(300);
+  ok(/Este turno está pendiente de Ana/.test(await preg()) && /Se le preguntó por WhatsApp ahora mismo y aún no ha contestado/.test(await preg()) && /Seguir esperando a Ana[\s\S]*Cancelar y preguntar a Luis/.test(await preg()), 'avisa', await preg()); await foto(a, '16-pendiente');
+  ok(await ancha(a) <= 0, 'cabe el aviso'); await a.click('#preg-no'); await a.waitForTimeout(400); ok(await espera() === 'Ana Prueba/whatsapp', 'seguir esperando: no cambia nada', await espera());
+  await a.click('#av-llamar'); await a.waitForSelector('#preg'); ok(/pendiente de Ana/.test(await preg()), 'tampoco llamando'); await a.click('#preg-no'); await a.waitForTimeout(300);
+  // A Ana otra vez, por la app: sin aviso. Desde otro móvil tampoco se puede a Luis.
+  await elegir('Ana'); await a.click('#av-llamar'); await a.waitForTimeout(700); ok(!(await a.locator('#preg').count()) && await espera() === 'Ana Prueba/llamada', 'insistir a Ana, llamándola', await espera());
+  await elegir('Luis'); await a.click('#av-app'); await a.waitForSelector('#preg'); ok(/por teléfono/.test(await preg()), 'dice por teléfono', await preg());
+  await a.click('#preg-si'); await a.waitForSelector('#preg-avisar-' + per.Ana); await a.waitForTimeout(300);
+  ok(/Preguntado a Luis por la app/.test(await preg()) && /Ana aún podría contestar que sí/.test(await preg()) && /Avisar a Ana por WhatsApp/.test(await preg()) && await espera() === 'Luis Prueba//app', 'cancelada Ana, preguntado Luis', [await preg(), await espera()]); await foto(a, '17-avisar');
+  await a.click('#preg-avisar-' + per.Ana); await a.waitForTimeout(900);
+  ok(/Hola Ana, ya no hace falta que haga el turno del/.test(abiertos[1] || '') && !(await a.locator('#preg').count()), 'mensaje a Ana', abiertos);
+  ok(/Preguntado a Luis por la app/.test(await a.locator('#avisar').innerText()), 'Luis queda esperando');
+  // De la app a WhatsApp: a Luis se le quita solo; no hay que avisarle; un toque más para escribir a Juan.
+  await volver(l); if (await l.locator('#preg-entendido').count()) await l.click('#preg-entendido'); ok(await l.locator('.cp').count() === 1, 'Luis la ve');
+  await elegir('Juan'); await a.click('#av-wa'); await a.waitForSelector('#preg'); ok(/por la app/.test(await preg()) && abiertos.length === 2, 'no abre WhatsApp antes de preguntar', abiertos); await a.click('#preg-si'); await a.waitForSelector('#preg-nuevo'); await a.waitForTimeout(300);
+  ok(/Ya no espera a Luis/.test(await preg()) && /se ha quitado de su app/.test(await preg()) && !/Avisar/.test(await preg()) && await espera() === '', 'cancelado Luis', await preg()); await foto(a, '18-ahora-juan');
+  await volver(l); ok(!(await l.locator('.cp').count()), 'a Luis se le quita sola');
+  await a.click('#preg-nuevo'); await a.waitForTimeout(1000); ok(/Hola Juan, ¿puede hacer/.test(abiertos[2] || '') && await espera() === 'Juan Prueba/whatsapp' && !(await a.locator('#preg').count()), 'Juan por WhatsApp', [abiertos, await espera()]);
+  // WhatsApp a WhatsApp: los dos mensajes, uno tras otro, sin que la hoja se cierre antes.
+  await elegir('Luis'); await a.click('#av-wa'); await a.waitForSelector('#preg'); await a.click('#preg-si'); await a.waitForSelector('#preg-nuevo'); await a.waitForTimeout(300); await foto(a, '19-dos-mensajes');
+  await a.click('#preg-avisar-' + per.Juan); await a.waitForTimeout(900); ok(await a.locator('#preg-nuevo').isVisible() && await a.locator('.preg-op.hecho').count() === 1, 'sigue abierta, con la marca'); await foto(a, '20-uno-hecho');
+  await a.click('#preg-nuevo'); await a.waitForTimeout(1000); ok(await espera() === 'Luis Prueba/whatsapp' && abiertos.length === 5, 'Luis por WhatsApp', [await espera(), abiertos.length]);
+  // Otro móvil preguntó antes y esta pantalla no lo sabe: la base lo para y sale el aviso.
+  await a.click('#turno-cerrar'); await db.query(`update turnos.esperas_turnos set estado = 'no' where turno_id = $1 and estado = 'esperando'`, [tur.t5]); await recargar(a); await abre();
+  await db.query(`insert into turnos.esperas_turnos (negocio_id, turno_id, trabajador_id, medio) values ($1, $2, $3, 'llamada')`, [N, tur.t5, per.Juan]);
+  await elegir('Ana'); await a.click('#av-app'); await a.waitForSelector('#preg'); ok(/pendiente de Juan/.test(await preg()) && await espera() === 'Juan Prueba/llamada', 'desde otro móvil, también', await preg());
+  await a.click('#preg-no'); await a.waitForTimeout(300);
+  // Aceptan justo mientras se cancela: se dice y no se pregunta a nadie más.
+  await db.query(`update turnos.turnos_dia_turnos set trabajador_id = $2 where id = $1`, [tur.t5, per.Juan]); await a.click('#av-app'); await a.waitForSelector('#preg'); await a.click('#preg-si'); await a.waitForTimeout(1200);
+  ok(/Juan acaba de aceptar/.test(await a.locator('#aviso').innerText()) && await quien(tur.t5) === 'Juan Prueba', 'aceptó a la vez', await a.locator('#aviso').innerText());
 
   // El dueño lo ve en «Su equipo».
   const d = await entrar('dueno@prueba.es'); ok(/Ana aceptó el turno/.test(await d.locator('#preguntas-app').innerText()), 'el dueño también'); await foto(d, '13-dueno');

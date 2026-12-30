@@ -2164,3 +2164,9 @@ body:has(.vista.conserje) .preg .btn { min-height: 66px; font-size: 22px; }
 .avisar .av-b + .av-app-c, .avisar .av-sintel + .av-app-c { margin: 14px 0 0; }
 .avisar .av-b + .av-app-no, .avisar .av-sintel + .av-app-no { margin: 12px 0 0; }
 .avisar { scroll-margin-bottom: 120px; }
+/* v0.91 · Una sola pregunta por turno: los pasos después de cancelar (enlaces de WhatsApp o llamada). */
+a.preg-op { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+a.preg-op > span:not(.preg-ico) { flex: 1; min-width: 0; }
+a.preg-op .preg-ico { flex: none; display: flex; color: var(--marca-o, var(--marca)); }
+a.preg-op .preg-ok { display: none; flex: none; color: var(--ok); }
+a.preg-op.hecho .preg-ok { display: flex; }

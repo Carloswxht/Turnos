@@ -441,7 +441,7 @@
         datos = leidos;
         datos.desde = desde; datos.hasta = hasta;
         if (PREGUNTAR_APP && puede('editar_cuadrante')) await leerPreguntas();
-        if (ESPERAR_RESPUESTA && puede('editar_cuadrante')) datos.esperas = await B.llamar('esperas_turnos').catch(function () { return []; }) || [];
+        if (ESPERAR_RESPUESTA && puede('editar_cuadrante')) { datos.esperas = await B.llamar('esperas_turnos').catch(function () { return []; }) || []; datos.esperasEn = Date.now(); }
         if (NOVEDAD_GESTORIA && puede('editar_cuadrante')) matices = await B.llamar('matices_turnos').catch(function () { return matices; }) || {};
         if (datos.marca) ctx.ponerMarca(datos.marca);
       }
@@ -2320,6 +2320,13 @@
   // quien no ha contestado sale en «Pendiente» («Esperando respuesta de Ana por la app») y no en «Preguntas por la app», que
   // queda para lo ya resuelto. En false, como la v0.89.
   var APP_DEBAJO = true, APP_EN_PENDIENTE = true;
+  // v0.91 (Carlos, 30 dic: «que solo se pueda preguntar a una persona… y hasta no saber la respuesta, no permitir pregunta a
+  // otro»): si un turno espera la respuesta de Ana, al ir a preguntar a Luis (WhatsApp, llamada o app) sale «Este turno está
+  // pendiente de Ana»: «Seguir esperando a Ana» o «Cancelar y preguntar a Luis», y después un mensaje ya escrito para avisar a
+  // Ana. Es por turno; a la misma persona se le puede insistir. La base manda (preguntar_uno_turnos), también entre dos
+  // móviles. En false, como la v0.90.
+  var UNA_PREGUNTA = true;
+  function soloUna() { return UNA_PREGUNTA && !window.TURNOS_VARIAS_PREGUNTAS; }
   async function leerPreguntas() {
     var r = await B.llamar('preguntas_app_turnos').catch(function () { return null; });
     datos.preguntas = (r && r.preguntas) || []; datos.conApp = {};
@@ -2327,7 +2334,7 @@
   }
   function preguntasApp() { return PREGUNTAR_APP && puede('editar_cuadrante') && datos && datos.preguntas || []; }
   function tieneApp(id) { return !!(PREGUNTAR_APP && datos && datos.conApp && datos.conApp[id]); }
-  function porApp(e) { return preguntasApp().some(function (p) { return String(p.id) === String(e.id); }); }
+  function porApp(e) { return e.por_app === true || preguntasApp().some(function (p) { return String(p.id) === String(e.id); }); }
   function turnoPregunta(p) {
     var t = null; try { t = CU.construir(datos, p.fecha, p.fecha).turnos.filter(function (x) { return String(x.id) === String(p.turno_id); })[0]; } catch (e) { B.notar(e); }
     return t || { id: p.turno_id, fecha: p.fecha, desde: p.desde, hasta: p.hasta, comunidad: 'c' + p.comunidad_id, trabajador: p.lo_tiene ? 't' + p.lo_tiene : null };
@@ -2511,10 +2518,53 @@
     async function refrescarEsperas() {
       if (PREGUNTAR_APP) await leerPreguntas();
       datos.esperas = await B.llamar('esperas_turnos').catch(function () { return datos.esperas || []; }) || [];
+      datos.esperasEn = Date.now(); if (soloUna()) repintarEsperas();
       if (pestana !== 'preguntar') { var y = window.scrollY; quedarEnSuDia(t); pintar(); window.scrollTo(0, y); }
     }
+    // La caja de arriba («Esperando respuesta»), al día sin volver a abrir la página del turno.
+    function repintarEsperas() {
+      var v = document.getElementById('esperas'); if (!v || !caja.isConnected) return;
+      var n = cajaEsperas(t, com); if (n) v.replaceWith(n); else v.remove();
+    }
+    function otras() { return sePuedeEsperar() && !yaEspera() ? esperasTurno(t) : []; }
+    // Por si alguien ha preguntado desde otro móvil hace un momento.
+    if (soloUna() && sePuedeEsperar() && Date.now() - (datos.esperasEn || 0) > 15000) (function () {
+      var d = datos, en = d.esperasEn;
+      B.llamar('esperas_turnos').then(function (r) { if (datos === d && d.esperasEn === en) { d.esperas = r || []; d.esperasEn = Date.now(); repintarEsperas(); } }).catch(function () {});
+    })();
+    function uno(quien, medio, quitar) { return B.llamar('preguntar_uno_turnos', { p_turno: Number(t.id), p_trabajador: quien ? Number(quien) : null, p_medio: medio, p_cancelar: quitar }); }
+    // El turno ya espera a otra persona: seguir esperando, o cancelar y preguntar a esta.
+    async function yaPendiente(medio) {
+      var es = otras(); if (!es.length) return;
+      var ellos = nombresEspera(es), pila = pilaDe(id), e0 = es[0];
+      var si = await U.preguntar({ titulo: 'Este turno está pendiente de ' + ellos, primeroNo: true, no: 'Seguir esperando a ' + ellos, si: 'Cancelar y preguntar a ' + pila,
+        texto: es.length > 1 ? 'Aún no han contestado.' : 'Se le preguntó ' + (porApp(e0) ? 'por la app ' : e0.medio === 'whatsapp' ? 'por WhatsApp ' : e0.medio === 'llamada' ? 'por teléfono ' : '') + haceCuanto(e0.creado_en) + ' y aún no ha contestado.' });
+      if (!si) return;
+      var app = medio === 'app', r;
+      try { r = await uno(app ? id : null, app ? 'app' : null, es.map(function (e) { return Number(e.trabajador_id); })); }
+      catch (x) { U.avisar(B.mensaje(x)); return; }
+      if (r.resultado === 'aceptado') { quedarEnSuDia(t); await hecho(pilaDe(r.trabajador_id) + ' acaba de aceptar. El turno ya es suyo.'); return; }
+      await refrescarEsperas();
+      if (r.resultado === 'pendiente') { yaPendiente(medio); return; }
+      if (app) yaApp = true;
+      if (caja.isConnected) pintarCaja();
+      // Quien solo lo tenía en la app ya no lo ve; a quien se escribió o llamó hay que decírselo.
+      var ops = [], sinTel = [], fuera = es.filter(function (e) { return !porApp(e) || e.medio; });
+      fuera.forEach(function (e) {
+        var p = pilaDe(e.trabajador_id), tl = telefonos && telefonos[String(e.trabajador_id)];
+        if (!tl) { sinTel.push(p); return; }
+        var wa = tieneWhatsApp(tl);
+        ops.push({ v: 'avisar-' + e.trabajador_id, ico: wa ? 'wa' : 'tel', t: wa ? 'Avisar a ' + p + ' por WhatsApp' : 'Llamar a ' + p, s: 'Para decirle que ya no hace falta',
+          href: wa ? 'https://wa.me/' + numeroWhatsApp(tl) + '?text=' + encodeURIComponent('Hola ' + p + ', ya no hace falta que haga el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + U.nocheTxt(t.fecha, t.desde) + ', en ' + com.nombre + '. Muchas gracias.') : 'tel:' + tl });
+      });
+      if (!app) { var en = document.getElementById(medio === 'whatsapp' ? 'av-wa' : 'av-llamar');
+        if (en) ops.push({ v: 'nuevo', ico: medio === 'whatsapp' ? 'wa' : 'tel', t: medio === 'whatsapp' ? 'Preguntar a ' + pila + ' por WhatsApp' : 'Llamar a ' + pila, s: 'Para saber si puede hacer el turno', href: en.getAttribute('href'), hacer: function () { apuntarAlSalir(medio); } }); }
+      if (!ops.length && !sinTel.length) { U.avisar('Preguntado a ' + pila + ' por la app. Ya no espera a ' + ellos + '.'); return; }
+      await U.preguntar({ titulo: app ? 'Preguntado a ' + pila + ' por la app' : 'Ya no espera a ' + ellos, opciones: ops, no: 'Cerrar',
+        texto: fuera.length ? nombresEspera(fuera) + (fuera.length > 1 ? ' aún podrían contestar que sí.' : ' aún podría contestar que sí.') + (sinTel.length ? ' Dígale a ' + sinTel.join(' y a ') + ' que ya no hace falta.' : '') : 'La pregunta se ha quitado de su app. Ahora, pregunte a ' + pila + '.' });
+    }
     function porLaApp() { return yaApp || esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === String(id) && porApp(e); }); }
-    function cajaEsperando(estado) {
+    function cajaEsperando(estado, medio) {
       var v = document.getElementById('av-esperando'); if (v) v.remove();
       var pila = nombreTra(id).split(' ')[0];
       var er = h('p', { clase: 'err', hidden: true });
@@ -2529,7 +2579,7 @@
           if (tieneApp(id) && caja.isConnected) pintarCaja();
         } catch (x) { er.textContent = B.mensaje(x); er.hidden = false; des.disabled = false; }
       } });
-      var otra = h('button', { type: 'button', clase: 'av-deshacer', id: 'av-reintentar', texto: 'Volver a intentarlo', onclick: function () { apuntarAlSalir(); } });
+      var otra = h('button', { type: 'button', clase: 'av-deshacer', id: 'av-reintentar', texto: 'Volver a intentarlo', onclick: function () { apuntarAlSalir(medio || 'whatsapp'); } });
       var box = h('div', { clase: 'av-esperar av-esperando' + (ESPERA_SOBRIA ? ' sobria' : ''), id: 'av-esperando', role: 'status' },
         h('p', {}, ic('chat', 17), estado === 'error' ? 'No se pudo apuntar la espera' : porLaApp() ? 'Preguntado a ' + pila + ' por la app' : 'Esperando respuesta de ' + pila),
         h('small', { texto: estado === 'error' ? 'Revise la conexión.' : porLaApp() ? 'Lo verá cuando abra la app. ' + (t.trabajador ? 'Mientras tanto, el turno sigue siendo de ' + pilaDe(t.trabajador.slice(1)) + '.' : 'El turno sigue sin cubrir hasta que acepte.') : t.trabajador ? 'Mientras tanto, el turno sigue siendo de ' + pilaDe(t.trabajador.slice(1)) + '.' : 'El turno sigue sin cubrir hasta que conteste.' }),
@@ -2537,10 +2587,17 @@
       caja.appendChild(box);
       return box;
     }
-    function apuntarAlSalir() {
+    function apuntarAlSalir(medio) {
       if (!sePuedeEsperar()) return;
-      if (yaEspera()) { cajaEsperando('ok'); return; }
+      if (yaEspera()) { cajaEsperando('ok'); if (soloUna()) uno(id, medio, null).then(refrescarEsperas).catch(function () {}); return; }
       cajaEsperando('guardando');
+      if (soloUna()) {
+        uno(id, medio, null).then(async function (r) {
+          if (r.resultado === 'pendiente') { var w = document.getElementById('av-esperando'); if (w) w.remove(); await refrescarEsperas(); yaPendiente(medio); return; }
+          if (caja.isConnected) cajaEsperando('ok', medio); return refrescarEsperas();
+        }).catch(function () { if (caja.isConnected) cajaEsperando('error', medio); });
+        return;
+      }
       B.llamar('esperar_respuesta_turnos', { p_turno: Number(t.id), p_trabajador: Number(id) })
         .then(function () { if (caja.isConnected) cajaEsperando('ok'); return refrescarEsperas(); })
         .catch(function () { if (caja.isConnected) cajaEsperando('error'); });
@@ -2562,7 +2619,10 @@
       caja.appendChild(pregunta);
       setTimeout(function () { try { pregunta.scrollIntoView({ block: 'end', behavior: 'smooth' }); } catch (x) {} }, 50);
     }
-    function alContactar() { if (APUNTAR_SOLO) apuntarAlSalir(); else setTimeout(preguntarEspera, 400); }
+    function alContactar(ev, medio) {
+      if (soloUna() && otras().length) { ev.preventDefault(); yaPendiente(medio); return; }
+      if (APUNTAR_SOLO) apuntarAlSalir(medio); else setTimeout(preguntarEspera, 400);
+    }
     // v0.89 · el botón de la app, solo para quien la tiene y está libre a esa hora.
     var yaApp = false;
     function botonApp() {
@@ -2572,9 +2632,12 @@
       if (yaApp || esperasDe(t.id).some(function (e) { return String(e.trabajador_id) === String(id) && porApp(e); })) return null;
       var er = h('p', { clase: 'err', hidden: true, role: 'alert' });
       var bt = h('button', { type: 'button', clase: 'av-app', id: 'av-app', onclick: async function () {
-        bt.disabled = true; er.hidden = true;
+        er.hidden = true;
+        if (soloUna() && otras().length) { yaPendiente('app'); return; }
+        bt.disabled = true;
         try {
-          await B.llamar('preguntar_app_turnos', { p_turno: Number(t.id), p_trabajador: Number(id) });
+          if (soloUna()) { var r = await uno(id, 'app', null); if (r.resultado === 'pendiente') { await refrescarEsperas(); bt.disabled = false; yaPendiente('app'); return; } }
+          else await B.llamar('preguntar_app_turnos', { p_turno: Number(t.id), p_trabajador: Number(id) });
           yaApp = true; await refrescarEsperas(); if (caja.isConnected) pintarCaja();
         } catch (x) { er.textContent = B.mensaje(x); er.hidden = false; bt.disabled = false; }
       } }, ic('chat', 20), 'Preguntar por la app');
@@ -2582,14 +2645,17 @@
     }
     function pintarCaja() {
       caja.innerHTML = '';
-      setTimeout(function () { var y = caja.isConnected && document.getElementById('av-app'); var fj = document.getElementById('tp-fija'); if (APP_DEBAJO && caja.isConnected) { caja.style.scrollMarginTop = (fj ? fj.offsetHeight : 0) + b.offsetHeight + 8 + 'px'; caja.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } else if (y) y.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+      setTimeout(function () { var y = caja.isConnected && document.getElementById('av-app'); var fj = document.getElementById('tp-fija'); if (APP_DEBAJO && caja.isConnected) { caja.style.scrollMarginTop = (fj ? fj.offsetHeight : 0) + b.offsetHeight + 8 + 'px'; caja.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        // v0.91: en un móvil lento la bajada suave puede quedarse a medias; se repasa, si la persona no ha tocado nada.
+        var tocado = false, m = function () { tocado = true; }; ['touchstart', 'wheel', 'pointerdown'].forEach(function (q) { document.addEventListener(q, m, { once: true, passive: true }); });
+        setTimeout(function () { ['touchstart', 'wheel', 'pointerdown'].forEach(function (q) { document.removeEventListener(q, m); }); if (!tocado && caja.isConnected) caja.scrollIntoView({ block: 'nearest' }); }, 700); } else if (y) y.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
       var tel = telefonos && telefonos[String(id)], nom = nombreTra(id), pila = nom.split(' ')[0];
       if (tel) {
         var msg = 'Hola ' + pila + ', ¿puede hacer el turno del ' + U.fechaLarga(t.fecha) + ', de ' + CU.hora(t.desde) + ' a ' + CU.hora(t.hasta) + U.nocheTxt(t.fecha, t.desde) + ', en ' + com.nombre + '?';
         caja.appendChild(h('p', { clase: 'av-t', texto: 'Avísele antes de guardar' }));
         var app1 = botonApp(); if (app1 && !APP_DEBAJO) caja.appendChild(app1);
-        var bLlamar = h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel, onclick: alContactar }, ic('tel', 19), 'Llamar');
-        var bWa = h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', onclick: alContactar }, ic('wa', 20), 'WhatsApp');
+        var bLlamar = h('a', { clase: 'av-llamar', id: 'av-llamar', href: 'tel:' + tel, onclick: function (ev) { alContactar(ev, 'llamada'); } }, ic('tel', 19), 'Llamar');
+        var bWa = h('a', { clase: 'av-wa', id: 'av-wa', href: 'https://wa.me/' + numeroWhatsApp(tel) + '?text=' + encodeURIComponent(msg), target: '_blank', rel: 'noopener', onclick: function (ev) { alContactar(ev, 'whatsapp'); } }, ic('wa', 20), 'WhatsApp');
         caja.appendChild(h('div', { clase: 'av-b' }, APP_DEBAJO ? bWa : bLlamar, APP_DEBAJO ? bLlamar : bWa));
         if (app1 && APP_DEBAJO) caja.appendChild(app1);
         if (yaEspera() && sePuedeEsperar()) { if (APUNTAR_SOLO) cajaEsperando('ok'); else caja.appendChild(h('p', { clase: 'av-ya', id: 'av-ya' }, ic('chat', 15), 'Ya espera su respuesta')); }
