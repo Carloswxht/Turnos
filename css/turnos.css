@@ -2232,3 +2232,6 @@ a.preg-op.hecho .preg-ok { display: flex; }
 .op.ocup, .op.ocup:hover { cursor: default; background: transparent; color: #5F6670; }
 .mesl-t small.pisa, .premium .mesl.limpia .banda-dia .mesl-t small.pisa { color: #8A5200; font-weight: 600; }
 .pasado .mesl-t small.pisa { display: none; }
+
+/* v0.97 · festivo con el mes ya relleno: lo que queda sin cubrir, en rojo */
+.nov-turnos .t span.fest-x { color: #B42318; font-weight: 600; }

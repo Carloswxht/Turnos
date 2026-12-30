@@ -33,6 +33,7 @@
     TELEFONO_NO_VALIDO: 'El teléfono no es válido. Escríbalo solo con números, por ejemplo 612 345 678.',
     ARCHIVO_NO_VALIDO: 'Esa imagen no vale. Elija otra (una foto o un PNG).',
     ARCHIVO_GRANDE: 'La imagen es demasiado grande. Elija otra más pequeña.',
+    MUCHOS_ACCESOS: 'Ha dado 60 accesos en una hora, que es el máximo. Los que ya ha dado están bien. Espere un rato y siga con los demás.',
     DEMASIADOS: 'Se ha llegado al máximo permitido.',
     DEMASIADOS_INTENTOS: 'Demasiados cambios seguidos. Espere un rato y vuelva a intentarlo.',
     SLUG_NO_VALIDO: 'La dirección corta solo admite minúsculas, números y guiones (de 2 a 40).',
@@ -45,7 +46,9 @@
   function mensaje(error) {
     if (error && error.texto) return error.texto;   // v0.95: la app ya sabe explicarlo entero
     var m = String((error && (error.message || error.error_description)) || error || '');
-    for (var k in MENSAJES) if (m.indexOf(k) >= 0) return MENSAJES[k];
+    // v0.97: gana el código más largo (DEMASIADOS_INTENTOS contiene DEMASIADOS y decía lo que no era).
+    var cual = Object.keys(MENSAJES).filter(function (k) { return m.indexOf(k) >= 0; }).sort(function (a, b) { return b.length - a.length; })[0];
+    if (cual) return MENSAJES[cual];
     if (/Invalid login credentials/i.test(m)) return 'Correo o contraseña incorrectos.';
     if (/security purposes|rate limit|after \d+ seconds/i.test(m)) return 'Espere un minuto antes de pedir otro correo.';
     if (/fetch|network|Failed/i.test(m) && !/Failed to execute/.test(m)) return 'No hay conexión. Compruebe internet y vuelva a intentarlo.';
