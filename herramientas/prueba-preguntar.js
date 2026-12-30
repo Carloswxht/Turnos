@@ -17,7 +17,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
 
 (async () => {
   execSync('dropdb --if-exists turnos_pregweb && createdb turnos_pregweb');
-  const orden = '12-turnos-base 13-turnos-plataforma 13-turnos-enlaces 13-turnos-roles 13-turnos-cuatro-roles 14-turnos-cuadrante-mes 18-turnos-borrador 18-turnos-novedades 19-turnos-manifiesto 19-turnos-icono 19-turnos-telefonos 20-turnos-envio-comunidad 20-turnos-esperas 20-turnos-historial 24-turnos-tareas 24-turnos-limpiadora 25-turnos-novedades-gestoria 25-turnos-vistos 26-turnos-nombre-miembro 27-turnos-logo 28-turnos-recuperar 28-turnos-errores 29-turnos-telefono-comunidad 29-turnos-preguntar-app 30-turnos-una-pregunta'.split(' ');
+  const orden = '12-turnos-base 13-turnos-plataforma 13-turnos-enlaces 13-turnos-roles 13-turnos-cuatro-roles 14-turnos-cuadrante-mes 18-turnos-borrador 18-turnos-novedades 19-turnos-manifiesto 19-turnos-icono 19-turnos-telefonos 20-turnos-envio-comunidad 20-turnos-esperas 20-turnos-historial 24-turnos-tareas 24-turnos-limpiadora 25-turnos-novedades-gestoria 25-turnos-vistos 26-turnos-nombre-miembro 27-turnos-logo 28-turnos-recuperar 28-turnos-errores 29-turnos-telefono-comunidad 29-turnos-preguntar-app 30-turnos-una-pregunta 30-turnos-acceso-administracion'.split(' ');
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_pregweb -f pruebas/base-simulada.sql ' + orden.map((o) => '-f datos/cambios/2026-12-' + o + '.sql').join(' '), { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_pregweb' }); await db.connect();
   const uno = async (q, p) => Object.values((await db.query(q, p)).rows[0] || { x: null })[0];
@@ -104,7 +104,7 @@ const ok = (c, t, extra) => { if (c) bien++; else { fallos.push(t); console.log(
   const varias = (v) => a.evaluate((x) => { window.TURNOS_VARIAS_PREGUNTAS = x; }, v);
   await abrir(tur.t1, 'Edificio Sur', 3);
   await elegir('Juan'); ok(!(await a.locator('#av-app').count()) && await a.locator('#av-wa').count() === 1, 'Juan, sin app: solo Llamar y WhatsApp');
-  ok(/Juan aún no tiene acceso a la app\. Para preguntarle por ahí, pida al dueño/.test(await a.locator('#av-sinapp').innerText()) && !(await a.locator('#av-dar').count()), 'Administración: lo dice, sin botón');
+  ok(/Juan aún no tiene acceso a la app\. Con acceso/.test(await a.locator('#av-sinapp').innerText()) && await a.locator('#av-dar').count() === 1, 'Administración: lo dice, con botón');
   await foto(a, '21-sin-acceso-admin');
   await elegir('Pedro'); ok(!(await a.locator('#av-app').count()) && /no se le puede preguntar/.test(await a.locator('#avisar').innerText()), 'Pedro trabaja a esa hora: no se le pregunta');
   await foto(a, '1-ocupado');
@@ -223,6 +223,15 @@ const pend = async () => a.locator('#pendiente').innerText();
 
   // v0.92: el dueño da acceso a Juan sin salir del turno; el botón de preguntar sale al momento.
   tur.t6 = await turno('Edificio Sur', 13, '07:00', '15:00');
+  // v0.93: Administración da acceso (solo Conserje o Limpiadora) a una persona nueva; el dueño, a Juan.
+  per.Rosa = await uno('insert into turnos.trabajadores_turnos (negocio_id, nombre, telefono) values ($1, $2, $3) returning id', [N, 'Rosa Prueba', '600000000']);
+  await recargar(a); await abrir(tur.t6, 'Edificio Sur', 13); await elegir('Rosa'); await a.click('#av-dar'); await a.waitForSelector('#av-correo'); await a.waitForTimeout(400);
+  ok(await a.evaluate(() => { const c = document.getElementById('av-correo'), r = c.getBoundingClientRect(); return document.elementFromPoint(r.left + 20, r.top + r.height / 2) === c; }), 'el correo queda a la vista');
+  ok((await a.locator('#av-acceso select option').allInnerTexts()).join() === 'Conserje,Limpiadora', 'solo esos dos roles'); await a.selectOption('#av-acceso select', { label: 'Limpiadora' });
+  await a.fill('#av-correo', 'rosa@prueba.es'); await foto(a, '25-admin-da-acceso'); await a.click('#av-dar-ok'); await a.waitForSelector('#av-app');
+  ok(correos.length === 1 && await uno(`select r.nombre from turnos.miembros_turnos m join turnos.roles_turnos r on r.id = m.rol_id where m.trabajador_id = $1`, [per.Rosa]) === 'Limpiadora', 'Administración da acceso'); correos.length = 0;
+  await db.query('update turnos.miembros_turnos set activo = false where trabajador_id = $1', [per.Rosa]); await recargar(a); await abrir(tur.t6, 'Edificio Sur', 13); await elegir('Rosa'); await a.click('#av-dar'); await a.waitForSelector('#av-sinapp .err:not([hidden])');
+  ok(/está sin acceso\. Pida al dueño/.test(await a.locator('#av-sinapp').innerText()), 'apagada: que lo cambie el dueño');
   const adm = a; a = await entrar('dueno@prueba.es'); await abrir(tur.t6, 'Edificio Sur', 13);
   await elegir('Juan'); await foto(a, '22-sin-acceso'); ok(/Juan aún no tiene acceso/.test(await a.locator('#av-sinapp').innerText()), 'el dueño lo ve');
   await a.click('#av-dar'); await a.waitForSelector('#av-correo'); await a.waitForTimeout(300);
@@ -234,7 +243,7 @@ const pend = async () => a.locator('#pendiente').innerText();
   await a.click('#av-app'); await a.waitForTimeout(900); ok(/Preguntado a Juan por la app/.test(await a.locator('#avisar').innerText()), 'y ya se le puede preguntar');
   // Cuenta apagada: no se crea otra.
   await db.query('update turnos.miembros_turnos set activo = false where trabajador_id = $1', [per.Pedro]); await recargar(a); await abrir(tur.t6, 'Edificio Sur', 13); await elegir('Pedro'); await a.click('#av-dar'); await a.waitForSelector('#av-sinapp .err:not([hidden])');
-  ok(/ya tiene cuenta .*está sin acceso.*Equipo/.test(await a.locator('#av-sinapp').innerText()) && !(await a.locator('#av-correo').count()), 'cuenta apagada: manda a Equipo', await a.locator('#av-sinapp').innerText());
+  ok(/ya tiene cuenta, pero está sin acceso.*Equipo/.test(await a.locator('#av-sinapp').innerText()) && !(await a.locator('#av-correo').count()), 'cuenta apagada: manda a Equipo', await a.locator('#av-sinapp').innerText());
   await a.context().close(); a = adm;
 
   // El dueño lo ve en «Su equipo».
