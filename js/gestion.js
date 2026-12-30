@@ -1236,7 +1236,7 @@
       tabla.appendChild(tb);
       cuerpoT.appendChild(h('div', { clase: 'ct-semana' }, tabla));
     }
-    var capa = h('div', { clase: 'ct', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cuadrante de ' + com.nombre },
+    var capa = h('div', { clase: 'ct ct-pantalla', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Cuadrante de ' + com.nombre },
       h('div', { clase: 'ct-cab' },
         h('div', {}, h('small', { texto: nombreMes(mesSel).toUpperCase() }), h('b', { texto: com.nombre })),
         h('button', { type: 'button', clase: 'ct-cerrar', 'aria-label': 'Cerrar', onclick: cerrar }, '×')),
@@ -4473,6 +4473,8 @@
     });
     return out;
   }
+  // v0.94 (Carlos, 30 dic: «haz la demostración dentro de Turnos»): el tablero en directo (js/tablero.js), solo el dueño. En false, sin botón.
+  var TABLERO = true;
   function pintarInicioEquipo() {
     vista.appendChild(h('div', { clase: 'tit' }, h('small', { id: 'ini-fecha', texto: U.fechaLarga(U.hoy()) }), h('h1', { texto: 'Su equipo' })));
     var c = cuerpo(); c.classList.add('ini-equipo');
@@ -4503,6 +4505,9 @@
     pintarLista(equipoCache);
     B.llamar('equipo_turnos').then(function (eq) { equipoCache = nombresEquipo(eq); if (pestana === 'menu' && document.body.contains(lista)) pintarLista(eq); }, function () { if (!equipoCache) pintarLista({ roles: [], miembros: [] }); });
     if (TAREAS_EQUIPO && TT()) TT().leer().then(function (l) { tareasCache = l || []; if (pestana === 'menu' && document.body.contains(lista)) pintarLista(equipoCache); }, function () {});
+    if (TABLERO && window.TurnosTablero) c.appendChild(h('button', { type: 'button', clase: 'tb-abrir', id: 'abrir-tablero', onclick: function () {
+      window.TurnosTablero.abrir((datos && datos.marca) || yo.marca || (window.TurnosMarca && window.TurnosMarca.guardada()) || {});
+    } }, h('i', { 'aria-hidden': 'true' }), h('span', {}, h('b', { texto: 'Tablero en directo' }), h('small', { texto: 'Demostración para enseñar a sus clientes' })), ic('der', 18)));
     if (HISTORIAL) c.appendChild(h('button', { type: 'button', clase: 'eq-hist', id: 'eq-historial', onclick: function () { ir('historial'); } }, ic('reloj', 18), h('span', { texto: 'Historial de cambios' }), ic('der', 16)));
   }
 
