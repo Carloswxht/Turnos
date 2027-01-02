@@ -2252,3 +2252,8 @@ a.preg-op.hecho .preg-ok { display: flex; }
 .de-emp .t span { overflow-wrap: anywhere; }
 .de-emp-b { flex: none; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--marca-o, #1F4E99); border-radius: 999px; background: #fff; color: var(--marca-o, #1F4E99); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 @media (max-width: 360px) { .de-emp { flex-wrap: wrap; } .de-emp .t { flex: 1 1 60%; } .de-emp-b { margin-left: 54px; } }
+
+/* ---------- v0.99: «Aún no hay turnos» (mes sin publicar), en gris ---------- */
+.simple .cs-falta { white-space: normal; text-wrap: balance; color: #4B5260; font-size: 32px; font-size: min(32px, 8.2vw); letter-spacing: -.01em; }
+.est.g { color: #4B5260; }
+.simple #cons-proximos .pill.g { white-space: normal; border-radius: 16px; }

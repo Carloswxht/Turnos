@@ -23,7 +23,7 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
     await p.goto('http://localhost:8774/?ejemplo=conserje'); await p.waitForSelector('.conserje');
     if (o.letra) await p.addStyleTag({ content: '.conserje, .hoja { zoom: 1.3 }' });
     await p.evaluate(([turnos, o]) => { window._visto = 0;
-      window.TurnosConserje.pintar(document.querySelector('.conserje'), { persona: 'Antonio Ejemplo', franjas: null, turnos, ausencias: o.ausencias || [], vistaPrevia: o.vista === 'previa', _cambios: o.cambios, _alVer: () => { window._visto++; } }); }, [turnos, { ausencias: o.ausencias, vista: o.vista, cambios: o.cambios }]);
+      window.TurnosConserje.pintar(document.querySelector('.conserje'), { persona: 'Antonio Ejemplo', franjas: null, turnos, ausencias: o.ausencias || [], sin_publicar: o.faltan, vistaPrevia: o.vista === 'previa', _cambios: o.cambios, _alVer: () => { window._visto++; } }); }, [turnos, { ausencias: o.ausencias, vista: o.vista, cambios: o.cambios, faltan: o.faltan }]);
     await p.waitForTimeout(150);
     p.dias = () => p.$$eval('.cs-dia', (x) => x.map((y) => y.innerText.replace(/\s*Clima\s*Cómo llegar/g, '').replace(/\s*\n+\s*/g, ' | ')));
     p.ancho = () => p.evaluate(() => { const d = document.documentElement; return d.scrollWidth <= d.clientWidth && [...document.querySelectorAll('.conserje *')].every((e) => { const r = e.getBoundingClientRect(); return !r.width || r.right <= 391 || r.width <= 1; }); });
@@ -99,6 +99,20 @@ const SEMANA = [T(27, '20:00', '8:00'), T(28, '22:30', '8:30'), T(29, '7:00', '1
   p = await pantalla('27T10:00:00', SEMANA, { cambios: [{ fecha: '2026-12-28', texto: 'Lunes 28: ahora de 22:30 a 8:30, en Edificio Sur.' }], cap: 'p7-cambio' });
   ok(await p.locator('#cons-cambio').isVisible() && await p.locator('.cs-dia.cambiado').count() === 1, 'aviso de cambio y mañana marcado');
   await p.click('#cons-entendido'); ok(await p.locator('.cambiado').count() === 0 && await p.evaluate(() => window._visto) === 1, '«Entendido» lo quita y lo guarda'); await p.context().close();
+  // v0.99 · Mes sin publicar: «Aún no hay turnos», nunca «Día libre».
+  { const mas = (a, b) => { const o = []; for (let d = a; d <= b; d++) o.push('2026-12-' + d); return o; }, V = ' | Los verá aquí cuando su empresa los publique.';
+    p = await pantalla('27T10:00:00', [], { faltan: mas(27, 31), cap: 'p12-falta' });
+    son(await p.dias(), 'Hoy | Aún no hay turnos' + V + ' // Mañana | Aún no hay turnos', 'nada publicado'); ok(await p.ancho() && await p.locator('.cs-falta').first().evaluate((e) => getComputedStyle(e).color) === 'rgb(75, 82, 96)', 'en gris y cabe');
+    await p.click('#cons-ver'); await p.waitForTimeout(300); ok(/^Aún no hay turnos de los días siguientes/.test(await p.locator('#cons-fin-pub').innerText()), 'los demás días, también'); await p.context().close();
+    p = await pantalla('27T10:00:00', [T(30, '7:00', '15:00')], { faltan: mas(28, 31), letra: true, cap: 'p13-falta-mitad' });   // un sitio enviado y otro no
+    son(await p.dias(), 'Hoy | Día libre // Mañana | Aún no hay turnos' + V, 'hoy libre de verdad, mañana sin publicar, y no adelanta cuál es el próximo'); ok(await p.ancho(), 'cabe al 130 %');
+    await p.click('#cons-ver'); await p.waitForTimeout(300); const l = (await p.locator('#cons-proximos').innerText()).replace(/\s+/g, ' '); ok(/Martes 29 Aún no hay turnos.*Miércoles 30.*7:00 a 15:00/.test(l) && !/libre/i.test(l) && await p.ancho(), 'en la lista: ' + l); await p.screenshot({ path: CAP + '/p14-falta-lista.png' }); await p.context().close();
+    p = await pantalla('27T10:00:00', [], { faltan: mas(27, 31), ausencias: [{ motivo: 'vacaciones', desde: '2026-12-27', hasta: '2026-12-27' }] });
+    son(await p.dias(), 'Hoy | Vacaciones // Mañana | Aún no hay turnos' + V, 'las vacaciones, igual');
+    const cam = await p.evaluate(() => { const C = window.TurnosConserje, a = new Date('2026-12-27T10:00'), t = (f) => ({ fecha: f, franja: 'manana', desde: '7:00', hasta: '15:00', comunidad: 'Edificio Sur' }), f = ['2026-12-28', '2026-12-29'];
+      const sin = C.foto({ turnos: [t('2026-12-30')], sin_publicar: f }, a), con = C.foto({ turnos: [t('2026-12-28'), t('2026-12-30')] }, a);
+      return [C.cambios(sin, { turnos: [t('2026-12-28'), t('2026-12-30')] }, a).length, C.cambios(con, { turnos: [t('2026-12-30')], sin_publicar: f }, a).map((x) => x.texto).join()]; });
+    ok(cam[0] === 0 && cam[1] === 'Lunes 28: ya no tiene ese turno.', 'publicar no es un cambio; quitar un turno, sí: ' + cam); await p.context().close(); }
   // 8 · Letra del móvil al 130 % y un nombre largo.
   p = await pantalla('27T18:00:00', [T(27, '17:30', '22:30', { comunidad: 'Residencial Jardines de la Constitución' }), T(28, '22:30', '10:30'), T(30, '17:30', '22:30', { comunidad: 'Residencial Jardines de la Constitución' })], { letra: true, vista: 'previa', cap: 'p8-grande' });
   ok(await p.ancho(), 'con letra grande y nombre largo nada se sale'); await p.click('#cons-ver'); await p.waitForTimeout(400); ok(await p.ancho(), 'ni la lista');

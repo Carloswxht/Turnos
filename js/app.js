@@ -425,12 +425,14 @@
   // Los turnos de una persona, como los vería ella (se calculan con el cuadrante del dueño).
   function turnosDePersona(persona) {
     var hoy = U.hoy(), desde = CU.sumar(hoy, -1), hasta = CU.sumar(hoy, DIAS_ADELANTE);
-    return B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta }).then(function (d) {
-      d = sinBorrador(d);
+    // v0.99: qué días le faltan por publicar, con la misma regla de la base.
+    var faltan = B.llamar('sin_publicar_persona_turnos', { p_trabajador: persona.id, p_desde: desde, p_hasta: hasta }).catch(function () { return []; });
+    return Promise.all([B.llamar('datos_turnos', { p_desde: desde, p_hasta: hasta }), faltan]).then(function (r) {
+      var d = sinBorrador(r[0]);
       var c = CU.construir(d, desde, hasta), tid = 't' + persona.id, com = {};
       (d.comunidades || []).forEach(function (x) { com['c' + x.id] = x; });
       return {
-        persona: persona.nombre, franjas: d.franjas,
+        persona: persona.nombre, franjas: d.franjas, sin_publicar: r[1],
         turnos: c.turnos.filter(function (t) { return t.trabajador === tid; }).map(function (t) {
           var x = com[t.comunidad] || {};
           return { fecha: t.fecha, franja: t.franja, desde: t.desde || null, hasta: t.hasta || null, comunidad: x.nombre, direccion: x.direccion || null, lat: x.lat == null ? null : x.lat, lng: x.lng == null ? null : x.lng };

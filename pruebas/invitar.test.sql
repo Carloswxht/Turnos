@@ -36,9 +36,11 @@ select public.dar_acceso_turnos(jsonb_build_object('email', 'pepa.b@prueba.es', 
 select pg_temp.como('dueno.a@prueba.es');
 select public.dar_acceso_turnos(jsonb_build_object('email', 'admin.a@prueba.es', 'rol_id', pg_temp.rol('conserjeria-a', 'Administración'))) is not null;
 
+reset role;   -- la crea postgres: auth.users está cerrada para la web
 create function pg_temp.entra(p_email text) returns void language sql security definer as $$
   update auth.users set last_sign_in_at = now() where email = p_email $$;
 grant execute on function pg_temp.entra(text) to authenticated;
+set role authenticated;
 create function pg_temp.entro(p_email text) returns text language sql as $$
   select m->>'entro' from jsonb_array_elements(public.equipo_turnos()->'miembros') m where m->>'email' = p_email $$;
 grant execute on function pg_temp.entro(text) to authenticated;
