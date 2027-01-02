@@ -2767,12 +2767,13 @@
         var rol = selector('av-rol', roles.map(function (r) { return [r.id, r.nombre]; }), roles[0].id);
         var correo = entrada('av-correo', '', 'email', { id: 'av-correo', inputmode: 'email', autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', placeholder: 'nombre@correo.es' });
         var ok = h('button', { type: 'submit', clase: 'btn', id: 'av-dar-ok', texto: 'Dar acceso a ' + pila });
-        var f = h('form', { novalidate: true, clase: 'av-nuevo', id: 'av-acceso' }, roles.length > 1 ? campo('Su rol', rol) : null, campo('El correo de ' + pila, correo), er, ok, h('small', { texto: 'Le llegará un correo para poner su contraseña.' }));
+        var f = h('form', { novalidate: true, clase: 'av-nuevo', id: 'av-acceso' }, roles.length > 1 ? campo('Su rol', rol) : null, campo('El correo de ' + pila, correo), er, ok, h('small', { texto: INVITAR_WA ? 'Mejor su Gmail: entra sin contraseña. Después podrá enviarle el enlace por WhatsApp.' : 'Le llegará un correo para poner su contraseña.' }));
         f.addEventListener('submit', async function (ev) {
           ev.preventDefault(); er.hidden = true; ok.disabled = true; f.setAttribute('data-guardando', '');
           try {
             var txt = await darAccesoA(correo.value, rol.value, id, null);
-            await leerPreguntas(); U.avisar(txt); if (caja.isConnected) pintarCaja();
+            await leerPreguntas(); if (!INVITAR_WA) U.avisar(txt); if (caja.isConnected) pintarCaja();
+            if (INVITAR_WA) await invitar(txt, { titulo: pila + ' ya tiene acceso', nombre: pila, persona: id, soloSuyos: true });
           } catch (e) { er.textContent = B.mensaje(e); er.hidden = false; ok.disabled = false; f.removeAttribute('data-guardando'); }
         });
         bt.replaceWith(U.vigilar(f)); correo.focus({ preventScroll: true }); correo.scrollIntoView({ block: 'center' });
@@ -4302,10 +4303,18 @@
       var cl = !m.activo ? 'mal' : m.es_dueno ? 'm' : r && r.permisos.length === 1 && r.permisos[0] === 'mis_turnos' ? 'ok' : 'g';
       var tr = m.trabajador_id && porId(datos.trabajadores, m.trabajador_id), ida = tr && !tr.activo && tr.baja_desde && tr.baja_desde < U.hoy() && r && r.permisos.length === 1 && r.permisos[0] === 'mis_turnos';
       var desc = !m.activo ? 'Sin acceso · ' + m.email : ida ? 'Archivada en Personas: ya no entra' : descripcionRol(r && r.permisos, m.es_dueno) + (m.trabajador_id && datos.trabajadores.length && nombreTra(m.trabajador_id) !== m.nombre ? ' · es ' + nombreTra(m.trabajador_id) : '');
-      return h('button', { type: 'button', clase: 'f p' + (m.activo ? '' : ' apagada'), onclick: function () { if (!m.es_dueno && !m.yo) formMiembro(m, roles); else U.avisar(m.yo ? 'Es su cuenta.' : 'El dueño puede todo.'); } },
+      var fila = h('button', { type: 'button', clase: 'f p' + (m.activo ? '' : ' apagada'), onclick: function () { if (!m.es_dueno && !m.yo) formMiembro(m, roles); else U.avisar(m.yo ? 'Es su cuenta.' : 'El dueño puede todo.'); } },
         h('span', { clase: 'ava', texto: m.sinNombre ? String(m.email || '?').charAt(0).toUpperCase() : U.iniciales(m.nombre) }),
         h('div', { clase: 't' }, h('b', { clase: m.sinNombre ? 'sin-nombre' : '', texto: m.nombre + (m.yo ? ' (usted)' : '') }), h('span', { texto: m.sinNombre && m.activo ? m.email + ' · ' + desc : desc })),
         h('span', { clase: 'pill ' + cl, texto: m.activo ? nombreRol : 'Sin acceso' }));
+      // v0.98: a quién le falta entrar. La base dice «entro»; si no lo dice (base de antes), no se enseña nada.
+      if (!INVITAR_WA || m.entro !== false || !m.activo || m.es_dueno || m.yo || ida) return fila;
+      var bt = h('button', { type: 'button', clase: 'eq-otra', 'data-otra': m.id, onclick: async function () {
+        bt.disabled = true;
+        try { await invitar(await mandarAcceso(m.email), { titulo: 'Volver a enviar el enlace', nombre: m.sinNombre ? '' : pilaNom(m.nombre), persona: m.trabajador_id, soloSuyos: soloSuyos(r) }); }
+        finally { bt.disabled = false; }
+      } }, ic('wa', 19), 'Volver a enviar');
+      return h('div', { clase: 'eq-falta' }, fila, h('div', { clase: 'eq-pend' }, h('span', { texto: 'Aún no ha entrado' }), bt));
     })));
     // Enlace de la app para el equipo
     var slug = yo.empresa && yo.empresa.slug;
@@ -4353,9 +4362,40 @@
     var envio = await B.cliente.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/' + (slug ? '?e=' + slug : '') }).catch(function (e) { return { error: e }; });
     return envio.error ? B.mensaje(envio.error) : '';
   }
+  // v0.98 (Carlos, 2 ene: «que sea bien fácil para todo el mundo… enviar un mensaje al WhatsApp: hola, bienvenido a nuestra app… entra
+  // con Google»): al dar acceso, el mensaje de bienvenida ya escrito para enviarlo por WhatsApp. Con un Gmail se entra con Google y no
+  // se manda el correo de la contraseña (dos mensajes confunden); con otro correo sí, y el mensaje lo explica. En Equipo, «Aún no ha
+  // entrado» y «Volver a enviar». El enlace no lleva ninguna clave: solo entra ese correo. En false, como la v0.97.
+  var INVITAR_WA = true;
+  // Un Gmail de verdad: los que llevan «+» no los conoce Google (entran con contraseña).
+  function esGmail(email) { return /^[^@+]+@(gmail|googlemail)\.com$/.test(email); }
+  // Devuelve { email, google, fallo }: cómo entrará y, si tocaba el correo de la contraseña, por qué no salió.
+  async function mandarAcceso(email) {
+    var google = esGmail(email) && await B.hayGoogle();
+    return { email: email, google: google, fallo: google ? '' : await correoContrasena(email) };
+  }
+  function textoInvitar(a, nombre, soloSuyos) {
+    var empresa = (yo.marca && yo.marca.nombre) || (yo.empresa && yo.empresa.nombre) || 'su empresa', slug = yo.empresa && yo.empresa.slug;
+    var url = location.origin + '/' + (slug ? '?e=' + slug : '');
+    return 'Hola' + (nombre ? ', ' + nombre : '') + '. Le damos la bienvenida a la app de ' + empresa + '. Aquí verá ' + (soloSuyos ? 'sus turnos' : 'los turnos') + '.\n\n' +
+      (a.google ? '1. Abra este enlace: ' + url + '\n2. Toque «Acceder con Google».\n3. Elija su cuenta ' + a.email + '.\n\n¡Y listo!'
+        : '1. Mire su correo ' + a.email + ' (también en spam): le ha llegado uno que se llama «Cambia tu contraseña».\n2. Toque el botón y ponga la contraseña que quiera.\n\n¡Y listo! Después, entre siempre por aquí: ' + url);
+  }
+  // a: lo de mandarAcceso. q: { titulo, nombre, persona, soloSuyos }. Sin teléfono, WhatsApp deja elegir el contacto.
+  async function invitar(a, q) {
+    var tels = telefonos || await cargarTelefonos(), tel = q.persona && tels[String(q.persona)];
+    if (tel && !tieneWhatsApp(tel)) tel = null;
+    var msj = textoInvitar(a, q.nombre, q.soloSuyos);
+    return U.preguntar({ titulo: q.titulo, mensaje: msj, aviso: a.fallo ? 'El correo no salió (' + a.fallo + '). Al entrar, puede usar «He olvidado mi contraseña».' : null, no: 'Ahora no',
+      opciones: [{ v: 'invitar', ico: 'wa', t: 'Enviar por WhatsApp', s: tel ? 'Se abre su chat con este mensaje escrito' : 'Elija usted el contacto: no tiene apuntado su WhatsApp',
+        href: 'https://wa.me/' + (tel ? numeroWhatsApp(tel) : '') + '?text=' + encodeURIComponent(msj) }] });
+  }
+  function pilaNom(n) { return String(n || '').trim().split(/\s+/)[0]; }
+  function soloSuyos(r) { return !!r && r.permisos.indexOf('mis_turnos') >= 0 && r.permisos.indexOf('preguntar') < 0 && r.permisos.indexOf('ver_cuadrante') < 0; }
   async function darAccesoA(correo, rol, persona, nombre) {
     var email = B.limpiarCorreo(correo);
     await B.llamar('dar_acceso_turnos', { p: { email: email, rol_id: rol, trabajador_id: persona || null, nombre: persona ? null : nombre || null } });
+    if (INVITAR_WA) return await mandarAcceso(email);
     var fallo = await correoContrasena(email);
     return fallo ? 'Acceso creado, pero el correo no salió (' + fallo + '). Puede usar «He olvidado mi contraseña» al entrar.'
       : 'Acceso creado. Le hemos enviado el correo para poner su contraseña.';
@@ -4367,7 +4407,11 @@
     var cajaPersona = campo('¿Quién es en el cuadrante?', persona);
     var nombre = entrada('nombre', '', 'text', { maxlength: 60, placeholder: 'Nombre y apellido' });
     var cajaNombre = campo('Su nombre', nombre);
+    // v0.98: si no tiene el teléfono apuntado, se pide aquí para enviarle el enlace.
+    var telIn = entrada('telefono', '', 'tel', { maxlength: 25, inputmode: 'tel' }), cajaTel = campo('Su WhatsApp (opcional)', telIn, 'Para enviarle el enlace de la app. Se apunta en su ficha.');
+    function pideTel() { return INVITAR_WA && AVISAR_CONSERJE && editarTel() && telefonos && persona.value && !telefonos[String(persona.value)]; }
     function ajustar() {
+      cajaTel.hidden = !pideTel();
       var necesita = rolActual && rolActual.permisos.indexOf('mis_turnos') >= 0;
       persona.options[0].textContent = necesita ? '— Elija la persona —' : '— Nadie (no hace turnos) —';
       cajaNombre.hidden = !!persona.value;
@@ -4380,12 +4424,18 @@
     U.abrirHoja('Dar acceso', formulario([
       h('div', { clase: 'campo' }, h('span', { texto: '¿Qué puede hacer?' }), r.caja),
       cajaPersona, cajaNombre,
-      campo('Su correo', correo, 'Le llegará un correo de ' + empresa + ' para poner su contraseña.')
+      campo('Su correo', correo, INVITAR_WA ? 'Mejor su Gmail: entra con Google, sin contraseña.' : 'Le llegará un correo de ' + empresa + ' para poner su contraseña.'),
+      cajaTel
     ], 'Dar acceso', async function (fm) {
-      var txt = await darAccesoA(correo.value, r.valor(), persona.value, nombre.value.trim());
-      U.cerrarHoja(); U.avisar(txt);
+      var quien = persona.value, tel = pideTel() ? telIn.value.trim() : '', nom = quien ? nombreTra(quien) : nombre.value.trim();
+      if (tel) exigirTel(tel);
+      var txt = await darAccesoA(correo.value, r.valor(), quien, nombre.value.trim());
+      if (tel) { try { var rt = await B.llamar('guardar_telefono_turnos', { p_trabajador: Number(quien), p_telefono: tel }); if (rt && rt.telefono) telefonos[String(quien)] = rt.telefono; } catch (e) { /* el acceso ya está dado: elige el contacto en WhatsApp */ } }
+      U.cerrarHoja(); if (!INVITAR_WA) U.avisar(txt);
       pintar();
+      if (INVITAR_WA) await invitar(txt, { titulo: (pilaNom(nom) || 'Esa persona') + ' ya tiene acceso', nombre: pilaNom(nom), persona: quien, soloSuyos: soloSuyos(porId(roles, r.valor())) });
     }));
+    if (INVITAR_WA && !telefonos) cargarTelefonos().then(ajustar);
   }
   function formMiembro(m, roles) {
     var rolActual = porId(roles, m.rol_id);
@@ -4408,6 +4458,12 @@
       var nuevo = B.limpiarCorreo(correo.value), txt = 'Guardado.';
       if (nuevo && nuevo !== String(m.email).toLowerCase()) {
         await B.llamar('corregir_correo_turnos', { p_id: m.id, p_email: nuevo });
+        if (activo.checked && INVITAR_WA) {
+          var ac = await mandarAcceso(nuevo), nom = nomIn && nomIn.value.trim() || antesNom;
+          U.cerrarHoja(); pintar();
+          await invitar(ac, { titulo: 'Correo cambiado', nombre: pilaNom(nom), persona: persona.value, soloSuyos: soloSuyos(porId(roles, r.valor())) });
+          return;
+        }
         if (activo.checked) {
           var fallo = await correoContrasena(nuevo);
           txt = fallo ? 'Correo cambiado, pero el mensaje no salió (' + fallo + '). Puede usar «He olvidado mi contraseña» al entrar.' : 'Correo cambiado. Le hemos enviado el mensaje para poner su contraseña.';
