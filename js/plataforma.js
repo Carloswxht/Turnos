@@ -228,6 +228,8 @@
   }
 
   // ---------- lista ----------
+  // v0.99: empresas que entraron por otra app y han sumado Turnos.
+  function otraApp(e) { return !!e.principal && e.principal !== 'turnos'; }
   function pintar() {
     contenido.innerHTML = '';
     var activas = empresas.filter(function (e) { return e.activo; });
@@ -245,7 +247,7 @@
         avatar(e.marca),
         h('span', { clase: 'principal' },
           h('b', { texto: e.marca && e.marca.nombre || e.nombre }),
-          h('small', { texto: (e.dueno ? e.dueno.nombre + ' · ' + e.dueno.email : 'Sin dueño') }),
+          h('small', { texto: (e.dueno ? e.dueno.nombre + ' · ' + e.dueno.email : otraApp(e) ? 'El dueño aún no ha entrado en Turnos' : 'Sin dueño') }),
           h('span', { clase: 'cifras', texto: e.comunidades + ' comunidades · ' + e.personas + ' personas · ' + e.cuentas + (e.cuentas === 1 ? ' cuenta' : ' cuentas') })),
         h('span', { clase: 'estado ' + (e.activo ? 'activa' : 'de-baja'), texto: e.activo ? 'Activa' : 'De baja' })));
     });
@@ -298,7 +300,7 @@
 
     var f = formulario([
       nota ? h('p', { clase: 'nota', texto: nota }) : null,
-      h('p', { clase: 'nota', texto: 'Alta: ' + fecha(e.alta) + '. Dueño: ' + (e.dueno ? e.dueno.nombre + ' (' + e.dueno.email + ')' : '—') + '.' }),
+      h('p', { clase: 'nota', texto: 'Alta: ' + fecha(e.alta) + '. Dueño: ' + (e.dueno ? e.dueno.nombre + ' (' + e.dueno.email + ')' : '—') + '.' + (otraApp(e) ? ' Su app principal es otra (' + e.principal + '): el dueño entra en Turnos con su misma cuenta.' : '') }),
       h('span', { clase: 'etiqueta', texto: 'Así se ve en la app y en los correos' }), vistaCaja,
       campo('Nombre de la empresa', nombre),
       campo('Nombre en la app (opcional)', nombreApp, 'Si la empresa quiere que su app se llame de otra forma.'),
@@ -334,7 +336,7 @@
           ev.target.disabled = false;
         } }) : null,
         h('button', { type: 'button', clase: e.activo ? 'boton peligro' : 'boton sec', texto: e.activo ? 'Dar de baja' : 'Volver a dar de alta', onclick: async function () {
-          var pregunta = e.activo ? '¿Dar de baja «' + e.nombre + '»? Nadie de la empresa podrá entrar. No se borra nada y se puede deshacer.'
+          var pregunta = e.activo ? '¿Dar de baja «' + e.nombre + '»? Nadie de la empresa podrá entrar en Turnos. Sus otras apps siguen. No se borra nada y se puede deshacer.'
                                   : '¿Volver a dar de alta «' + e.nombre + '»? Sus cuentas podrán entrar otra vez.';
           if (!confirm(pregunta)) return;
           try { await B.llamar('plataforma_estado_empresa_turnos', { p_id: e.id, p_activo: !e.activo }); cerrarHoja(); avisar(e.activo ? 'Empresa de baja.' : 'Empresa activa otra vez.'); await recargar(); }

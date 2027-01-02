@@ -34,6 +34,10 @@
     for (var i = 0; i < as.length; i++) if (as[i].desde <= k && k <= as[i].hasta) return as[i];
     return null;
   }
+  // v0.99 (Carlos, 2 ene 2027: «día libre lo confunde»): un día cuyo mes aún no está enviado en todas las comunidades donde suele
+  // trabajar dice «Aún no hay turnos» (en gris), nunca «Día libre». Qué días son lo dice la base (sin_publicar). En false, como antes.
+  var SIN_PUBLICAR = true, FALTAN = 'Aún no hay turnos', FALTAN_TXT = 'Los verá aquí cuando su empresa los publique.';
+  function falta(datos, k) { return SIN_PUBLICAR && (datos.sin_publicar || []).indexOf(k) >= 0; }
   function delDia(datos, k) {
     var F = CU.franjas(datos.franjas), orden = { manana: 1, tarde: 2, noche: 3 };
     return (datos.turnos || []).filter(function (t) { return t.fecha === k; })
@@ -140,7 +144,7 @@
   // En false, los dos en «Hoy» con «Desde anoche».
   var AHORA_APARTE = true;
   function diasSimples(datos, inicio, hoy, hoyTs, hoyAcabado, cambiados, noche) {
-    var caja = h('div', { clase: 'cs-dias', id: 'cons-tabla' }), alguno = false, fichaPuesto = false;
+    var caja = h('div', { clase: 'cs-dias', id: 'cons-tabla' }), alguno = false, dicho = false, fichaPuesto = false;
     var verFichar = FICHAR_BOTON && !!(datos.demo || datos.vistaPrevia || (typeof window !== 'undefined' && window.TURNOS_FICHAR));
     for (var n = 0; n < 2; n++) {
       var k = CU.sumar(inicio, noche ? n - 1 : n), ts = noche ? (n ? delDia(datos, k) : noche) : k === hoy ? hoyTs : delDia(datos, k);
@@ -154,7 +158,9 @@
       });
       if (!ts.length) {
         var aus = ausenciaDe(datos, k);
-        dia.appendChild(h('div', { clase: 'cs-turno' }, h('span', { clase: 'cs-txt' }, h('span', { clase: 'cs-h cs-libre', texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : 'Día libre' }))));
+        dia.appendChild(h('div', { clase: 'cs-turno' }, h('span', { clase: 'cs-txt' }, h('span', { clase: 'cs-h ' + (!aus && falta(datos, k) ? 'cs-falta' : 'cs-libre'), texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : falta(datos, k) ? FALTAN : 'Día libre' }),
+          !aus && falta(datos, k) && !dicho ? h('span', { clase: 'cs-n', texto: FALTAN_TXT }) : null)));
+        if (!aus && falta(datos, k)) dicho = true;
         // Si no trabaja ninguno de los dos días, dice cuándo y dónde vuelve.
         if (n === 1 && (!alguno || noche)) { var v = proximoCorto(datos, k, hoy); if (v) dia.appendChild(v); }
       }
@@ -185,6 +191,7 @@
   function proximoCorto(datos, k, hoy) {
     for (var d = CU.sumar(k, 1), n = 0; n < 31; d = CU.sumar(d, 1), n++) {
       var ts = delDia(datos, d);
+      if (!ts.length && falta(datos, d)) return null;   // antes hay días sin publicar: no se sabe cuál es el próximo
       if (ts.length) {
         var cuando = d === CU.sumar(hoy, 1) ? 'mañana' : d === CU.sumar(hoy, 2) ? 'pasado mañana' : U.diaNombre(d) + ' ' + U.deClave(d).getDate();
         return h('div', { clase: 'vuelve', id: 'cons-vuelve' }, 'Su próximo turno: ', h('b', { texto: cuando + ' a las ' + ts[0].desde }), ', en ' + ts[0].comunidad + '.');
@@ -197,7 +204,7 @@
     var ts = delDia(datos, k);
     if (ts.length) return ts.map(function (t) { return t.comunidad + ' ' + t.desde + '-' + t.hasta; }).join(' | ');
     var a = ausenciaDe(datos, k);
-    return a ? 'aus:' + a.motivo : 'libre';
+    return a ? 'aus:' + a.motivo : falta(datos, k) ? 'sin' : 'libre';
   }
   // El último día con algo suyo (lo publicado), como mucho 30 días desde hoy.
   function ultimoDia(datos, hoy) {
@@ -217,9 +224,10 @@
     var hoy = CU.clave(ahora || new Date()), out = [];
     for (var k = hoy; vieja.hasta && k <= vieja.hasta; k = CU.sumar(k, 1)) {
       var antes = vieja.dias[k] || 'libre', ya = textoDia(datos, k);
-      if (antes === ya) continue;
+      if (antes === ya || antes === 'sin' || (ya === 'sin' && antes === 'libre')) continue;   // publicar un mes no es un cambio
       var ts = delDia(datos, k), txt;
       if (ts.length) txt = 'ahora ' + ts.map(function (t) { return 'de ' + t.desde + ' a ' + t.hasta + ', en ' + t.comunidad; }).join(' y ');
+      else if (ya === 'sin') txt = /^aus:/.test(antes) ? 'ya no tiene esa ausencia' : 'ya no tiene ese turno';
       else { var a = ausenciaDe(datos, k); txt = a ? AUS_TXT[a.motivo] || AUS_TXT.ausencia : 'ahora es día libre'; }
       out.push({ fecha: k, texto: U.mayus(U.diaNombre(k)) + ' ' + U.deClave(k).getDate() + ': ' + txt + '.' });
     }
@@ -242,7 +250,7 @@
     var lista = cont.querySelector('#cons-proximos');
     if (lista) lista.classList.remove('estrecha');
     ['.cs-h', '.cp-h', '#cons-proximos .fila > .h'].forEach(function (sel) {
-      var xs = [].slice.call(cont.querySelectorAll(sel)).filter(function (x) { return !x.querySelector('.pill'); }), f = 1;
+      var xs = [].slice.call(cont.querySelectorAll(sel)).filter(function (x) { return !x.querySelector('.pill') && !x.classList.contains('cs-falta'); }), f = 1;
       xs.forEach(function (x) { x.style.fontSize = ''; });
       if (!xs.length || !xs[0].getBoundingClientRect().width) return;   // la lista, plegada
       var base = parseFloat(getComputedStyle(xs[0]).fontSize), r = document.createRange();
@@ -349,8 +357,8 @@
         h('div', { clase: 'cu' }, h('div', { clase: 'gran' }, ic('cal', 28), MOTIVO[aus.motivo] || 'Ausencia'),
           h('p', { texto: (aus.hasta > k ? 'Hasta el ' + U.fechaLarga(aus.hasta) + '. ' : '') + (clara ? '' : sig) })));
       return h('div', { clase: clase + ' libre' }, banda('r', titulo, U.fechaBanda(k)),
-        h('div', { clase: 'cu' }, h('div', { clase: 'gran' }, ic('check', 28), 'Día libre'),
-          clara ? null : h('p', { texto: 'Descanse.' + (sig ? ' ' + sig : '') })));
+        h('div', { clase: 'cu' }, h('div', { clase: 'gran' }, falta(datos, k) ? null : ic('check', 28), falta(datos, k) ? FALTAN : 'Día libre'),
+          clara || falta(datos, k) ? null : h('p', { texto: 'Descanse.' + (sig ? ' ' + sig : '') })));
     }
     var desdeProx = null;
     if (CONSERJE_TABLA || CONSERJE_SIMPLE) {
@@ -406,9 +414,9 @@
           // v0.60: si la tabla aún no ha enseñado ningún turno, el primer día sin turno dice cuándo y dónde vuelve
           // (en lugar del agradecimiento); si ya trabajó antes en la tabla, el agradecimiento de siempre.
           var vuelve = VUELVE_LIBRE && CONSERJE_BANDAS && SIN_DIRECCION && !hayTurnoAntes && !yaGracias ? proximoCorto(datos, k, hoy) : null;
-          var frase = !vuelve && LIBRE_GRACIAS && !aus && !yaGracias ? LIBRE_FRASE : null;
+          var frase = !vuelve && LIBRE_GRACIAS && !aus && !yaGracias && !falta(datos, k) ? LIBRE_FRASE : null;
           if (frase || vuelve) yaGracias = true;
-          der.appendChild(h('div', { clase: 'ctab-u' + (LIBRE_ALTO ? ' alto' : '') }, h('div', { clase: 'est ' + (aus ? 'av' : 'ok'), texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : 'Día libre' }),
+          der.appendChild(h('div', { clase: 'ctab-u' + (LIBRE_ALTO ? ' alto' : '') }, h('div', { clase: 'est ' + (aus ? 'av' : falta(datos, k) ? 'g' : 'ok'), texto: aus ? MOTIVO[aus.motivo] || 'Ausencia' : falta(datos, k) ? FALTAN : 'Día libre' }),
             vuelve || (frase ? h('div', { clase: 'gracias', texto: frase }) : null)));
         }
         if (ts.length) hayTurnoAntes = true;
@@ -457,14 +465,15 @@
       else {
         var a = ausenciaDe(datos, k);
         lista.appendChild(h('div', { clase: 'fila' + (cambiados[k] ? ' cambiado' : '') }, dia, h('div', { clase: 'c' }),
-          h('div', { clase: 'h' }, h('span', { clase: 'pill ' + (a ? 'av' : 'ok'), texto: a ? MOTIVO[a.motivo] || 'Ausencia' : 'Día libre' }))));
+          h('div', { clase: 'h' }, h('span', { clase: 'pill ' + (a ? 'av' : falta(datos, k) ? 'g' : 'ok'), texto: a ? MOTIVO[a.motivo] || 'Ausencia' : falta(datos, k) ? FALTAN : 'Día libre' }))));
       }
     }
     // v0.60: la lista llega hasta el último día publicado y lo dice, para que nadie piense que después no trabaja.
     // Si lo cargado llega al tope (30 días), los demás días los verá cuando se acerquen.
-    var ultimo = hasta >= CU.sumar(hoy, 30);
+    var ultimo = hasta >= CU.sumar(hoy, 30), sinMas = desde > hasta && falta(datos, desde);
     if (FIN_PUBLICADO) lista.appendChild(h('p', { clase: 'cons-fin-pub', id: 'cons-fin-pub', texto: ultimo
       ? 'Los días siguientes los verá aquí cuando se acerque la fecha.'
+      : sinMas ? FALTAN + ' de los días siguientes. ' + FALTAN_TXT
       : 'Hasta aquí está publicado. Cuando su encargado publique más días, los verá aquí.' }));
     var vacia = FIN_PUBLICADO && desde > hasta;
     var caja = h('div', { clase: (CONSERJE_TABLA ? 'ctab-prox' : 'card') + ' caja', id: 'cons-proximos' }, vacia ? null : banda('banda', 'Próximos días', fechas), lista);
