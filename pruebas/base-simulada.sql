@@ -46,6 +46,14 @@ create function privado.limpiar_correo(p text) returns text language sql immutab
 create function privado.es_plataforma() returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from comun.usuarios u join comun.negocios n on n.id = u.negocio_id
                   where u.auth_id = auth.uid() and u.active and n.activo and n.tipo = 'plataforma') $$;
+-- Como privado.es_dueno_negocio de autonomialab: pregunta a public.es_dueno_<tipo> de la app principal.
+create function privado.es_dueno_negocio(p_usuario integer, p_tipo text) returns boolean language plpgsql stable security definer set search_path = '' as $$
+declare v_funcion text := 'es_dueno_' || p_tipo; v_si boolean;
+begin
+  if p_tipo !~ '^[a-z0-9_]+$' or to_regprocedure(format('public.%I(integer)', v_funcion)) is null then return false; end if;
+  execute format('select public.%I($1)', v_funcion) into v_si using p_usuario;
+  return coalesce(v_si, false);
+end $$;
 revoke all on schema comun, privado, auth from public;
 grant usage on schema auth to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;

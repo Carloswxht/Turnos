@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.98';
+  var VERSION = '0.99';
   var PRODUCTO = 'Turnos';
   var B = window.TurnosBase, CU = window.TurnosCuadrante, M = window.TurnosMarca, U = window.TurnosUI;
   var h = U.h, ic = U.ic;
@@ -318,7 +318,8 @@
     // v0.66: se mira la sesión guardada en el móvil. Sin red no se puede renovar, pero no por eso «no ha entrado».
     if (!B.sesion()) return pantallaEntrar();
     B.llamar('yo_turnos').then(function (y) {
-      if (!y || y.otra_cuenta) { M.olvidar(); marcaProducto(); return B.cliente.auth.signOut().then(function () { pantallaEntrar(y ? 'Esta cuenta no es de esta app.' : 'Este correo no tiene acceso a la app. Pida a su empresa que le dé acceso con este mismo correo.'); }); }
+      if (!y || y.otra_cuenta) { M.olvidar(); marcaProducto(); return B.cliente.auth.signOut().then(function () { pantallaEntrar(y && y.motivo === 'sin_acceso' ? 'Su empresa tiene Turnos, pero a usted aún no le han dado acceso. Pídaselo al dueño de la empresa.'
+        : y && y.motivo === 'sin_app' ? 'Su empresa no tiene Turnos contratado.' : y ? 'Esta cuenta no es de esta app.' : 'Este correo no tiene acceso a la app. Pida a su empresa que le dé acceso con este mismo correo.'); }); }
       yo = y;
       marcaDeCuenta = true; M.deCuenta(yo.empresa && yo.empresa.slug); ponerMarca(yo.marca, true);
       if (!yo.activo) return pantallaEntrar(B.mensaje('CUENTA_DESACTIVADA'));

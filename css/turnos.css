@@ -2245,3 +2245,10 @@ a.preg-op.hecho .preg-ok { display: flex; }
 .eq-pend { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 0 0 12px 54px; font-size: 15px; font-weight: 600; color: #8A5200; }
 .eq-otra { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 12px; border: 1.5px solid #1E7B4F; border-radius: 999px; background: #fff; color: #1E7B4F; font: inherit; cursor: pointer; }
 .eq-otra:disabled { opacity: .55; }
+
+/* ---------- v0.99: «Personas de su empresa» en Equipo ---------- */
+.de-emp { cursor: default; }
+.de-emp .t { min-width: 0; }
+.de-emp .t span { overflow-wrap: anywhere; }
+.de-emp-b { flex: none; min-height: 44px; padding: 0 14px; border: 1.5px solid var(--marca-o, #1F4E99); border-radius: 999px; background: #fff; color: var(--marca-o, #1F4E99); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+@media (max-width: 360px) { .de-emp { flex-wrap: wrap; } .de-emp .t { flex: 1 1 60%; } .de-emp-b { margin-left: 54px; } }

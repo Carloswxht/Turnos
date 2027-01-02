@@ -43,6 +43,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-30-turnos-seis-fallos.sql', { cwd: RAIZ });   // v0.95
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2026-12-19-turnos-manifiesto.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   for (const f of ['2026-12-19-turnos-icono', '2026-12-27-turnos-logo']) execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/' + f + '.sql', { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
+  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_plat -f datos/cambios/2027-01-02-turnos-apps-que-se-suman.sql', { cwd: RAIZ });   // v0.99
   const llamadas = [], correos = [];
 
   async function supabaseFalso(route) {

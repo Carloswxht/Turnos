@@ -44,6 +44,7 @@ const aplicarSql = (fs_) => execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cm
   aplicarSql(['datos/cambios/2026-12-30-turnos-una-pregunta.sql']);   // v0.89
   aplicarSql(['datos/cambios/2026-12-30-turnos-acceso-administracion.sql']);   // v0.89
   aplicarSql(['datos/cambios/2026-12-30-turnos-seis-fallos.sql']);   // v0.95
+  aplicarSql(['datos/cambios/2026-12-27-turnos-logo.sql', 'datos/cambios/2027-01-02-turnos-apps-que-se-suman.sql']);   // v0.99
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);

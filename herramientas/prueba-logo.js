@@ -22,7 +22,7 @@ const ok = (si, txt) => { n++; if (!si) fallos.push(txt); if (!si || process.env
   execSync('dropdb --if-exists turnos_logoweb && createdb turnos_logoweb');
   // Todos los cambios de la base, por fecha y en su orden (los del mismo día, como en pruebas/base.sh).
   const orden = '12-turnos-base 13-turnos-plataforma 13-turnos-enlaces 13-turnos-roles 13-turnos-cuatro-roles 14-turnos-cuadrante-mes 18-turnos-borrador 18-turnos-novedades 19-turnos-manifiesto 19-turnos-icono 19-turnos-telefonos 20-turnos-envio-comunidad 20-turnos-esperas 20-turnos-historial 24-turnos-tareas 24-turnos-limpiadora 25-turnos-novedades-gestoria 25-turnos-vistos 26-turnos-nombre-miembro 27-turnos-logo 29-turnos-preguntar-app 30-turnos-una-pregunta 30-turnos-acceso-administracion 30-turnos-seis-fallos'.split(' ');
-  const sql = ['pruebas/base-simulada.sql'].concat(orden.map((o) => 'datos/cambios/2026-12-' + o + '.sql'));
+  const sql = ['pruebas/base-simulada.sql'].concat(orden.map((o) => 'datos/cambios/2026-12-' + o + '.sql'), 'datos/cambios/2027-01-02-turnos-apps-que-se-suman.sql');
   execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_logoweb ' + sql.map((f) => '-f ' + f).join(' '), { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
   const db = new Client({ database: 'turnos_logoweb' }); await db.connect();
   const uno = async (q, p) => Object.values((await db.query(q, p)).rows[0])[0];
