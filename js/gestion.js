@@ -425,6 +425,11 @@
     window.scrollTo(0, 0);
     // Las novedades miran desde hoy hasta dos meses: si lo leído no llega, se vuelve a leer.
     if (p === 'novedades' && datos && datos.desde && (datos.desde > CU.sumar(U.hoy(), -31) || datos.hasta < CU.sumar(U.hoy(), 60))) { recargar(); return; }
+    // v0.99.1: Inicio y lo pendiente miran este mes y el siguiente; si se venía de mirar otro mes, no están leídos enteros.
+    if (MES_EMPEZADO && /^(menu|pendiente|eq-persona)$/.test(p) && veCuadrante() && datos && datos.desde) {
+      var m1 = U.hoy().slice(0, 8) + '01', f2 = finMes(otroMes(m1, 1));
+      if (!leidoEntero(m1, f2)) { pedir = { desde: CU.sumar(m1, -7), hasta: CU.sumar(m1, 86) }; recargar(); return; }
+    }
     pintar();
   }
 
@@ -1491,6 +1496,18 @@
     mesSel = m; seccion = 'turnos'; if (comId) comSel = comId;
     ir('cuadrante');
   }
+  // v0.99.1 (Carlos, 2 ene 2027: «no hay turnos programados en unas comunidades y la aplicación no me dice urgencia»): solo se
+  // avisaba del mes sin preparar antes de empezar; ya empezado, callaba. Ahora sale lo primero y en rojo, igual que el mes
+  // empezado sin enviar, y «Hoy» no dice que todo está cubierto. En false, como la v0.99.
+  var MES_EMPEZADO = true;
+  function leidoEntero(a, b) { return !!datos && !!datos.desde && datos.desde <= a && datos.hasta >= b; }
+  // Comunidades con turnos de siempre que no tienen ningún turno en el mes de hoy (vacío si no está leído entero: no se inventa).
+  function sinPrepararYa() {
+    var m = U.hoy().slice(0, 8) + '01', f = finMes(m), con = {};
+    if (!MES_EMPEZADO || !leidoEntero(m, f)) return [];
+    (datos.dia || []).forEach(function (d) { if (d.fecha >= m && d.fecha <= f) con[d.comunidad_id] = true; });
+    return activas().filter(function (c) { return !con[c.id] && puestosDe(c.id).length; });
+  }
   // Qué queda por hacer, de hoy a fin del mes que viene.
   function pendientes() {
     var hoy = U.hoy(), mes1 = hoy.slice(0, 8) + '01', mes2 = otroMes(mes1, 1), fin1 = finMes(mes1), fin2 = finMes(mes2);
@@ -1502,6 +1519,9 @@
     var conPuestos = activas().filter(function (c) { return puestosDe(c.id).length; });
     var filas = [];
     // Este mes
+    var ya = sinPrepararYa();
+    if (ya.length) filas.push({ id: 'pend-preparar-ya', tono: 'mal', ico: 'alerta', t: nombreMes(mes1) + ' sin preparar en ' + dondeTexto(ya),
+      s: (ya.length > 1 ? ya.map(function (c) { return c.nombre; }).join(', ').replace(/, ([^,]*)$/, ' y $1') + ' · ' : '') + 'El mes ya ha empezado y no hay ningún turno puesto', ir: function () { abrirMes(mes1, ya[0].id); } });
     var h1 = huecosEntre(hoy, fin1), prep1 = preparadas(mes1, fin1), hay1 = Object.keys(prep1).length > 0;
     if (h1.length) filas.push({ id: 'pend-huecos', tono: 'mal', ico: 'alerta', t: (h1.length === 1 ? 'Falta 1 turno por cubrir' : 'Faltan ' + h1.length + ' turnos por cubrir') + ' en ' + nombreMes(mes1).toLowerCase(),
       s: 'El más cercano: ' + textoHueco(h1[0]), ir: function () { abrirHueco(h1[0]); } });
@@ -1522,13 +1542,13 @@
       s: esp.length === 1 ? nombresEspera(esp[0].esperas) + ' · ' + textoHueco(esp[0].turno) : 'El primero: ' + textoHueco(esp[0].turno),
       ir: function () { if (esp.length === 1) abrirHueco(esp[0].turno); else hojaEsperando(esp); } });
     var b1 = ENVIO_POR_COMUNIDAD ? borradorEn(mes1) : null;
-    if (BORRADOR && ENVIO_POR_COMUNIDAD && b1.length) filas.push({ id: 'pend-enviar-1', tono: 'av', ico: 'cal', t: nombreMes(mes1) + ' sin enviar en ' + dondeTexto(b1), s: 'Sus conserjes aún no lo ven', ir: function () { abrirMes(mes1, b1[0].id); } });
+    if (BORRADOR && ENVIO_POR_COMUNIDAD && b1.length) filas.push({ id: 'pend-enviar-1', tono: MES_EMPEZADO ? 'mal' : 'av', ico: MES_EMPEZADO ? 'alerta' : 'cal', t: nombreMes(mes1) + ' sin enviar en ' + dondeTexto(b1), s: (MES_EMPEZADO ? 'El mes ya ha empezado y sus' : 'Sus') + ' conserjes aún no lo ven', ir: function () { abrirMes(mes1, b1[0].id); } });
     else if (BORRADOR && !ENVIO_POR_COMUNIDAD && hay1 && !enviado(mes1)) filas.push({ id: 'pend-enviar-1', tono: 'av', ico: 'cal', t: nombreMes(mes1) + ' sin enviar', s: 'Los conserjes aún no lo ven', ir: function () { abrirMes(mes1); } });
     // El mes que viene
     var faltanDias = Math.round((U.deClave(mes2) - U.deClave(hoy)) / 864e5);
     var prep2 = preparadas(mes2, fin2), sinPrep = conPuestos.filter(function (c) { return !prep2[c.id]; });
     var mesN = nombreMes(mes2);
-    if (sinPrep.length && faltanDias <= 15) filas.push({ id: 'pend-preparar', tono: 'av', ico: 'cal',
+    if (sinPrep.length && faltanDias <= 15 && (!MES_EMPEZADO || leidoEntero(mes2, fin2))) filas.push({ id: 'pend-preparar', tono: 'av', ico: 'cal',
       t: mesN + ' sin preparar' + (sinPrep.length < conPuestos.length ? ' en ' + (sinPrep.length === 1 ? sinPrep[0].nombre : sinPrep.length + ' comunidades') : ''),
       s: faltanDias === 1 ? 'Empieza mañana' : 'Empieza en ' + faltanDias + ' días', ir: function () { abrirMes(mes2, sinPrep[0].id); } });
     if (Object.keys(prep2).length) {
@@ -4765,7 +4785,8 @@
           cuadros.push(cuadro('pendiente', 'Pendiente', nP ? 'alerta' : 'check', nP ? (nP === 1 ? '1 cosa por hacer' : nP + ' cosas por hacer') : 'Todo al día', !!nP, true));
         }
         if (inicioDueno() && HORAS_DUENO && datos.comunidades && datos.comunidades.length) cuadros.push(cuadro('horas', HORAS_TITULO, 'inf', subHorasInicio(), false, true));
-        cuadros.push(cuadro('cuadrante', 'Turnos', 'cal', sin ? (sin === 1 ? 'Falta 1 por cubrir' : 'Faltan ' + sin + ' por cubrir') : 'Todo cubierto', !!sin));
+        var ya = sinPrepararYa().length;
+        cuadros.push(cuadro('cuadrante', 'Turnos', 'cal', ya ? (ya === 1 ? '1 comunidad sin preparar' : ya + ' comunidades sin preparar') : sin ? (sin === 1 ? 'Falta 1 por cubrir' : 'Faltan ' + sin + ' por cubrir') : 'Todo cubierto', !!sin || !!ya));
         if (NOVEDADES) cuadros.push(cuadro('novedades', 'Novedades', 'alerta', nFuera ? (nFuera === 1 ? 'Hoy falta 1 persona' : 'Hoy faltan ' + nFuera + ' personas') : 'Hoy están todos'));
         cuadros.push(cuadro('personas', 'Personas', 'user', act.length === 1 ? '1 persona' : act.length + ' personas'));
         cuadros.push(cuadro('clientes', 'Comunidades', 'edif', nCom === 1 ? '1 comunidad' : nCom + ' comunidades'));
@@ -4837,8 +4858,10 @@
       CU.construir(datos, hoy, hoy).turnos.forEach(function (t) { if (t.id && t.fecha === hoy) { tot++; if (!t.trabajador) sin.push(t); } });
     } catch (e) { tot = 0; }
     var linea = !tot ? 'Hoy no hay turnos' : sin.length ? (sin.length === 1 ? '1 turno sin cubrir' : sin.length + ' turnos sin cubrir') : (tot === 1 ? 'El turno está cubierto' : 'Los ' + tot + ' turnos, cubiertos');
-    c.appendChild(h('button', { type: 'button', clase: 'eq-hoy' + (sin.length ? ' mal' : ' ok'), id: 'eq-hoy', onclick: function () { if (sin.length) abrirHueco(sin[0]); else { seccion = 'turnos'; ir('cuadrante'); } } },
-      h('i', { clase: 'eq-pt', 'aria-hidden': 'true' }), h('span', {}, 'Hoy: ', h('b', { texto: linea }), sin.length ? ' de ' + tot : ''), ic('der', 18)));
+    var ya = sinPrepararYa();   // v0.99.1: con comunidades sin ningún turno este mes, «cubiertos» no es verdad
+    if (ya.length) linea = (ya.length === 1 ? '1 comunidad' : ya.length + ' comunidades') + ' sin turnos puestos' + (sin.length ? ' y ' + linea : '');
+    c.appendChild(h('button', { type: 'button', clase: 'eq-hoy' + (sin.length || ya.length ? ' mal' : ' ok'), id: 'eq-hoy', onclick: function () { if (ya.length) abrirMes(hoy.slice(0, 8) + '01', ya[0].id); else if (sin.length) abrirHueco(sin[0]); else { seccion = 'turnos'; ir('cuadrante'); } } },
+      h('i', { clase: 'eq-pt', 'aria-hidden': 'true' }), h('span', {}, 'Hoy: ', h('b', { texto: linea }), sin.length && !ya.length ? ' de ' + tot : ''), ic('der', 18)));
     var tpq = tarjetaPreguntas(); if (tpq) c.appendChild(tpq);
     c.appendChild(h('div', { clase: 'sec eq-sec' }, h('h2', { texto: resumenEq() ? 'Pendientes' : 'Pendiente por persona' }),
       TAREAS_EQUIPO && TT() && puede('gestionar_equipo') ? h('button', { type: 'button', clase: 'eq-apuntar', id: 'eq-apuntar', onclick: function () { formTarea(null); } }, ic('mas', 16), resumenEq() ? 'Tarea' : 'Apuntar una tarea') : null));
