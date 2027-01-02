@@ -6,7 +6,7 @@ do $$ begin
 exception when duplicate_object then null; end $$;
 
 create schema auth;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text unique);
+create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, last_sign_in_at timestamptz);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('prueba.uid', true), '')::uuid $$;
 

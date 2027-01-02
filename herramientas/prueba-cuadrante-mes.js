@@ -24,16 +24,26 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwt = (sub, email) => b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ sub, email, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 }) + '.firma';
 const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^Bearer /, '').split('.')[1], 'base64url').toString()).sub; } catch (e) { return null; } };
 
+// La prueba habla de diciembre de 2026 (festivos, «31 de diciembre», enero vacío): el día se fija al 30 de diciembre, con la hora de
+// verdad, en los tres relojes (esta prueba, el navegador y la base). Sin esto dejó de pasar al llegar enero de 2027.
+const RelojReal = globalThis.Date, hoyReal = new RelojReal().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+const DIAS = Math.round((RelojReal.parse(hoyReal + 'T12:00Z') - RelojReal.parse('2026-12-30T12:00Z')) / 864e5);
+const moverReloj = (ms) => { const R = globalThis.Date; return class extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() - ms); } static now() { return R.now() - ms; } }; };
+const Date = moverReloj(DIAS * 864e5);
+const aplicarSql = (fs_) => execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes', { cwd: RAIZ, stdio: ['pipe', 'ignore', 'inherit'],
+  input: `create schema if not exists reloj; grant usage on schema reloj to public; create or replace function reloj.now() returns timestamptz language sql stable as 'select pg_catalog.now() - interval ''${DIAS} days''';\n`
+    + fs_.map((f) => fs.readFileSync(path.join(RAIZ, f), 'utf8').replace(/\bnow\(\)/g, 'reloj.now()').replace(/\bcurrent_date\b/g, '(reloj.now()::date)')).join('\n') });
+
 (async () => {
   execSync('dropdb --if-exists turnos_cmes && createdb turnos_cmes');
-  for (const f of ['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
-    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql', 'datos/cambios/2026-12-25-turnos-vistos.sql', 'datos/cambios/2026-12-28-turnos-recuperar.sql']) execSync(`psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f ${f}`, { cwd: RAIZ, env: Object.assign({}, process.env, { PGOPTIONS: '-c client_min_messages=warning' }) });
-  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-28-turnos-errores.sql', { cwd: RAIZ });   // v0.81
-  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-29-turnos-telefono-comunidad.sql', { cwd: RAIZ });   // v0.83
-  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-29-turnos-preguntar-app.sql', { cwd: RAIZ });   // v0.89
-  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-30-turnos-una-pregunta.sql', { cwd: RAIZ });   // v0.89
-  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-30-turnos-acceso-administracion.sql', { cwd: RAIZ });   // v0.89
-  execSync('psql -q -X -v ON_ERROR_STOP=1 -d turnos_cmes -f datos/cambios/2026-12-30-turnos-seis-fallos.sql', { cwd: RAIZ });   // v0.95
+  aplicarSql(['pruebas/base-simulada.sql', 'datos/cambios/2026-12-12-turnos-base.sql', 'datos/cambios/2026-12-13-turnos-plataforma.sql',
+    'datos/cambios/2026-12-13-turnos-enlaces.sql', 'datos/cambios/2026-12-13-turnos-roles.sql', 'datos/cambios/2026-12-13-turnos-cuatro-roles.sql', 'datos/cambios/2026-12-14-turnos-cuadrante-mes.sql', 'datos/cambios/2026-12-18-turnos-borrador.sql', 'datos/cambios/2026-12-18-turnos-novedades.sql', 'datos/cambios/2026-12-19-turnos-manifiesto.sql', 'datos/cambios/2026-12-19-turnos-icono.sql', 'datos/cambios/2026-12-19-turnos-telefonos.sql', 'datos/cambios/2026-12-20-turnos-envio-comunidad.sql', 'datos/cambios/2026-12-20-turnos-esperas.sql', 'datos/cambios/2026-12-20-turnos-historial.sql', 'datos/cambios/2026-12-24-turnos-tareas.sql', 'datos/cambios/2026-12-24-turnos-limpiadora.sql', 'datos/cambios/2026-12-25-turnos-novedades-gestoria.sql', 'datos/cambios/2026-12-25-turnos-vistos.sql', 'datos/cambios/2026-12-28-turnos-recuperar.sql']);
+  aplicarSql(['datos/cambios/2026-12-28-turnos-errores.sql']);   // v0.81
+  aplicarSql(['datos/cambios/2026-12-29-turnos-telefono-comunidad.sql']);   // v0.83
+  aplicarSql(['datos/cambios/2026-12-29-turnos-preguntar-app.sql']);   // v0.89
+  aplicarSql(['datos/cambios/2026-12-30-turnos-una-pregunta.sql']);   // v0.89
+  aplicarSql(['datos/cambios/2026-12-30-turnos-acceso-administracion.sql']);   // v0.89
+  aplicarSql(['datos/cambios/2026-12-30-turnos-seis-fallos.sql']);   // v0.95
   const db = new Client({ database: 'turnos_cmes' }); await db.connect();
   await db.query(`select privado.alta_empresa_turnos('Conserjería Prueba', 'prueba', 'dueno@prueba.es', 'Carlos')`);
   const clave = (email, c) => db.query(`update comun.usuarios set password_hash = crypt($2, gen_salt('bf', 4)) where email = $1`, [email, c]);
@@ -91,6 +101,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
       geolocation: { latitude: 37.37601, longitude: -5.99852 }, permissions: ['geolocation'] });
     await ctx.route('https://dorunbacwnkwdatfscri.supabase.co/**', supabaseFalso);
     await ctx.route(/api\.met\.no|nominatim\.openstreetmap\.org|clima-turnos/, (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: '[]' }));   // el clima, sin salir fuera
+    await ctx.addInitScript(`{ const mover = ${moverReloj}; window.Date = mover(${DIAS * 864e5}); }`);
     await ctx.addInitScript(() => { window.open = (u) => { window.__abierto = u; }; window.TURNOS_INICIO_VIEJO = !window.__inicioNuevo; });
     // v0.26.4: las preguntas son hojas de la app; se aceptan solas salvo en las pruebas que las miran (window.__pregManual).
     await ctx.addInitScript(() => { setInterval(() => { if (window.__pregManual) return; const b = document.getElementById('preg-si'); if (b && !b.__t) { b.__t = 1; setTimeout(() => b.click(), 120); } }, 100); });

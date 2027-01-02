@@ -233,6 +233,7 @@
           h('div', { clase: 'asa' }),
           h('h3', { texto: o.titulo }),
           o.texto ? h('p', { texto: o.texto }) : null,
+          o.mensaje ? h('p', { clase: 'preg-msj', id: 'preg-msj', texto: o.mensaje }) : null,   // v0.98: el mensaje que se va a enviar
           o.aviso ? h('p', { clase: 'preg-aviso', texto: o.aviso }) : null,
           o.opciones ? h('div', { clase: 'preg-ops' }, o.opciones.map(function (x) {
             // v0.91: con «href», un enlace (WhatsApp o llamada): la hoja sigue abierta y lo marca; al tocar todos, se cierra.

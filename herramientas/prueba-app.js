@@ -256,7 +256,7 @@ const subDe = (h) => { try { return JSON.parse(Buffer.from((h || '').replace(/^B
     if (nombre) await d.fill('#hoja input[name=nombre]', nombre);
     await d.fill('#hoja input[name=correo]', correo);
     if (rol === 'Conserje') await d.screenshot({ path: CAP + '/g11-dar-acceso.png' });
-    await d.click('#hoja button[type=submit]'); await d.waitForTimeout(800);
+    await d.click('#hoja button[type=submit]'); await d.waitForSelector('#preg-invitar'); await d.click('#preg-no'); await d.waitForTimeout(400);
   }
   // Un conserje sin persona del cuadrante: la base lo impide.
   await d.click('#dar-acceso'); await d.waitForTimeout(200);
